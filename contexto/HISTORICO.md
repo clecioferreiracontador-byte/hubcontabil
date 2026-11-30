@@ -1,5 +1,11 @@
 # Histórico
 
+## 2026-11-30 — Clécio Ferreira — Book: importar o razão do Sankhya
+- Mudou: o "Importar razão" do Book passa a aceitar também o razão do Sankhya (Relatorio_RAZAO_PRINC: blocos "Conta Contábil:" com Saldo Ant., lançamentos com Dt. Movto, Lote, Lanç., Histórico, C. Result., Débito, Crédito, Saldo Acum.). O do Protheus continua igual.
+- Arquivos/blocos: conciliacao/book.html `lerRazaoSankhya` (novo) e `importarRazao` (desvio quando a aba não tem a coluna Conta); textos de ajuda da importação.
+- Validado: razão de nov/2026 — 1.945 lançamentos em 243 contas, débito = crédito = 3.193.468,92 (Total Geral do relatório); 363/363 contas analíticas do balancete de nov batem débito e crédito; saldo anterior de todas as contas igual ao balancete (o cabeçalho repetido a cada página traz o saldo acumulado e é ignorado).
+- Não verificado: dentro do Hub logado; DRE do Hub abrindo os lançamentos da Landix pelo razão.
+
 ## 2026-11-30 — Clécio Ferreira — PDD concilia pelo Vlr. Desdob. (Relatórios Sankhya)
 - Mudou: a PCLD (1.1.2.03.00001) passa a conciliar com a soma do "Vlr. Desdob." (coluna G) do 2607, com status Conciliada/Diferença, e vai ao Book como suporte (saldo credor). O valor líquido fica só informativo.
 - Arquivos/blocos: conciliacao/sankhya.html #SEC:CALCULO (`calcular`, bloco pdd), #SEC:TELA (`render`), #SEC:SUPORTES (`publicarSuportes`).

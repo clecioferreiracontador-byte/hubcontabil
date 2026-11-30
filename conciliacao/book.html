@@ -319,7 +319,7 @@ table.bk td.mes-res{font-size:.62rem}
     </div>
     <div class="upl">
       <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h9.5v11H3zM5.5 2.5v11"/></svg>Razão completo</h3>
-      <div class="muted small">Protheus › Lançamentos Contábeis (.xlsx), todas as contas, um ou vários meses. Fica guardado só neste navegador e alimenta o Book e a DRE do Hub.</div>
+      <div class="muted small">Protheus › Lançamentos Contábeis (.xlsx) ou Sankhya › Razão (Relatorio_RAZAO_PRINC), todas as contas, um ou vários meses. Fica guardado só neste navegador e alimenta o Book e a DRE do Hub.</div>
       <div class="paste-actions"><button class="primary" type="button" onclick="document.getElementById('inRaz').click()">Importar razão</button></div>
       <input type="file" id="inRaz" accept=".xlsx,.xlsm,.xls" multiple onchange="importarRazao(this.files);this.value=''">
     </div>
@@ -342,7 +342,7 @@ table.bk td.mes-res{font-size:.62rem}
   <div class="box"><h2>Arquivos necessários (todo mês)</h2><div class="tscroll" style="max-height:none"><table>
     <thead><tr><th>Arquivo</th><th>De onde vem</th><th>Para que serve</th></tr></thead><tbody>
     <tr><td class="wrap"><b>Book do mês</b> (.xlsx) ou <b>balancete</b></td><td class="wrap">Book NHD (aba Book) ou Protheus › Balancete</td><td class="wrap">Saldos de todas as contas no mês; do Book também vêm as observações e as diferenças já apuradas.</td></tr>
-    <tr><td class="wrap"><b>Razão completo</b> (.xlsx)</td><td class="wrap">Protheus › Razão › exportar planilha (“Lançamentos Contábeis”), todas as contas</td><td class="wrap">Lançamentos que formam cada saldo: abre ao clicar na conta (aqui) e na linha da DRE (no Hub).</td></tr>
+    <tr><td class="wrap"><b>Razão completo</b> (.xlsx)</td><td class="wrap">Protheus › Razão › exportar planilha (“Lançamentos Contábeis”) ou Sankhya › Razão (Relatorio_RAZAO_PRINC), todas as contas</td><td class="wrap">Lançamentos que formam cada saldo: abre ao clicar na conta (aqui) e na linha da DRE (no Hub).</td></tr>
     <tr><td class="wrap"><b>Suportes</b></td><td class="wrap">Demais painéis da Conciliação</td><td class="wrap">Conciliação bancária e Consórcios enviam o saldo comprovado automaticamente; para as outras contas, digite o saldo do relatório de suporte.</td></tr>
     </tbody></table></div></div>
   <div class="box"><h2>Passo a passo</h2><ol class="steps">
@@ -546,6 +546,50 @@ function lerBalanceteProtheus(wb){
   }
   return null;
 }
+// Razão do Sankhya (Relatorio_RAZAO_PRINC): um bloco por conta ("Conta Contábil: <código> <descrição> ... Saldo Ant.: <valor> D/C")
+// e, abaixo, os lançamentos (Dt. Movto | Lote | Lanç. | Histórico | C. Result. | Débito | Crédito | Saldo Acum. | D/C).
+// As colunas de valor mudam de posição no relatório: em cada lançamento, débito, crédito e saldo são os três últimos números
+// antes da letra D/C do saldo.
+function lerRazaoSankhya(rows){
+  const linhas = [], desc = {}, saTot = {};
+  const vazio = x => x === null || x === undefined || String(x).trim() === '';
+  const ehNum = x => typeof x === 'number' || (typeof x === 'string' && /^-?[\d.]*,?\d+$/.test(x.trim()) && !/^\d{2}\.\d{2}\.\d{2}/.test(x.trim()));
+  let conta = '';
+  for (const r of rows){
+    if (!r) continue;
+    const iC = r.findIndex(x => /^CONTA CONTABIL:?$/.test(norm(x)));
+    if (iC >= 0){
+      const resto = r.slice(iC + 1).map((x, k) => [x, iC + 1 + k]).filter(([x]) => !vazio(x));
+      const cod = resto.find(([x]) => /^\d(\.\d+)+$/.test(String(x).trim()));
+      conta = cod ? fmtConta(String(cod[0]).trim()) : '';
+      if (!conta) continue;
+      const d = resto.find(([x, k]) => k > cod[1] && typeof x === 'string' && !/:$/.test(x.trim()) && !ehNum(x));
+      if (d) desc[conta] = String(d[0]).trim();
+      const iS = r.findIndex(x => /^SALDO ANT/.test(norm(x)));
+      if (iS >= 0){
+        const v = r.slice(iS + 1).find(x => !vazio(x)), dc = r.slice(iS + 1).find(x => /^[CD]$/.test(String(x ?? '').trim()));
+        // o cabeçalho da conta se repete a cada quebra de página com o saldo acumulado até ali: vale só o primeiro (início do mês)
+        if (v !== undefined && !(conta in saTot)) saTot[conta] = r2((num(v) || 0) * (String(dc || 'D').trim() === 'C' ? -1 : 1));
+      }
+      continue;
+    }
+    if (!conta || r.some(x => /^TOTAL/.test(norm(x)))) continue;
+    const iD = r.findIndex(x => x instanceof Date || (typeof x === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(x.trim())));
+    if (iD < 0) continue;
+    const data = isoData(r[iD]); if (!data) continue;
+    const dep = r.slice(iD + 1).map((x, k) => [x, iD + 1 + k]).filter(([x]) => !vazio(x));
+    const iH = dep.findIndex(([x]) => typeof x === 'string' && !ehNum(x) && !/^[CD]$/.test(x.trim()));
+    const ids = dep.slice(0, iH < 0 ? 2 : iH).map(([x]) => String(x).trim());
+    const depois = iH < 0 ? dep : dep.slice(iH + 1);
+    const nums = depois.filter(([x]) => ehNum(x)).map(([x]) => num(x));
+    const cr = depois.find(([x]) => typeof x === 'string' && /^\d{2}\.\d{2}\.\d{2}/.test(x.trim()));
+    if (nums.length < 3) continue;
+    const [deb, cred] = nums.slice(-3);
+    linhas.push({ conta, mes: data.slice(0, 7), data, hist: iH >= 0 ? String(dep[iH][0]).trim() : '', doc: ids.length ? 'Lote ' + ids[0] + (ids[1] ? ' · lanç. ' + ids[1] : '') : '',
+      cp: '', fil: cr ? String(cr[0]).trim() : '', deb: r2(num(deb) || 0), cred: r2(num(cred) || 0) });
+  }
+  return { linhas, desc, saTot };
+}
 async function importarRazao(files){
   for (const f of Array.from(files)){
     const aviso = document.createElement('div'); aviso.className = 'msg'; aviso.innerHTML = '⏳ Importando o razão “' + esc(f.name) + '”… um mês inteiro (150 mil+ lançamentos) leva cerca de 1 minuto. Não feche esta tela.'; $('msgs').appendChild(aviso);
@@ -558,7 +602,14 @@ async function importarRazao(files){
         rows.forEach(r => r.forEach(c => { const m = typeof c === 'string' && c.match(/CONTA\s*-\s*([\d.]+)\s*-\s*(.+)$/i);
           if (m){ const conta = fmtConta(m[1]); desc[conta] = m[2].trim(); const sa = r.map(x => typeof x === 'string' ? x.match(/SALDO ANTERIOR:\s*([\d.,]+\s*[CD]?)/i) : null).find(Boolean); if (sa) saTot[conta] = num(sa[1]); } }));
         const hi = rows.findIndex(r => r && r.some(c => norm(c) === 'CONTA') && r.some(c => norm(c) === 'DEBITO') && r.some(c => norm(c) === 'CREDITO'));
-        if (hi < 0) return;
+        if (hi < 0){
+          // razão do Sankhya: blocos "Conta Contábil:" em vez de uma coluna Conta
+          if (rows.some(r => r && r.some(c => /^CONTA CONTABIL:?$/.test(norm(c))))){
+            const sk = lerRazaoSankhya(rows);
+            sk.linhas.forEach(l => linhas.push(l)); Object.assign(desc, sk.desc); Object.assign(saTot, sk.saTot);
+          }
+          return;
+        }
         const H = rows[hi].map(norm), col = n => H.findIndex(h => h === n || h.indexOf(n) === 0);
         const cC = col('CONTA'), cD = col('DATA'), cL = col('LOTE'), cH = col('HISTORICO'), cP = col('C/PARTIDA'), cF = col('FILIAL'), cDb = col('DEBITO'), cCr = col('CREDITO');
         for (let i = hi + 1; i < rows.length; i++){
@@ -569,7 +620,7 @@ async function importarRazao(files){
           linhas.push({ conta, mes: data.slice(0, 7), data, hist: String(r[cH] ?? '').trim(), doc: cL >= 0 ? String(r[cL] ?? '') : '', cp: cP >= 0 ? String(r[cP] ?? '').trim() : '', fil: cF >= 0 ? String(r[cF] ?? '') : '', deb: r2(deb), cred: r2(cred) });
         }
       });
-      if (!linhas.length) throw new Error('não encontrei lançamentos (esperado o relatório “Lançamentos Contábeis” do Protheus)');
+      if (!linhas.length) throw new Error('não encontrei lançamentos (esperado o relatório “Lançamentos Contábeis” do Protheus ou o razão do Sankhya, Relatorio_RAZAO_PRINC)');
       const primeiro = linhas.map(l => l.mes).sort()[0];
       const r = await HubDB.gravarRazao(linhas, { [primeiro]: saTot }, desc, f.name);
       msg(`Razão “${esc(f.name)}”: ${r.linhas.toLocaleString('pt-BR')} lançamentos de ${r.contas} conta(s) em ${r.meses.map(mesLbl).join(', ')}.`, 'ok');

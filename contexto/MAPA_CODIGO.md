@@ -32,6 +32,13 @@ Busque pelo nome da função ou pelo marcador; não use número de linha.
 - Nova conta financeira ↔ conta contábil: preferir escrever "Fin. N" na observação do Book; senão `FIN_PADRAO`.
 - Novo relatório: entrada em `TIPOS` + ramo em `lerRelatorio` + bloco em `calcular` + aba em `render`.
 
+## conciliacao/book.html (Book de conciliação) — trechos já mapeados
+| Onde | O que faz |
+|---|---|
+| `importarRazao(files)` | importa o razão (Protheus "Lançamentos Contábeis" pela coluna Conta; Sankhya pelos blocos "Conta Contábil:") e grava no HubDB (`gravarRazao`) |
+| `lerRazaoSankhya(rows)` | leitor do razão do Sankhya: débito, crédito e saldo = três últimos números do lançamento; saldo anterior = 1º cabeçalho da conta |
+| `PAINEL_REGRA` / `PAINEL_FONTE` | conta → painel de conciliação que abre ao clicar |
+
 ## Dados persistidos
 - localStorage (com prefixo `emp:<id>:` fora da NHD): `aud-sankhya-v1` (relatórios por mês), `aud-hub-suportes` / `aud-hub-suportes-hist` (suportes para o Book), `aud-hub-mes` (mês do Book), `nhdDashBase` (base local do admin).
 - IndexedDB `HubDB`: `balancete:aaaa-mm` → `{contas:{conta:{desc,sa,d,c,sf}}, book:{conta:{obs,...}}, red}`; `razao`.
