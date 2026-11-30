@@ -378,8 +378,9 @@ function calcular(){
   if (rel['960']) out.clientes = porConta(rel['960'].linhas.filter(x => x.conta.indexOf(PREF.clientes) === 0 || !x.conta), 1, PREF.clientes);
   if (rel['2607']){
     const L = rel['2607'].linhas, ctb = r2(sf(CONTA_PCLD));
-    out.pdd = { ctb, desdob: r2(L.reduce((a, x) => a + x.desdob, 0)), liq: r2(L.reduce((a, x) => a + x.liq, 0)), vazios: L.filter(x => x.vazio), n: L.length, st: 'rev' };
-    out.pdd.dif = r2(-ctb - out.pdd.desdob);
+    // regra do Book: a PCLD concilia com a soma do "Vlr. Desdob." (coluna G) do 2607
+    out.pdd = { ctb, desdob: r2(L.reduce((a, x) => a + x.desdob, 0)), liq: r2(L.reduce((a, x) => a + x.liq, 0)), vazios: L.filter(x => x.vazio), n: L.length };
+    out.pdd.dif = r2(-ctb - out.pdd.desdob); out.pdd.st = Math.abs(out.pdd.dif) < 0.005 ? 'ok' : 'bad';
   }
   if (rel['1108']) out.fornecedores = porConta(rel['1108'].linhas, -1, PREF.fornecedores);
   if (rel['2627']){
@@ -422,6 +423,7 @@ function publicarSuportes(){
   (R.saldos || []).forEach(x => { if (!x.faltam.length && !x.dup.length) por(x.conta, x.fin, 'Saldos Contas (Fin. ' + x.cods.join('+') + ')'); });
   if (R.viagem) por(R.viagem.conta, R.viagem.fin, 'Saldos Contas Viagem (' + R.viagem.pessoas.length + ' com saldo)');
   if (R.clientes) R.clientes.linhas.forEach(x => por(x.conta, x.fin, '960 Contas a receber (' + x.tit.length + ' títulos)'));
+  if (R.pdd) por(CONTA_PCLD, -R.pdd.desdob, '2607 PDD: soma do Vlr. Desdob. (' + R.pdd.n + ' títulos)');
   if (R.fornecedores) R.fornecedores.linhas.forEach(x => por(x.conta, x.fin, '1108 Fornecedores em aberto (' + x.tit.length + ' títulos)'));
   if (R.parc){
     if (R.parc.contasCP.length === 1) por(R.parc.contasCP[0], -R.parc.cp, '2627 Parcelamentos: vencidos ou a vencer em 12 meses');
@@ -457,7 +459,7 @@ function render(){
     ['saldos', 'Saldos financeiros (bancos, aplicações e adiantamentos)', R.saldos ? { ctb: r2(R.saldos.reduce((a, x) => a + x.ctb, 0)), fin: r2(R.saldos.reduce((a, x) => a + x.fin, 0)), st: R.saldos.every(x => x.st === 'ok') ? 'ok' : 'bad', extra: R.saldos.filter(x => x.st !== 'ok').length + ' de ' + R.saldos.length + ' contas com diferença' } : null],
     ['saldos', 'Adiantamentos de viagem', R.viagem || null],
     ['clientes', 'Clientes (960)', R.clientes ? { ...R.clientes, extra: contasDif(R.clientes.linhas) } : null],
-    ['clientes', 'PDD (2607) × PCLD', R.pdd ? { ctb: -R.pdd.ctb, fin: R.pdd.desdob, st: 'rev', extra: 'revisar: valor líquido ' + fmt(R.pdd.liq) } : null],
+    ['clientes', 'PDD (2607) × PCLD', R.pdd ? { ctb: -R.pdd.ctb, fin: R.pdd.desdob, st: R.pdd.st, extra: 'pelo Vlr. Desdob.' + (R.pdd.vazios.length ? '; ' + R.pdd.vazios.length + ' título(s) sem valor no relatório' : '') } : null],
     ['fornecedores', 'Fornecedores (1108)', R.fornecedores ? { ...R.fornecedores, extra: contasDif(R.fornecedores.linhas) } : null],
     ['parcelamentos', 'Parcelamentos tributários (2627)', R.parc ? { ctb: R.parc.ctbTot, fin: R.parc.tot, st: R.parc.st, extra: 'curto prazo ' + fmt(R.parc.cp) + ' × ' + fmt(R.parc.ctbCP) } : null],
     ['parcelamentos', 'Empréstimos e financiamentos (2500)', R.emp ? { ...R.emp, extra: R.emp.errado ? 'o relatório veio com títulos a receber' : '' } : null],
@@ -502,10 +504,10 @@ function render(){
     } else h += semRel('960 - Contas a receber');
     if (R.pdd){
       const p = R.pdd;
-      h += '<h3>PDD (2607) × PCLD (' + CONTA_PCLD + ')</h3><table><thead><tr><th class="left">Base</th><th>Valor</th><th>Diferença para a PCLD</th></tr></thead><tbody>' +
-        '<tr><td class="left">PCLD no balancete</td><td>' + fmt(-p.ctb) + '</td><td></td></tr><tr><td class="left">2607 pelo valor desdobrado (' + p.n + ' títulos)</td><td>' + fmt(p.desdob) + '</td><td>' + fmt(r2(-p.ctb - p.desdob)) + '</td></tr>' +
-        '<tr><td class="left">2607 pelo valor líquido</td><td>' + fmt(p.liq) + '</td><td>' + fmt(r2(-p.ctb - p.liq)) + '</td></tr></tbody></table>' +
-        '<div class="note">A PCLD não é marcada como conciliada automaticamente: confira o critério do mês (desdobrado ou líquido, títulos baixados).' + (p.vazios.length ? ' ' + p.vazios.length + ' título(s) vieram sem valor no relatório: ' + esc([...new Set(p.vazios.map(x => x.parc))].join(', ')) + '.' : '') + '</div>';
+      h += '<h3>PDD (2607) × PCLD (' + CONTA_PCLD + ')</h3><table><thead><tr><th class="left">Base</th><th>Contábil</th><th>Sankhya (Vlr. Desdob.)</th><th>Diferença</th><th class="left">Status</th></tr></thead><tbody>' +
+        '<tr><td class="left">PCLD no balancete × 2607 (' + p.n + ' títulos)</td><td>' + fmt(-p.ctb) + '</td><td>' + fmt(p.desdob) + '</td><td>' + dif(p.dif) + '</td><td class="left">' + pill(p.st) + '</td></tr></tbody></table>' +
+        '<div class="note info">A PCLD concilia com a soma do Vlr. Desdob. (coluna G) do relatório 2607. Valores em módulo: no balancete a PCLD é credora. Pelo Vlr Líquido o relatório soma ' + fmt(p.liq) + ' (só informativo).' +
+        (p.vazios.length ? ' ' + p.vazios.length + ' título(s) vieram sem valor no relatório e entram como zero: ' + esc([...new Set(p.vazios.map(x => x.parc + ' (nota ' + x.nota + ')'))].join(', ')) + '.' : '') + '</div>';
     }
     $('clientes').innerHTML = h;
   }

@@ -39,11 +39,11 @@
 - Landix: Fin 176 e Fin 118 aparecem em duas contas na observação do Book (o painel Sankhya não manda suporte dessas contas).
 
 ## Pendências / próximos passos
-- Landix: demais conciliações adaptadas uma a uma; definir critério da PDD (2607 × PCLD).
+- Landix: demais conciliações adaptadas uma a uma.
 
 ## Últimas alterações
+- 2026-11-30 — Clécio Ferreira — Relatórios Sankhya: PDD concilia pelo Vlr. Desdob. (coluna G do 2607) e vai ao Book.
 - 2026-11-30 — Clécio Ferreira — Relatórios Sankhya: vários arquivos pelo importador normal (botão extra retirado).
 - 2026-11-30 — Clécio Ferreira — Relatórios Sankhya: importar vários arquivos de uma vez (correção) e botão fixo na barra.
 - 2026-11-30 — Clécio Ferreira — painel "Relatórios Sankhya" (Landix): saldos financeiros, clientes/PDD, fornecedores, parcelamentos/empréstimos, receita e retenções.
 - 2026-11-30 — Clécio Ferreira — importações aceitam .xlsm; Book avisa competência diferente.
-- 2026-11-30 — Clécio Ferreira — modo claro com mais contraste.

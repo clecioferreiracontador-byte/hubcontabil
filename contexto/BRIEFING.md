@@ -10,5 +10,6 @@
   - [x] Exporta Excel
   - [x] Envia o suporte ao Book
   - [ ] Conferido dentro do Hub logado com o Book de nov/2026 importado
-- Fora de escopo: conciliação bancária com extrato (já existe), PDD automática, Controle Diferido.
+- Fora de escopo: conciliação bancária com extrato (já existe), Controle Diferido.
+- Atualização 2026-11-30: PDD entra na conciliação (PCLD × soma do Vlr. Desdob., coluna G do 2607) e vai como suporte ao Book.
 - Premissas: os relatórios importados são do mês selecionado (a emissão costuma ser no fim do mês ou no início do seguinte) [ASSUMIDO].

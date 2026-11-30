@@ -1,5 +1,10 @@
 # Histórico
 
+## 2026-11-30 — Clécio Ferreira — PDD concilia pelo Vlr. Desdob. (Relatórios Sankhya)
+- Mudou: a PCLD (1.1.2.03.00001) passa a conciliar com a soma do "Vlr. Desdob." (coluna G) do 2607, com status Conciliada/Diferença, e vai ao Book como suporte (saldo credor). O valor líquido fica só informativo.
+- Arquivos/blocos: conciliacao/sankhya.html #SEC:CALCULO (`calcular`, bloco pdd), #SEC:TELA (`render`), #SEC:SUPORTES (`publicarSuportes`).
+- Validado: nov/2026 — 26 títulos, 92.290,63 × PCLD 96.067,22 (diferença 3.776,59); suporte −92.290,63 com data 2026-11-30.
+
 ## 2026-11-30 — Clécio Ferreira — Relatórios Sankhya: sem botão extra de importação
 - Mudou: retirado o botão "Importar relatórios (vários de uma vez)" da barra; os vários arquivos entram pelo importador normal da tela ("Importar relatórios e balancete"), que já aceita seleção múltipla.
 - Arquivos/blocos: conciliacao/sankhya.html #SEC:IMPORTACAO.
