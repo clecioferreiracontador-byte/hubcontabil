@@ -277,7 +277,7 @@ table.pv tr.dif td{font-weight:600}
       <button type="button" onclick="document.getElementById('inProv').click()">Importar Book (aba Prov Trab)</button>
       <button type="button" onclick="exportJSON()">Exportar dados (JSON)</button> <button type="button" onclick="document.getElementById('inJson').click()">Importar dados (JSON)</button></div>
     <input type="file" id="inProvPdf" accept=".pdf" multiple onchange="importarProvPdf([...this.files]);this.value=''">
-    <input type="file" id="inProv" accept=".xlsx,.xls" onchange="importarBook(this.files[0]);this.value=''">
+    <input type="file" id="inProv" accept=".xlsx,.xlsm,.xls" onchange="importarBook(this.files[0]);this.value=''">
     <input type="file" id="inJson" accept="application/json" onchange="importJSON(this.files[0]);this.value=''">
   </div>
   <div class="toolbar" style="margin-top:12px">

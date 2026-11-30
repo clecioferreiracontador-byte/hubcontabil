@@ -288,7 +288,7 @@ table.pv tr.dif td{font-weight:600}
     <div class="muted small">Importe o Book NHD (.xlsx, aba “Trib Pagar”) <b>ou</b> lance as provisões e os pagamentos aqui (etapa 3). Provisão entra negativa e pagamento/compensação positivo, como na planilha; o saldo de cada conta é a soma dos lançamentos até a data-base. Os saldos contábeis vêm do balancete importado no Book de conciliação.</div>
     <div class="paste-actions"><button class="primary" type="button" onclick="document.getElementById('inTrib').click()">Importar Book (aba Trib Pagar)</button>
       <button type="button" onclick="exportJSON()">Exportar dados (JSON)</button> <button type="button" onclick="document.getElementById('inJson').click()">Importar dados (JSON)</button></div>
-    <input type="file" id="inTrib" accept=".xlsx,.xls" onchange="importarBook(this.files[0]);this.value=''">
+    <input type="file" id="inTrib" accept=".xlsx,.xlsm,.xls" onchange="importarBook(this.files[0]);this.value=''">
     <input type="file" id="inJson" accept="application/json" onchange="importJSON(this.files[0]);this.value=''">
   </div>
   <div class="toolbar" style="margin-top:12px">

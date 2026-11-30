@@ -208,14 +208,14 @@ tr.clickable{cursor:pointer}
       <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h9.5v11H3zM5.5 2.5v11"/></svg>Razão contábil</h3>
       <div class="muted small">Protheus › Lançamentos Contábeis (.xlsx). Pode ser o razão completo: só as contas de caixa, bancos e aplicações (1.1.01) são usadas aqui.</div>
       <div class="paste-actions"><button class="primary" type="button" onclick="document.getElementById('inRazao').click()">Carregar razão</button></div>
-      <input type="file" id="inRazao" accept=".xlsx,.xls" multiple onchange="carregar(this.files,'razao');this.value=''">
+      <input type="file" id="inRazao" accept=".xlsx,.xlsm,.xls" multiple onchange="carregar(this.files,'razao');this.value=''">
       <div class="chips" id="chRazao"></div>
     </div>
     <div class="upl">
       <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 6L8 2l6.5 4zM3 7v5M6.5 7v5M9.5 7v5M13 7v5M1.5 13.5h13"/></svg>Extratos bancários</h3>
       <div class="muted small">Excel (Itaú, BB, Safra), PDF (Banco do Brasil, Safra, Itaú, Sicoob/Sisbr — Credicitrus, Credicopa, Sicoob —, aplicações Itaú, Safra e XP Performance) ou OFX de qualquer banco. Pode selecionar vários arquivos de uma vez.</div>
       <div class="paste-actions"><button class="primary" type="button" onclick="document.getElementById('inExt').click()">Carregar extratos</button></div>
-      <input type="file" id="inExt" accept=".xlsx,.xls,.pdf,.ofx" multiple onchange="carregar(this.files,'extrato');this.value=''">
+      <input type="file" id="inExt" accept=".xlsx,.xlsm,.xls,.pdf,.ofx" multiple onchange="carregar(this.files,'extrato');this.value=''">
       <div class="chips" id="chExt"></div>
     </div>
   </div>

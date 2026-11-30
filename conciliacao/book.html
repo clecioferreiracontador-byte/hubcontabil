@@ -315,13 +315,13 @@ table.bk td.mes-res{font-size:.62rem}
       <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h9.5v11H3zM5.5 2.5v11"/></svg>Balancete / Book do mês</h3>
       <div class="muted small">O Book (.xlsx, aba “Book”) traz saldos, observações e diferenças já apuradas; ou o balancete do Protheus (Conta | Descrição | Saldo anterior | Débito | Crédito | Saldo atual).</div>
       <div class="paste-actions"><button class="primary" type="button" onclick="document.getElementById('inBal').click()">Importar Book / balancete</button></div>
-      <input type="file" id="inBal" accept=".xlsx,.xls" onchange="importarBalancete(this.files[0]);this.value=''">
+      <input type="file" id="inBal" accept=".xlsx,.xlsm,.xls" onchange="importarBalancete(this.files[0]);this.value=''">
     </div>
     <div class="upl">
       <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h9.5v11H3zM5.5 2.5v11"/></svg>Razão completo</h3>
       <div class="muted small">Protheus › Lançamentos Contábeis (.xlsx), todas as contas, um ou vários meses. Fica guardado só neste navegador e alimenta o Book e a DRE do Hub.</div>
       <div class="paste-actions"><button class="primary" type="button" onclick="document.getElementById('inRaz').click()">Importar razão</button></div>
-      <input type="file" id="inRaz" accept=".xlsx,.xls" multiple onchange="importarRazao(this.files);this.value=''">
+      <input type="file" id="inRaz" accept=".xlsx,.xlsm,.xls" multiple onchange="importarRazao(this.files);this.value=''">
     </div>
   </div>
   <div class="toolbar" style="margin-top:12px">
@@ -475,7 +475,14 @@ async function importarBalancete(f){
       // os saldos vêm da aba "Balancete" (exportação do sistema), quando o Book tem essa aba:
       // a aba Book tem fórmulas próprias nas linhas de total (ex.: grupo 3); dela vêm as observações
       const pb = lerBalanceteProtheus(wb);
-      if (res && pb && Object.keys(pb.contas).length > 10){ res.contas = pb.contas; res.saldosDe = 'aba Balancete'; }
+      if (res && pb && Object.keys(pb.contas).length > 10){
+        res.contas = pb.contas; res.saldosDe = 'aba Balancete';
+        // competência do Book diferente do período da aba Balancete: os saldos são do mês do balancete
+        if (pb.mes && res.mes && pb.mes !== res.mes){
+          if (!confirm('A competência do Book é ' + mesLbl(res.mes) + ', mas a aba Balancete é de ' + mesLbl(pb.mes) + '.\n\nOK = importar como ' + mesLbl(pb.mes) + ' (o mês dos saldos).\nCancelar = não importar (atualize a aba Balancete com o balancete de ' + mesLbl(res.mes) + ' e importe de novo).')) return;
+          res.mes = pb.mes; res.saldosDe = 'aba Balancete, de ' + mesLbl(pb.mes);
+        }
+      }
     }
     if (!res) res = lerBalanceteProtheus(wb);
     if (!res || !Object.keys(res.contas).length) throw new Error('não reconheci as contas (esperado aba “Book” ou colunas Conta | Descrição | Saldo anterior | Débito | Crédito | Saldo atual)');
