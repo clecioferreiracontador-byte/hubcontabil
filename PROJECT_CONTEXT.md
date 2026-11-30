@@ -42,8 +42,8 @@
 - Landix: demais conciliações adaptadas uma a uma; definir critério da PDD (2607 × PCLD).
 
 ## Últimas alterações
+- 2026-11-30 — Clécio Ferreira — Relatórios Sankhya: importar vários arquivos de uma vez (correção) e botão fixo na barra.
 - 2026-11-30 — Clécio Ferreira — painel "Relatórios Sankhya" (Landix): saldos financeiros, clientes/PDD, fornecedores, parcelamentos/empréstimos, receita e retenções.
 - 2026-11-30 — Clécio Ferreira — importações aceitam .xlsm; Book avisa competência diferente.
 - 2026-11-30 — Clécio Ferreira — modo claro com mais contraste.
 - 2026-11-27 — Clécio Ferreira — Provisões Trab.: saldo esperado por funcionário.
-- 2026-11-25 — Clécio Ferreira — demonstração comercial (`?demo`, Sabor do Campo fictícia).

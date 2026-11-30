@@ -1,5 +1,11 @@
 # Histórico
 
+## 2026-11-30 — Clécio Ferreira — importar vários relatórios de uma vez (Relatórios Sankhya)
+- Mudou: selecionar vários arquivos no seletor só importava o primeiro (o campo era limpo e a FileList esvaziava durante a leitura); `importar` agora copia a lista. Botão "Importar relatórios (vários de uma vez)" fixo na barra, área de importação abre sozinha no mês sem relatórios, aceita .xlsm.
+- Arquivos/blocos: conciliacao/sankhya.html #SEC:IMPORTACAO, #SEC:LEITURA (`importar`), #SEC:TELA (`atualizar`).
+- Validado: 10 arquivos pelo próprio campo de arquivo (9 relatórios + balancete) importados juntos, totais iguais ao teste anterior.
+- Não verificado: dentro do Hub logado.
+
 ## 2026-11-30 — Clécio Ferreira — conciliador com os relatórios do Sankhya (Landix)
 - Mudou: novo painel "Relatórios Sankhya" na Conciliação, só para a Landix. Importa Saldos Contas (+ Viagem), 960, 2607, 1108, 2627, 2500, 2311, 2115 e o balancete do Sankhya; compara com o balancete do mês e manda os suportes ao Book; exporta Excel.
 - Arquivos/blocos: conciliacao/sankhya.html (novo, todos os #SEC); index.html (`CONC_PAINEIS`, botão em `#concTabs`, painéis exclusivos em `aplicarCfgEmpresa`, `?v=25` dos empresas/*.js); empresas/landix.js (`paineis`).
