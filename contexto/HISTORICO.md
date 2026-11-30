@@ -1,5 +1,10 @@
 # Histórico
 
+## 2026-11-30 — Clécio Ferreira — Relatórios Sankhya: sem botão extra de importação
+- Mudou: retirado o botão "Importar relatórios (vários de uma vez)" da barra; os vários arquivos entram pelo importador normal da tela ("Importar relatórios e balancete"), que já aceita seleção múltipla.
+- Arquivos/blocos: conciliacao/sankhya.html #SEC:IMPORTACAO.
+- Validado: barra só com "Exportar Excel"; 10 arquivos pelo importador normal importados juntos.
+
 ## 2026-11-30 — Clécio Ferreira — importar vários relatórios de uma vez (Relatórios Sankhya)
 - Mudou: selecionar vários arquivos no seletor só importava o primeiro (o campo era limpo e a FileList esvaziava durante a leitura); `importar` agora copia a lista. Botão "Importar relatórios (vários de uma vez)" fixo na barra, área de importação abre sozinha no mês sem relatórios, aceita .xlsm.
 - Arquivos/blocos: conciliacao/sankhya.html #SEC:IMPORTACAO, #SEC:LEITURA (`importar`), #SEC:TELA (`atualizar`).
