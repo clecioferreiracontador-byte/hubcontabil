@@ -1,0 +1,38 @@
+# Mapa do código
+
+Busque pelo nome da função ou pelo marcador; não use número de linha.
+
+## index.html (painel)
+| Onde | O que faz | Funções / IDs |
+|---|---|---|
+| `<section id="page-*">` | telas: ov, dre, av, ind, bal, lalur, mercado, mapa, agenda, conc, bookv, imp (fluxo/comp/ares são montadas por JS) | `setPage(n, el)` |
+| configuração da empresa | aplica `EMP_CFG` (DRE, balanço, rótulos, telas ocultas, painéis) | `aplicarCfgEmpresa()`, `CFG`, `EMP_ID` |
+| importação do balancete | lê o balancete, calcula DRE e balanço do mês | `buildCodeMap`, `conferirSaldos`, `doImport`, `computeBALFromBalancete` |
+| base publicada | lê/grava `dados/base` no Firebase | `loadRemoteBase`, `publishBaseToGitHub`, `buildBaseState`, `applyBaseState` |
+| Conciliação (admin) | iframes dos painéis | `CONC_PAINEIS`, `concTab(p)`, `#concTabs`, `precarregarBook`, `precarregarPaineis` |
+| usuários | lista de acessos | `abrirAcessos`, `admListar`, `admLiberar` |
+
+### Para mudar...
+- Novo painel de conciliação: arquivo em `conciliacao/`, entrada em `CONC_PAINEIS`, botão em `#concTabs`; se for só de uma empresa, incluir no array de `aplicarCfgEmpresa` (painéis exclusivos) e em `paineis` do `empresas/<id>.js`.
+- Telas ocultas por empresa: `ocultarPaginas` no `EMP_CFG`.
+
+## conciliacao/sankhya.html (Relatórios Sankhya — Landix)
+| Marcador | O que faz | Funções / IDs principais |
+|---|---|---|
+| #SEC:CONFIG | chaves, mapa conta → "Fin." padrão, contas fixas | `LS`, `FIN_PADRAO`, `CONTA_VIAGEM`, `CONTA_PCLD`, `FORA_DOS_TITULOS`, `PREF`, `RETENCOES` |
+| #SEC:LEITURA | reconhece o relatório pelo título e lê as colunas | `TIPOS`, `lerRelatorio`, `lerBalancete`, `importar`, `limparMes` |
+| #SEC:BALANCETE | balancete do mês (Book do Hub ou importado aqui) e observações do Book | `carregarBal`, `sf`, `analiticas` |
+| #SEC:CALCULO | regras de cada conciliação | `mapaFin`, `calcular` |
+| #SEC:SUPORTES | envia saldos ao Book | `publicarSuportes` |
+| #SEC:TELA | resumo e abas | `render`, `abrir`, `verTitulos`, `atualizar`, `trocarMes` |
+| #SEC:EXPORTACAO | Excel | `exportar` |
+| #SEC:INICIO | abas, arrastar arquivos, mês do Book | (IIFE) |
+
+### Para mudar...
+- Nova conta financeira ↔ conta contábil: preferir escrever "Fin. N" na observação do Book; senão `FIN_PADRAO`.
+- Novo relatório: entrada em `TIPOS` + ramo em `lerRelatorio` + bloco em `calcular` + aba em `render`.
+
+## Dados persistidos
+- localStorage (com prefixo `emp:<id>:` fora da NHD): `aud-sankhya-v1` (relatórios por mês), `aud-hub-suportes` / `aud-hub-suportes-hist` (suportes para o Book), `aud-hub-mes` (mês do Book), `nhdDashBase` (base local do admin).
+- IndexedDB `HubDB`: `balancete:aaaa-mm` → `{contas:{conta:{desc,sa,d,c,sf}}, book:{conta:{obs,...}}, red}`; `razao`.
+- Firestore: `acessos/<email>`, `dados/{base,agenda,vendas}` (NHD), `empresas/<id>/dados/*`, `book/*`.

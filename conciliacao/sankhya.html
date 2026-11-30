@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<script src="../empresa.js?v=5"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relatórios Sankhya · Audicon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Conciliação com os relatórios do Sankhya (Landix Sistemas).
+     Os relatórios exportados do Sankhya (.xls) são reconhecidos pelo título da 1ª linha e comparados com o balancete
+     do mês (o do Book do Hub; se o mês não estiver lá, o balancete importado aqui). Cada conta conciliada vai como
+     suporte para o Book ("aud-hub-suportes", fonte "Relatórios Sankhya").
+     Contexto do projeto: PROJECT_CONTEXT.md e contexto/ na raiz do repositório. -->
+<style>
+/* #SEC:ESTILO */
+:root{
+  --aud-primary:#122A4F; --aud-primary-dark:#0C182B; --aud-secondary:#CD9A56; --aud-secondary-hover:#B5833F;
+  --aud-text:#231F20; --aud-white:#FFFFFF; --aud-gray-100:#F1F1F1; --aud-gray-500:#69727D; --aud-gray-700:#33373D;
+  --aud-gold-soft:rgba(205,154,86,.55); --aud-success:#04751A; --aud-warning:#F5AD00; --aud-info:#46CECD;
+  --aud-danger:#FF0016; --aud-danger-text:#B0000F; --aud-radius:.5rem;
+  --font:"Red Hat Display","Segoe UI",Calibri,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--aud-gray-100);color:var(--aud-text);font-family:var(--font);line-height:1.5}
+h1,h2,h3{font-weight:600;color:var(--aud-primary);margin:0}
+.wrap{width:100%;margin:0 auto;padding:0 12px;max-width:1500px}
+header.top{background:var(--aud-primary);color:#fff;padding:10px 0 9px;border-bottom:3px solid var(--aud-secondary)}
+header.top .eyebrow{color:var(--aud-secondary);font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+header.top h1{color:#fff;font-size:clamp(1.05rem,.95rem + .45vw,1.3rem);line-height:1.25}
+header.top p{margin:2px 0 0;font-size:.78rem;color:#dbe3ef}
+nav.tabs{background:var(--aud-primary-dark);position:sticky;top:0;z-index:10;box-shadow:0 2px 6px rgba(5,11,20,.25)}
+nav.tabs .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+nav.tabs .brand{color:#fff;font-weight:600;font-size:.875rem;padding:12px 0}
+nav.tabs .toggler{display:inline-flex;border:1px solid var(--aud-gold-soft);background:transparent;color:#fff;border-radius:var(--aud-radius);padding:6px 10px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+nav.tabs .menu{display:none;width:100%;flex-direction:column;padding-bottom:8px}
+nav.tabs .menu.open{display:flex}
+nav.tabs .menu button{border:0;border-left:3px solid transparent;background:transparent;color:#fff;padding:10px 12px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;text-align:left;border-radius:0}
+nav.tabs .menu button:hover{color:var(--aud-secondary);background:transparent}
+nav.tabs .menu button[aria-selected="true"]{color:var(--aud-secondary);border-left-color:var(--aud-secondary)}
+@media (min-width:992px){
+  nav.tabs .toggler{display:none}
+  nav.tabs .menu{display:flex;flex-direction:row;width:auto;padding-bottom:0;gap:2px}
+  nav.tabs .menu button{border-left:0;border-bottom:3px solid transparent;padding:14px 13px;text-align:center}
+  nav.tabs .menu button[aria-selected="true"]{border-bottom-color:var(--aud-secondary)}
+}
+main{padding-top:22px;padding-bottom:48px}
+section.panel{display:none}
+section.panel.active{display:block}
+.box{background:#fff;border-radius:var(--aud-radius);padding:18px;margin-bottom:18px;box-shadow:0 .125rem .5rem rgba(18,42,79,.12);overflow-x:auto}
+.box h2{margin:0 0 12px;font-size:clamp(1.1rem,1rem + .5vw,1.35rem);padding-bottom:8px;border-bottom:2px solid var(--aud-gold-soft)}
+.box h3{margin:16px 0 6px;font-size:1rem}
+.muted{color:var(--aud-gray-500)}
+.small{font-size:.85rem}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toolbar label{display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem;font-weight:600;color:var(--aud-gray-700)}
+button{cursor:pointer;border:1px solid var(--aud-primary);background:#fff;color:var(--aud-primary);padding:8px 14px;border-radius:var(--aud-radius);font:inherit;font-size:.8125rem;font-weight:600;line-height:1.3;display:inline-flex;align-items:center}
+button:hover{background:var(--aud-primary);color:#fff}
+button.primary{background:var(--aud-secondary);border-color:var(--aud-secondary);color:var(--aud-primary)}
+button.primary:hover{background:var(--aud-secondary-hover);border-color:var(--aud-secondary-hover)}
+button.danger{color:var(--aud-danger-text);border-color:#f5b5bb}
+button.danger:hover{background:#FFE3E6;color:var(--aud-danger-text)}
+button.lk{border:0;background:transparent;padding:0;color:var(--aud-primary);text-decoration:underline;text-underline-offset:2px;font-size:.8rem}
+button.lk:hover{background:transparent;color:var(--aud-secondary-hover)}
+:focus-visible{outline:3px solid var(--aud-secondary);outline-offset:2px}
+input[type=file]{display:none}
+select{font:inherit;font-size:.88rem;padding:6px 8px;border:1px solid #c5cbd3;border-radius:var(--aud-radius);background:#fff;color:var(--aud-text)}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid #e1e4e8;white-space:nowrap;font-variant-numeric:tabular-nums}
+th.left,td.left{text-align:left}
+td.wrap{white-space:normal;text-align:left;min-width:180px}
+thead th{background:var(--aud-primary);color:#fff;font-weight:600;font-size:.78rem;position:sticky;top:0;z-index:2}
+tfoot td{font-weight:700;background:var(--aud-gray-100);border-top:2px solid var(--aud-secondary)}
+tbody tr:hover td{background:#fbf3e8}
+tr.sub td{background:#F7F8FA;font-size:.78rem;color:var(--aud-gray-700)}
+.tscroll{overflow:auto;max-height:620px;border:1px solid #e1e4e8;border-radius:var(--aud-radius)}
+.upl{border:2px dashed var(--aud-gold-soft);border-radius:var(--aud-radius);padding:14px;background:#fff}
+.upl.arrastando{background:#fbf3e8;border-color:var(--aud-secondary)}
+.upl h3{margin:0 0 4px;font-size:1rem}
+.paste-actions{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin-bottom:14px}
+.kpi{border-radius:var(--aud-radius);padding:10px 12px;background:#fff;border:1px solid #e1e4e8;border-top:4px solid var(--aud-secondary)}
+.kpi .t{font-size:.76rem;font-weight:600;color:var(--aud-gray-500)}
+.kpi .v{font-size:1.12rem;font-weight:700;color:var(--aud-primary)}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.74rem;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--aud-success);color:#fff}
+.pill.bad{background:#FFE3E6;color:var(--aud-danger-text);border:1px solid #f5b5bb}
+.pill.warn{background:var(--aud-warning);color:var(--aud-text)}
+.pill.cinza{background:var(--aud-gray-100);color:var(--aud-gray-500)}
+.dbad{color:var(--aud-danger-text);font-weight:600}
+.dok{color:var(--aud-success);font-weight:600}
+.msg{padding:9px 13px;border-radius:var(--aud-radius);margin:8px 0;font-size:.88rem;background:#fff;border:1px solid #e1e4e8;border-left:5px solid var(--aud-primary)}
+.msg.err{border-left-color:var(--aud-danger);background:#FFF1F2;color:var(--aud-danger-text)}
+.msg.warn{border-left-color:var(--aud-warning);background:#FFF8E6}
+.msg.ok{border-left-color:var(--aud-success);background:#EAF6EC;color:#0b4f1a}
+.note{font-size:.82rem;margin:10px 0;padding:8px 12px;border-radius:var(--aud-radius);background:#FFF8E6;border-left:4px solid var(--aud-warning)}
+.note.info{background:#EEF2F8;border-left-color:var(--aud-primary)}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.filters label{display:flex;gap:6px;align-items:center;font-size:.82rem;font-weight:600;color:var(--aud-gray-700)}
+.empty{padding:22px;text-align:center;color:var(--aud-gray-500)}
+.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}
+@media (max-width:575px){html{font-size:15px}.box{padding:12px}}
+@media print{header.top,nav.tabs,.toolbar,.upl,.paste-actions{display:none!important}body{background:#fff}.box{box-shadow:none}section.panel{display:block!important}}
+/* #FIM:ESTILO */
+</style>
+<script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="hub-db.js?v=4"></script>
+<script src="recolher.js?v=1"></script>
+<script src="mes-hub.js?v=3" data-dados="aud-sankhya-v1"></script>
+</head>
+<body>
+<!-- #SEC:CABECALHO -->
+<header class="top"><div class="wrap">
+  <div class="eyebrow">Audicon Contadores · Controladoria</div>
+  <h1>Conciliação com os relatórios do Sankhya</h1>
+  <p id="hdSub">Saldos e títulos do financeiro contra o balancete do mês</p>
+</div></header>
+<nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
+  <span class="brand">Relatórios Sankhya</span>
+  <button type="button" class="toggler" id="navToggle" aria-expanded="false" aria-controls="menuAbas">Menu</button>
+  <div class="menu" id="menuAbas" role="tablist">
+    <button type="button" role="tab" data-tab="resumo" aria-selected="true">1 · Resumo</button>
+    <button type="button" role="tab" data-tab="saldos" aria-selected="false">2 · Saldos financeiros</button>
+    <button type="button" role="tab" data-tab="clientes" aria-selected="false">3 · Clientes e PDD</button>
+    <button type="button" role="tab" data-tab="fornecedores" aria-selected="false">4 · Fornecedores</button>
+    <button type="button" role="tab" data-tab="parcelamentos" aria-selected="false">5 · Parcelamentos e empréstimos</button>
+    <button type="button" role="tab" data-tab="receita" aria-selected="false">6 · Receita e retenções</button>
+  </div>
+</div></nav>
+<!-- #FIM:CABECALHO -->
+<main class="wrap">
+<!-- #SEC:IMPORTACAO -->
+<div class="box">
+  <div class="upl" id="impArea" data-recolher="Importar relatórios do Sankhya">
+    <h3>Relatórios do Sankhya do mês</h3>
+    <div class="muted small">Selecione de uma vez os .xls exportados do Sankhya: Saldos Contas, Saldos Contas Viagem, 960, 2607, 1108, 2627, 2500, 2311 e 2115.
+      Cada um é reconhecido pelo título da 1ª linha. O balancete vem do Book do Hub; se o mês ainda não estiver lá, importe também o balancete do Sankhya (Relatorio_balancetePrincipal).</div>
+    <div class="paste-actions">
+      <button class="primary" type="button" onclick="document.getElementById('inRel').click()"><svg class="ic" viewBox="0 0 16 16" fill="none"><path d="M8 11V2M4.5 5.5L8 2l3.5 3.5M2.5 11v2.5h11V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Importar relatórios e balancete</button>
+      <button class="danger" type="button" onclick="limparMes()">Apagar os relatórios deste mês</button>
+      <span class="muted small">ou arraste os arquivos para esta área</span>
+    </div>
+    <input type="file" id="inRel" multiple accept=".xls,.xlsx" onchange="importar(this.files);this.value=''">
+  </div>
+  <div class="toolbar" style="margin-top:12px">
+    <label for="selMes">Mês:</label><select id="selMes" onchange="trocarMes(this.value)"></select>
+    <button type="button" onclick="exportar()"><svg class="ic" viewBox="0 0 16 16" fill="none"><path d="M3 1.5h7l3 3v10H3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.5 7.5l5 5M10.5 7.5l-5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Exportar Excel</button>
+    <span class="muted small" id="stBal"></span>
+  </div>
+  <div id="msgs"></div>
+</div>
+<!-- #FIM:IMPORTACAO -->
+
+<!-- #SEC:PAINEIS -->
+<section class="panel active" id="tab-resumo"><div class="box"><h2>Resumo do mês</h2><div id="resumo"></div></div></section>
+<section class="panel" id="tab-saldos"><div class="box"><h2>Saldos financeiros × balancete</h2><div id="saldos"></div></div></section>
+<section class="panel" id="tab-clientes"><div class="box"><h2>Clientes (960) e PDD (2607)</h2><div id="clientes"></div></div></section>
+<section class="panel" id="tab-fornecedores"><div class="box"><h2>Fornecedores em aberto (1108)</h2><div id="fornecedores"></div></div></section>
+<section class="panel" id="tab-parcelamentos"><div class="box"><h2>Parcelamentos tributários (2627) e empréstimos (2500)</h2><div id="parcelamentos"></div></div></section>
+<section class="panel" id="tab-receita"><div class="box"><h2>Receita (2311 + 2115) e retenções</h2><div id="receita"></div></div></section>
+<!-- #FIM:PAINEIS -->
+</main>
+
+<script>
+/* #SEC:CONFIG */
+const LS = 'aud-sankhya-v1', LS_SUP = 'aud-hub-suportes', FONTE = 'Relatórios Sankhya';
+// Conta do balancete -> códigos das contas financeiras do Sankhya ("Fin. N" na coluna Observações do Book da Landix, out/2026).
+// Vale quando o Book importado no Hub não traz a observação da conta; a observação do Book sempre tem prioridade.
+const FIN_PADRAO = {"1.1.1.01.00001":["81"],"1.1.1.01.00003":["108"],"1.1.1.01.00005":["150"],"1.1.1.02.00001":["36"],"1.1.1.02.00003":["79"],"1.1.1.02.00004":["158"],"1.1.1.02.00005":["160"],"1.1.1.02.00006":["163"],"1.1.1.02.00007":["164"],"1.1.1.02.00008":["165"],"1.1.1.03.00002":["67"],"1.1.1.03.00003":["78"],"1.1.1.03.00004":["166"],"1.1.1.03.00005":["170"],"1.1.1.03.00006":["178"],"1.1.1.03.00007":["177"],"1.1.2.05.00011":["145"],"1.1.2.07.00064":["171"],"1.1.2.07.00065":["172"],"1.1.2.07.00066":["175"],"1.1.2.07.00067":["176"],"1.1.2.07.00069":["176"],"1.1.2.08.00001":["30","132","135","140"],"1.2.1.01.00002":["68"],"1.2.7.01.00001":["118"],"1.3.5.01.00004":["101"],"1.3.5.01.00005":["102"],"2.1.1.07.00001":["33"],"2.1.1.07.00003":["35"],"2.3.1.01.00001":["118"]};
+const CONTA_VIAGEM = '1.1.2.04.00001', CONTA_PCLD = '1.1.2.03.00001';
+// contas do grupo que não são títulos do financeiro (Receitas a faturar - projetos: aba Controle Diferido do Book)
+const FORA_DOS_TITULOS = ['1.1.2.01.99999'];
+const PREF = { clientes: '1.1.2.01.', fornecedores: '2.1.1.01.', parcCP: '2.1.1.05.', parcLP: '2.3.3.', empCP: '2.1.2.02.', empLP: '2.3.2.01.', receita: '3.1.1.01.' };
+// retenções: coluna do 2311 (e do 2115 no IR) -> conta de imposto retido (compara com os débitos do mês)
+const RETENCOES = [
+  { nome: 'IRRF', col: 'irf', col2115: 'irf', conta: '1.1.2.07.00056' },
+  { nome: 'CSLL', col: 'csll', conta: '1.1.2.07.00057' },
+  { nome: 'PIS', col: 'pis', conta: '1.1.2.07.00004' },
+  { nome: 'COFINS', col: 'cofins', conta: '1.1.2.07.00003' },
+  { nome: 'ISS', col: 'iss', conta: '1.1.2.07.00005' }
+];
+/* #FIM:CONFIG */
+
+/* #SEC:UTIL */
+const $ = id => document.getElementById(id);
+const r2 = v => Math.round((+v || 0) * 100) / 100;
+const fmt = v => (v === null || v === undefined || isNaN(v)) ? '—' : (+v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const mesLbl = m => m ? MESES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4) : '';
+const fimMes = m => window.fimDoMesHub ? fimDoMesHub(m) : m + '-28';
+function lsGet(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
+function num(v){
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return v;
+  let s = String(v).trim(); const dc = s.match(/([CD])\s*$/i);
+  s = s.replace(/[CD]\s*$/i, '').replace(/\s|R\$/g, '');
+  if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+  let n = parseFloat(s); if (isNaN(n)) return 0;
+  if (dc) n = dc[1].toUpperCase() === 'C' ? -Math.abs(n) : Math.abs(n);
+  return n;
+}
+function dataBR(v){
+  if (typeof v === 'number' && v > 20000 && v < 80000){ const d = new Date(Math.round((v - 25569) * 864e5)); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear(); }
+  if (v instanceof Date && !isNaN(v)) return String(v.getDate()).padStart(2, '0') + '/' + String(v.getMonth() + 1).padStart(2, '0') + '/' + v.getFullYear();
+  return String(v ?? '').trim();
+}
+function msg(t, tipo){ const d = document.createElement('div'); d.className = 'msg ' + (tipo || ''); d.innerHTML = t; $('msgs').appendChild(d); setTimeout(() => d.remove(), tipo === 'err' ? 15000 : 9000); }
+const contasDif = L => { const n = L.filter(x => x.st !== 'ok').length; return n + (n === 1 ? ' conta' : ' contas') + ' com diferença'; };
+const pill = (st) => st === 'ok' ? '<span class="pill ok">Conciliada</span>' : st === 'bad' ? '<span class="pill bad">Diferença</span>' : st === 'rev' ? '<span class="pill warn">Revisar</span>' : '<span class="pill cinza">Sem relatório</span>';
+const dif = v => Math.abs(v) < 0.005 ? '<span class="dok">0,00</span>' : '<span class="dbad">' + fmt(v) + '</span>';
+/* #FIM:UTIL */
+
+/* #SEC:ESTADO */
+// D = { meses: { 'aaaa-mm': { rel: { tipo: {arq, emissao, linhas:[...]} }, bal: {origem, contas:{conta:{desc,red,sa,d,c,sf}}} } } }
+let D = lsGet(LS, { meses: {} }); if (!D.meses) D = { meses: {} };
+let mes = '', BAL = null, BAL_ORIGEM = '', BAL_OBS = {}, R = null;
+const salvar = () => { if (!lsSet(LS, D)) msg('Não foi possível guardar neste navegador (espaço cheio). Apague meses antigos.', 'err'); };
+const dadosMes = m => (D.meses[m] = D.meses[m] || { rel: {} });
+/* #FIM:ESTADO */
+
+/* #SEC:LEITURA */
+// tipo do relatório pelo título (1ª célula) e o leitor de cada um: só as colunas usadas na conciliação
+const TIPOS = {
+  saldos:  { nome: 'Saldos Contas', re: /^SALDOS CONTAS/ },
+  viagem:  { nome: 'Saldos Contas Viagem', re: /^SALDOS CONTAS/ },
+  '960':   { nome: '960 - Contas a receber CTB x FIN', re: /^960\b/ },
+  '2607':  { nome: '2607 - PDD (contas a receber CTB x FIN)', re: /^2607\b/ },
+  '1108':  { nome: '1108 - Fornecedores em aberto CTB', re: /^1108\b/ },
+  '2627':  { nome: '2627 - Parcelamentos tributários', re: /^2627\b/ },
+  '2500':  { nome: '2500 - Empréstimos e financiamentos', re: /^2500\b/ },
+  '2311':  { nome: '2311 - Faturamento líquido e retenções', re: /^2311\b/ },
+  '2115':  { nome: '2115 - Recibos (confere IR)', re: /^2115\b/ }
+};
+function colunas(cab){ const H = cab.map(norm); return (...nomes) => { for (const n of nomes){ const i = H.findIndex(h => h === norm(n) || h.indexOf(norm(n)) === 0); if (i >= 0) return i; } return -1; }; }
+function lerRelatorio(rows, arquivo){
+  const titulo = norm(rows[0] && rows[0][0]);
+  let tipo = Object.keys(TIPOS).find(t => t !== 'viagem' && TIPOS[t].re.test(titulo));
+  if (!tipo) return null;
+  if (tipo === 'saldos' && /VIAGEM/i.test(norm(arquivo))) tipo = 'viagem';
+  const em = String((rows[1] && rows[1][0]) || '').match(/(\d{2}\/\d{2}\/\d{4})/);
+  const hi = rows.findIndex((r, i) => i < 8 && r && r.filter(x => x !== null && x !== '').length >= 4);
+  const c = colunas(rows[hi] || []), L = [];
+  for (let i = hi + 1; i < rows.length; i++){
+    const r = rows[i]; if (!r) continue;
+    const g = (...n) => { const k = c(...n); return k >= 0 ? r[k] : null; };
+    if (tipo === 'saldos' || tipo === 'viagem'){
+      const conta = String(g('Conta') ?? '').trim(); if (!conta) continue;
+      const cod = conta.split(' - ')[0].trim();
+      L.push({ cod, nome: conta.replace(/^\d+\s*-\s*/, ''), real: num(g('Saldo real em reais', 'Saldo real')), banco: num(g('Saldo banco em reais', 'Saldo banco')), bco: String(g('Banco') ?? ''), cc: String(g('Conta Bancaria') ?? '') });
+    } else if (tipo === '960' || tipo === '2607' || tipo === '2500'){
+      const parc = g('Razao Social do Parceiro', 'Razao Social'); if (parc === null || parc === '') continue;
+      L.push({ parc: String(parc).trim(), nota: String(g('Nro. Nota') ?? '').replace(/\.0$/, ''), venc: dataBR(g('Dt.Vencto')), desdob: num(g('Vlr. Desdob.')), liq: num(g('Vlr Liquido')),
+        conta: String(g('Ctb.Cli.Analitica', 'Ctb.For.Analitica') ?? '').trim(), vazio: g('Vlr. Desdob.') === null || g('Vlr. Desdob.') === '' });
+    } else if (tipo === '1108'){
+      const parc = g('Razao Social do Parceiro', 'Razao Social'); if (parc === null || parc === '') continue;
+      L.push({ parc: String(parc).trim(), nota: String(g('Nro. Nota') ?? '').replace(/\.0$/, ''), venc: dataBR(g('Dt.Vencto')), desdob: num(g('Vlr. Desdob.')), liq: num(g('Vlr Liquido')),
+        conta: String(g('Ctb.For.Analitica') ?? '').trim(), nat: String(g('Descricao da Natureza') ?? '').trim() });
+    } else if (tipo === '2627'){
+      const parc = g('Razao Social do Parceiro', 'Razao Social'); if (parc === null || parc === '') continue;
+      L.push({ parc: String(parc).trim(), venc: dataBR(g('Dt.Vencto')), desdob: num(g('Vlr. Desdob.')), nat: String(g('Descricao da Natureza') ?? '').trim(),
+        red: String(g('Cta Contabil Nat.') ?? '').replace(/\.0$/, ''), lp: /SUPERIOR/.test(norm(g('Prazo CP_ou_LP'))) });
+    } else if (tipo === '2311'){
+      const parc = g('Razao Social Parceiro', 'Razao Social'); if (parc === null || parc === '') continue;
+      L.push({ nota: String(g('Nro Nota') ?? '').replace(/\.0$/, '').trim(), parc: String(parc).trim(), data: dataBR(g('Dt.Faturamento')), bruto: num(g('Valor Bruto')), liq: num(g('VLR Total Nota')),
+        irf: num(g('Vlr IRF')), iss: num(g('Valor do ISS')), pis: num(g('Valor PIS')), cofins: num(g('Valor COFINS')), csll: num(g('Valor CSLL')) });
+    } else if (tipo === '2115'){
+      const parc = g('Razao Social Parceiro', 'Razao Social'); if (parc === null || parc === '') continue;
+      L.push({ nota: String(g('Nro Nota') ?? '').replace(/\.0$/, '').trim(), parc: String(parc).trim(), data: dataBR(g('Dt.Faturamento')), irf: num(g('Valor do IRF')), valor: num(g('Valor da Nota')), fat: num(g('Valor Faturado')) });
+    }
+  }
+  const hdr = rows[hi] || [];
+  return { tipo, arq: arquivo, emissao: em ? em[1] : '', linhas: L, ctbCli: tipo === '2500' && colunas(hdr)('Ctb.Cli') >= 0 };
+}
+// balancete do Sankhya (Conta Contabil | Red. | Título | Saldo Ant. | Débitos | Créditos | Saldo Atual)
+function lerBalancete(rows){
+  const hi = rows.findIndex((r, i) => i < 10 && r && /^CONTA/.test(norm(r[0])) && r.some(x => /SALDO ATUAL/.test(norm(x))));
+  if (hi < 0) return null;
+  const c = colunas(rows[hi]), cR = c('Red.'), cT = c('Titulo da Conta', 'Titulo', 'Descricao'), cA = c('Saldo Ant'), cD = c('Debitos', 'Debito'), cC = c('Creditos', 'Credito'), cF = c('Saldo Atual');
+  let mesB = '';
+  rows.slice(0, hi).forEach(r => (r || []).forEach(x => { const m = String(x ?? '').match(/Per[ií]odo:\s*\d{2}\/(\d{2})\/(\d{4})/i); if (m) mesB = m[2] + '-' + m[1]; }));
+  const contas = {};
+  for (let i = hi + 1; i < rows.length; i++){
+    const r = rows[i]; if (!r || r[0] === null) continue;
+    const conta = String(r[0]).trim(); if (!/^\d(\.\d+)*$/.test(conta)) continue;
+    contas[conta] = { desc: String(r[cT] ?? '').trim(), red: cR >= 0 ? String(r[cR] ?? '').replace(/\.0$/, '') : '', sa: num(r[cA]), d: num(r[cD]), c: num(r[cC]), sf: num(r[cF]) };
+  }
+  return { mes: mesB, contas };
+}
+async function importar(files){
+  if (!files || !files.length) return;
+  if (!window.XLSX){ msg('A biblioteca de planilhas não carregou (vendor/sheetjs).', 'err'); return; }
+  const ok = [], fora = [];
+  for (const f of files){
+    try {
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: false });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+      const b = lerBalancete(rows);
+      if (b && Object.keys(b.contas).length > 20){
+        const m = b.mes || mes; dadosMes(m).bal = { origem: f.name, contas: b.contas };
+        if (b.mes && b.mes !== mes){ mes = b.mes; if (window.publicarMesHub) publicarMesHub(mes); }
+        ok.push('balancete de ' + mesLbl(m) + ' (' + Object.keys(b.contas).length + ' contas)'); continue;
+      }
+      const rel = lerRelatorio(rows, f.name);
+      if (!rel){ fora.push(f.name); continue; }
+      dadosMes(mes).rel[rel.tipo] = { arq: rel.arq, emissao: rel.emissao, linhas: rel.linhas, ctbCli: rel.ctbCli };
+      ok.push(TIPOS[rel.tipo].nome + ' (' + rel.linhas.length + ' linhas' + (rel.emissao ? ', emitido em ' + rel.emissao : '') + ')');
+    } catch(e){ fora.push(f.name + ': ' + e.message); }
+  }
+  salvar();
+  if (ok.length) msg('Importado para ' + mesLbl(mes) + ': ' + ok.map(esc).join('; ') + '.', 'ok');
+  if (fora.length) msg('Não reconhecido: ' + fora.map(esc).join('; ') + '. O título da 1ª linha precisa ser o do relatório do Sankhya.', 'warn');
+  await atualizar();
+}
+function limparMes(){
+  if (!D.meses[mes]) return;
+  if (!confirm('Apagar os relatórios (e o balancete importado aqui) de ' + mesLbl(mes) + ' neste navegador?')) return;
+  delete D.meses[mes]; salvar(); atualizar();
+}
+/* #FIM:LEITURA */
+
+/* #SEC:BALANCETE */
+async function carregarBal(m){
+  BAL = null; BAL_ORIGEM = ''; BAL_OBS = {};
+  try { if (window.HubDB){ const b = await HubDB.getMeta('balancete:' + m); if (b && b.contas && Object.keys(b.contas).length){ BAL = b.contas; BAL_ORIGEM = 'Book do Hub (' + (b.origem || 'balancete') + ')';
+    Object.keys(b.book || {}).forEach(c => { if (b.book[c] && b.book[c].obs) BAL_OBS[c] = b.book[c].obs; });
+    if (b.red) Object.keys(b.red).forEach(c => { if (BAL[c] && !BAL[c].red) BAL[c].red = String(b.red[c]); }); } } } catch(e){}
+  if (!BAL && D.meses[m] && D.meses[m].bal){ BAL = D.meses[m].bal.contas; BAL_ORIGEM = 'balancete importado aqui (' + D.meses[m].bal.origem + ')'; }
+}
+const sf = c => BAL && BAL[c] ? BAL[c].sf : 0;
+const analiticas = pref => BAL ? Object.keys(BAL).filter(c => c.indexOf(pref) === 0 && !Object.keys(BAL).some(o => o !== c && o.indexOf(c + '.') === 0) && c.split('.').length >= 5) : [];
+/* #FIM:BALANCETE */
+
+/* #SEC:CALCULO */
+function mapaFin(){
+  // observação do Book ("Fin. 30+132+135+140 - ...") tem prioridade; senão o mapa padrão
+  const M = {}, origem = {};
+  Object.keys(FIN_PADRAO).forEach(c => { M[c] = FIN_PADRAO[c].slice(); origem[c] = 'padrão'; });
+  Object.keys(BAL_OBS).forEach(c => { const m = String(BAL_OBS[c]).match(/Fin\.?\s*([\d\s+]+)/i); if (m){ M[c] = m[1].split('+').map(x => x.trim()).filter(Boolean); origem[c] = 'Book'; } });
+  return { M, origem };
+}
+function calcular(){
+  const rel = (D.meses[mes] || {}).rel || {}, out = { rel };
+  // saldos financeiros
+  if (rel.saldos){
+    const S = {}; rel.saldos.linhas.forEach(x => { S[x.cod] = x; });
+    const { M, origem } = mapaFin(), uso = {};
+    Object.keys(M).forEach(c => M[c].forEach(k => { (uso[k] = uso[k] || []).push(c); }));
+    out.saldos = Object.keys(M).sort().map(c => {
+      const cods = M[c], achados = cods.filter(k => S[k]), fin = r2(achados.reduce((a, k) => a + S[k].real, 0)), ctb = r2(sf(c));
+      const dup = cods.filter(k => uso[k].length > 1);
+      return { conta: c, desc: BAL && BAL[c] ? BAL[c].desc : '', cods, faltam: cods.filter(k => !S[k]), ctb, fin, dif: r2(ctb - fin), dup, origem: origem[c],
+        nomes: achados.map(k => k + ' ' + S[k].nome), st: Math.abs(ctb - fin) < 0.005 ? 'ok' : 'bad' };
+    }).filter(x => Math.abs(x.ctb) > 0.005 || Math.abs(x.fin) > 0.005 || (BAL && BAL[x.conta] && (BAL[x.conta].d || BAL[x.conta].c)));
+    out.semConta = rel.saldos.linhas.filter(x => !uso[x.cod] && Math.abs(x.real) > 0.005);
+  }
+  if (rel.viagem){
+    const fin = r2(rel.viagem.linhas.reduce((a, x) => a + x.real, 0)), ctb = r2(sf(CONTA_VIAGEM));
+    out.viagem = { conta: CONTA_VIAGEM, desc: BAL && BAL[CONTA_VIAGEM] ? BAL[CONTA_VIAGEM].desc : 'Adiantamento p/ Viagem', ctb, fin, dif: r2(ctb - fin), st: Math.abs(ctb - fin) < 0.005 ? 'ok' : 'bad',
+      pessoas: rel.viagem.linhas.filter(x => Math.abs(x.real) > 0.005) };
+  }
+  // títulos por conta analítica (clientes e fornecedores)
+  const porConta = (L, sinal, pref) => {
+    const g = {}; L.forEach(x => { const k = x.conta || '(sem conta)'; (g[k] = g[k] || { tit: [], fin: 0 }); g[k].tit.push(x); g[k].fin += x.desdob; });
+    const contas = new Set(Object.keys(g).concat(analiticas(pref).filter(c => Math.abs(sf(c)) > 0.005 && FORA_DOS_TITULOS.indexOf(c) < 0)));
+    const linhas = [...contas].sort().map(c => { const fin = r2(sinal * ((g[c] || {}).fin || 0)), ctb = r2(sf(c));
+      return { conta: c, desc: BAL && BAL[c] ? BAL[c].desc : ((g[c] || {}).tit || [{}])[0].parc || '', ctb, fin, dif: r2(ctb - fin), tit: (g[c] || {}).tit || [], st: Math.abs(ctb - fin) < 0.005 ? 'ok' : 'bad' }; });
+    const tc = r2(linhas.reduce((a, x) => a + x.ctb, 0)), tf = r2(linhas.reduce((a, x) => a + x.fin, 0));
+    return { linhas, ctb: tc, fin: tf, dif: r2(tc - tf), st: Math.abs(tc - tf) < 0.005 ? 'ok' : 'bad' };
+  };
+  if (rel['960']) out.clientes = porConta(rel['960'].linhas.filter(x => x.conta.indexOf(PREF.clientes) === 0 || !x.conta), 1, PREF.clientes);
+  if (rel['2607']){
+    const L = rel['2607'].linhas, ctb = r2(sf(CONTA_PCLD));
+    out.pdd = { ctb, desdob: r2(L.reduce((a, x) => a + x.desdob, 0)), liq: r2(L.reduce((a, x) => a + x.liq, 0)), vazios: L.filter(x => x.vazio), n: L.length, st: 'rev' };
+    out.pdd.dif = r2(-ctb - out.pdd.desdob);
+  }
+  if (rel['1108']) out.fornecedores = porConta(rel['1108'].linhas, -1, PREF.fornecedores);
+  if (rel['2627']){
+    const L = rel['2627'].linhas, cp = r2(L.filter(x => !x.lp).reduce((a, x) => a + x.desdob, 0)), lp = r2(L.filter(x => x.lp).reduce((a, x) => a + x.desdob, 0));
+    const ctbCP = r2(-analiticas(PREF.parcCP).reduce((a, c) => a + sf(c), 0)), ctbLP = r2(-analiticas(PREF.parcLP).reduce((a, c) => a + sf(c), 0));
+    const nat = {}; L.forEach(x => { const k = x.nat + (x.red ? ' (red. ' + x.red + ')' : ''); const n = nat[k] = nat[k] || { cp: 0, lp: 0, parc: 0, red: x.red }; n[x.lp ? 'lp' : 'cp'] += x.desdob; n.parc++; });
+    out.parc = { cp, lp, ctbCP, ctbLP, tot: r2(cp + lp), ctbTot: r2(ctbCP + ctbLP), nat, n: L.length };
+    out.parc.dif = r2(out.parc.ctbTot - out.parc.tot); out.parc.st = Math.abs(out.parc.dif) < 0.005 ? 'ok' : 'bad';
+    out.parc.contasCP = analiticas(PREF.parcCP).filter(c => Math.abs(sf(c)) > 0.005); out.parc.contasLP = analiticas(PREF.parcLP).filter(c => Math.abs(sf(c)) > 0.005);
+  }
+  {
+    const ctb = r2(-analiticas(PREF.empCP).concat(analiticas(PREF.empLP)).reduce((a, c) => a + sf(c), 0));
+    if (rel['2500']){
+      const L = rel['2500'].linhas, fin = r2(L.reduce((a, x) => a + x.desdob, 0));
+      out.emp = { ctb, fin, dif: r2(ctb - fin), errado: !!rel['2500'].ctbCli || L.some(x => x.conta.indexOf('1.1.2.01.') === 0), n: L.length };
+      out.emp.st = out.emp.errado ? 'rev' : Math.abs(out.emp.dif) < 0.005 ? 'ok' : 'bad';
+    }
+  }
+  // receita do mês (crédito − débito das contas de receita, sem as de CPC 47 a partir de .00050) × 2311 + 2115
+  if (rel['2311'] || rel['2115']){
+    const A = rel['2311'] ? rel['2311'].linhas : [], B = rel['2115'] ? rel['2115'].linhas : [];
+    const contas = analiticas(PREF.receita).filter(c => +c.split('.').pop() < 50);
+    const ctb = r2(contas.reduce((a, c) => a + (BAL[c].c - BAL[c].d), 0)), s2311 = r2(A.reduce((a, x) => a + x.bruto, 0)), s2115 = r2(B.reduce((a, x) => a + x.fat, 0));
+    out.receita = { contas: contas.map(c => ({ conta: c, desc: BAL[c].desc, v: r2(BAL[c].c - BAL[c].d) })), ctb, s2311, s2115, fin: r2(s2311 + s2115), semNota: A.filter(x => !x.nota) };
+    out.receita.dif = r2(ctb - out.receita.fin); out.receita.st = Math.abs(out.receita.dif) < 0.005 ? 'ok' : 'bad';
+    out.ret = RETENCOES.map(t => { const fin = r2(A.reduce((a, x) => a + (x[t.col] || 0), 0) + (t.col2115 ? B.reduce((a, x) => a + (x[t.col2115] || 0), 0) : 0));
+      const ctb = r2(BAL && BAL[t.conta] ? BAL[t.conta].d : 0); return { ...t, desc: BAL && BAL[t.conta] ? BAL[t.conta].desc : '', fin, ctb, dif: r2(ctb - fin), st: Math.abs(ctb - fin) < 0.005 ? 'ok' : 'bad',
+        semNota: r2(A.filter(x => !x.nota).reduce((a, x) => a + (x[t.col] || 0), 0)) }; });
+  }
+  return out;
+}
+/* #FIM:CALCULO */
+
+/* #SEC:SUPORTES */
+// manda ao Book o saldo comprovado de cada conta conciliada por saldo (bancos, viagem, clientes, fornecedores, parcelamentos)
+function publicarSuportes(){
+  if (!R || !BAL) return 0;
+  const data = fimMes(mes), sup = {};
+  const por = (conta, saldo, detalhe) => { if (BAL[conta]) sup[conta] = { saldo: r2(saldo), data, fonte: FONTE, detalhe }; };
+  (R.saldos || []).forEach(x => { if (!x.faltam.length && !x.dup.length) por(x.conta, x.fin, 'Saldos Contas (Fin. ' + x.cods.join('+') + ')'); });
+  if (R.viagem) por(R.viagem.conta, R.viagem.fin, 'Saldos Contas Viagem (' + R.viagem.pessoas.length + ' com saldo)');
+  if (R.clientes) R.clientes.linhas.forEach(x => por(x.conta, x.fin, '960 Contas a receber (' + x.tit.length + ' títulos)'));
+  if (R.fornecedores) R.fornecedores.linhas.forEach(x => por(x.conta, x.fin, '1108 Fornecedores em aberto (' + x.tit.length + ' títulos)'));
+  if (R.parc){
+    if (R.parc.contasCP.length === 1) por(R.parc.contasCP[0], -R.parc.cp, '2627 Parcelamentos: vencidos ou a vencer em 12 meses');
+    if (R.parc.contasLP.length === 1) por(R.parc.contasLP[0], -R.parc.lp, '2627 Parcelamentos: vencimento acima de 12 meses');
+  }
+  const s = lsGet(LS_SUP, {}); Object.keys(s).forEach(k => { if (s[k] && s[k].fonte === FONTE) delete s[k]; }); Object.assign(s, sup); lsSet(LS_SUP, s);
+  return Object.keys(sup).length;
+}
+/* #FIM:SUPORTES */
+
+/* #SEC:TELA */
+const semRel = nome => '<div class="empty">Importe o relatório ' + esc(nome) + ' do Sankhya para ver esta conciliação.</div>';
+const tabelaConta = (L, so) => {
+  const vis = L.filter(x => !so || x.st !== 'ok');
+  return '<div class="tscroll"><table><thead><tr><th class="left">Conta</th><th class="left">Descrição / parceiro</th><th>Títulos</th><th>Contábil</th><th>Sankhya</th><th>Diferença</th><th class="left">Status</th></tr></thead><tbody>' +
+    (vis.map(x => '<tr><td class="left">' + esc(x.conta) + '</td><td class="wrap">' + esc(x.desc) + '</td><td>' + x.tit.length + (x.tit.length ? ' <button class="lk" type="button" onclick="verTitulos(this,\'' + esc(x.conta) + '\')">ver</button>' : '') + '</td><td>' + fmt(x.ctb) + '</td><td>' + fmt(x.fin) + '</td><td>' + dif(x.dif) + '</td><td class="left">' + pill(x.st) + '</td></tr>').join('') ||
+      '<tr><td colspan="7" class="empty">Nenhuma conta com diferença.</td></tr>') + '</tbody></table></div>';
+};
+let SO_DIF = { clientes: true, fornecedores: true };
+function verTitulos(btn, conta){
+  const tr = btn.closest('tr'); if (tr.nextElementSibling && tr.nextElementSibling.classList.contains('sub')){ tr.nextElementSibling.remove(); return; }
+  const g = (R.clientes && R.clientes.linhas.find(x => x.conta === conta)) || (R.fornecedores && R.fornecedores.linhas.find(x => x.conta === conta));
+  if (!g) return;
+  const sub = document.createElement('tr'); sub.className = 'sub';
+  sub.innerHTML = '<td colspan="7"><table><thead><tr><th class="left">Parceiro</th><th class="left">Nota</th><th class="left">Vencimento</th><th>Vlr. desdob.</th><th>Vlr. líquido</th></tr></thead><tbody>' +
+    g.tit.map(t => '<tr><td class="left">' + esc(t.parc) + '</td><td class="left">' + esc(t.nota) + '</td><td class="left">' + esc(t.venc) + '</td><td>' + fmt(t.desdob) + '</td><td>' + fmt(t.liq) + '</td></tr>').join('') + '</tbody></table></td>';
+  tr.after(sub);
+}
+function render(){
+  const rel = R.rel;
+  // resumo
+  const itens = [
+    ['saldos', 'Saldos financeiros (bancos, aplicações e adiantamentos)', R.saldos ? { ctb: r2(R.saldos.reduce((a, x) => a + x.ctb, 0)), fin: r2(R.saldos.reduce((a, x) => a + x.fin, 0)), st: R.saldos.every(x => x.st === 'ok') ? 'ok' : 'bad', extra: R.saldos.filter(x => x.st !== 'ok').length + ' de ' + R.saldos.length + ' contas com diferença' } : null],
+    ['saldos', 'Adiantamentos de viagem', R.viagem || null],
+    ['clientes', 'Clientes (960)', R.clientes ? { ...R.clientes, extra: contasDif(R.clientes.linhas) } : null],
+    ['clientes', 'PDD (2607) × PCLD', R.pdd ? { ctb: -R.pdd.ctb, fin: R.pdd.desdob, st: 'rev', extra: 'revisar: valor líquido ' + fmt(R.pdd.liq) } : null],
+    ['fornecedores', 'Fornecedores (1108)', R.fornecedores ? { ...R.fornecedores, extra: contasDif(R.fornecedores.linhas) } : null],
+    ['parcelamentos', 'Parcelamentos tributários (2627)', R.parc ? { ctb: R.parc.ctbTot, fin: R.parc.tot, st: R.parc.st, extra: 'curto prazo ' + fmt(R.parc.cp) + ' × ' + fmt(R.parc.ctbCP) } : null],
+    ['parcelamentos', 'Empréstimos e financiamentos (2500)', R.emp ? { ...R.emp, extra: R.emp.errado ? 'o relatório veio com títulos a receber' : '' } : null],
+    ['receita', 'Receita do mês (2311 + 2115)', R.receita ? { ...R.receita, extra: R.receita.semNota.length ? R.receita.semNota.length + ' faturamento(s) sem número de nota' : '' } : null]
+  ].concat((R.ret || []).map(t => ['receita', t.nome + ' retido (débitos do mês)', t]));
+  const ok = itens.filter(i => i[2] && i[2].st === 'ok').length, bad = itens.filter(i => i[2] && i[2].st === 'bad').length, rev = itens.filter(i => i[2] && i[2].st === 'rev').length;
+  $('resumo').innerHTML = '<div class="kpis"><div class="kpi"><div class="t">Relatórios importados</div><div class="v">' + Object.keys(rel).length + ' de 9</div></div>' +
+    '<div class="kpi"><div class="t">Conciliadas</div><div class="v">' + ok + '</div></div><div class="kpi"><div class="t">Com diferença</div><div class="v">' + bad + '</div></div><div class="kpi"><div class="t">Para revisar</div><div class="v">' + rev + '</div></div></div>' +
+    '<div class="tscroll"><table><thead><tr><th class="left">Conciliação</th><th>Contábil</th><th>Sankhya</th><th>Diferença</th><th class="left">Status</th><th class="left">Observação</th></tr></thead><tbody>' +
+    itens.map(([tab, nome, x]) => '<tr><td class="left"><button class="lk" type="button" onclick="abrir(\'' + tab + '\')">' + esc(nome) + '</button></td>' +
+      (x ? '<td>' + fmt(x.ctb) + '</td><td>' + fmt(x.fin) + '</td><td>' + (x.st === 'rev' ? fmt(r2(x.ctb - x.fin)) : dif(r2(x.ctb - x.fin))) + '</td><td class="left">' + pill(x.st) + '</td><td class="wrap small">' + esc(x.extra || '') + '</td>'
+         : '<td colspan="3" class="muted">—</td><td class="left">' + pill('') + '</td><td></td>') + '</tr>').join('') + '</tbody></table></div>' +
+    '<h3>Relatórios do mês</h3><table><thead><tr><th class="left">Relatório</th><th class="left">Arquivo</th><th class="left">Emissão</th><th>Linhas</th></tr></thead><tbody>' +
+    Object.keys(TIPOS).map(t => '<tr><td class="left">' + esc(TIPOS[t].nome) + '</td>' + (rel[t] ? '<td class="left">' + esc(rel[t].arq) + '</td><td class="left">' + esc(rel[t].emissao) + '</td><td>' + rel[t].linhas.length + '</td>' : '<td class="left muted" colspan="3">não importado</td>') + '</tr>').join('') + '</tbody></table>';
+  // saldos
+  if (!R.saldos && !R.viagem) $('saldos').innerHTML = semRel('Saldos Contas');
+  else {
+    let h = '';
+    if (R.saldos){
+      h += '<div class="tscroll"><table><thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th class="left">Contas do financeiro</th><th>Contábil</th><th>Sankhya (saldo real)</th><th>Diferença</th><th class="left">Status</th></tr></thead><tbody>' +
+        R.saldos.map(x => '<tr><td class="left">' + esc(x.conta) + '</td><td class="wrap">' + esc(x.desc) + '</td><td class="wrap small">' + esc(x.nomes.join(' + ') || 'Fin. ' + x.cods.join('+')) +
+          (x.faltam.length ? ' <span class="dbad">· Fin. ' + esc(x.faltam.join(', ')) + ' fora do relatório</span>' : '') + (x.dup.length ? ' <span class="pill warn">Fin. ' + esc(x.dup.join(', ')) + ' em mais de uma conta</span>' : '') +
+          ' <span class="muted">(' + esc(x.origem) + ')</span></td><td>' + fmt(x.ctb) + '</td><td>' + fmt(x.fin) + '</td><td>' + dif(x.dif) + '</td><td class="left">' + pill(x.st) + '</td></tr>').join('') +
+        '</tbody><tfoot><tr><td class="left" colspan="3">Total</td><td>' + fmt(R.saldos.reduce((a, x) => a + x.ctb, 0)) + '</td><td>' + fmt(R.saldos.reduce((a, x) => a + x.fin, 0)) + '</td><td>' + dif(r2(R.saldos.reduce((a, x) => a + x.dif, 0))) + '</td><td></td></tr></tfoot></table></div>';
+      if (R.semConta.length) h += '<h3>Contas do financeiro com saldo e sem conta no Book</h3><div class="note">Estas contas têm saldo no Sankhya, mas nenhuma conta do balancete aponta para elas ("Fin. N" na observação do Book). Confira se devem ser contabilizadas ou vinculadas.</div><table><thead><tr><th class="left">Conta financeira</th><th class="left">Banco</th><th>Saldo real</th><th>Saldo banco</th></tr></thead><tbody>' +
+        R.semConta.map(x => '<tr><td class="left">' + esc(x.cod + ' - ' + x.nome) + '</td><td class="left">' + esc(x.bco) + '</td><td>' + fmt(x.real) + '</td><td>' + fmt(x.banco) + '</td></tr>').join('') + '</tbody></table>';
+    } else h += semRel('Saldos Contas');
+    if (R.viagem){
+      const v = R.viagem;
+      h += '<h3>Adiantamentos de viagem (Saldos Contas Viagem)</h3><table><thead><tr><th class="left">Conta</th><th>Contábil</th><th>Sankhya</th><th>Diferença</th><th class="left">Status</th></tr></thead><tbody><tr><td class="left">' + esc(v.conta + ' ' + v.desc) + '</td><td>' + fmt(v.ctb) + '</td><td>' + fmt(v.fin) + '</td><td>' + dif(v.dif) + '</td><td class="left">' + pill(v.st) + '</td></tr></tbody></table>' +
+        (v.pessoas.length ? '<p class="small muted">Com saldo: ' + v.pessoas.map(p => esc(p.nome) + ' ' + fmt(p.real)).join(' · ') + '</p>' : '');
+    }
+    $('saldos').innerHTML = h;
+  }
+  // clientes e PDD
+  {
+    let h = '';
+    if (R.clientes){
+      const c = R.clientes;
+      h += '<div class="kpis"><div class="kpi"><div class="t">Contábil (1.1.2.01)</div><div class="v">' + fmt(c.ctb) + '</div></div><div class="kpi"><div class="t">Sankhya 960 (vlr. desdob.)</div><div class="v">' + fmt(c.fin) + '</div></div><div class="kpi"><div class="t">Diferença</div><div class="v">' + dif(c.dif) + '</div></div></div>' +
+        '<div class="filters"><label><input type="checkbox" ' + (SO_DIF.clientes ? 'checked' : '') + ' onchange="SO_DIF.clientes=this.checked;render()"> só contas com diferença</label></div>' + tabelaConta(c.linhas, SO_DIF.clientes);
+    } else h += semRel('960 - Contas a receber');
+    if (R.pdd){
+      const p = R.pdd;
+      h += '<h3>PDD (2607) × PCLD (' + CONTA_PCLD + ')</h3><table><thead><tr><th class="left">Base</th><th>Valor</th><th>Diferença para a PCLD</th></tr></thead><tbody>' +
+        '<tr><td class="left">PCLD no balancete</td><td>' + fmt(-p.ctb) + '</td><td></td></tr><tr><td class="left">2607 pelo valor desdobrado (' + p.n + ' títulos)</td><td>' + fmt(p.desdob) + '</td><td>' + fmt(r2(-p.ctb - p.desdob)) + '</td></tr>' +
+        '<tr><td class="left">2607 pelo valor líquido</td><td>' + fmt(p.liq) + '</td><td>' + fmt(r2(-p.ctb - p.liq)) + '</td></tr></tbody></table>' +
+        '<div class="note">A PCLD não é marcada como conciliada automaticamente: confira o critério do mês (desdobrado ou líquido, títulos baixados).' + (p.vazios.length ? ' ' + p.vazios.length + ' título(s) vieram sem valor no relatório: ' + esc([...new Set(p.vazios.map(x => x.parc))].join(', ')) + '.' : '') + '</div>';
+    }
+    $('clientes').innerHTML = h;
+  }
+  // fornecedores
+  if (R.fornecedores){
+    const c = R.fornecedores;
+    $('fornecedores').innerHTML = '<div class="kpis"><div class="kpi"><div class="t">Contábil (2.1.1.01)</div><div class="v">' + fmt(c.ctb) + '</div></div><div class="kpi"><div class="t">Sankhya 1108 (vlr. desdob.)</div><div class="v">' + fmt(c.fin) + '</div></div><div class="kpi"><div class="t">Diferença</div><div class="v">' + dif(c.dif) + '</div></div></div>' +
+      '<div class="note info">Saldo credor do fornecedor aparece negativo, como no balancete. A comparação usa o valor desdobrado do título (antes de IRF e INSS).</div>' +
+      '<div class="filters"><label><input type="checkbox" ' + (SO_DIF.fornecedores ? 'checked' : '') + ' onchange="SO_DIF.fornecedores=this.checked;render()"> só contas com diferença</label></div>' + tabelaConta(c.linhas, SO_DIF.fornecedores);
+  } else $('fornecedores').innerHTML = semRel('1108 - Fornecedores em aberto');
+  // parcelamentos e empréstimos
+  {
+    let h = '';
+    if (R.parc){
+      const p = R.parc;
+      h += '<table><thead><tr><th class="left">Prazo</th><th>Contábil</th><th>Sankhya 2627</th><th>Diferença</th></tr></thead><tbody>' +
+        '<tr><td class="left">Curto prazo (' + esc(p.contasCP.join(', ') || PREF.parcCP + '*') + ')</td><td>' + fmt(p.ctbCP) + '</td><td>' + fmt(p.cp) + '</td><td>' + dif(r2(p.ctbCP - p.cp)) + '</td></tr>' +
+        '<tr><td class="left">Longo prazo (' + esc(p.contasLP.join(', ') || PREF.parcLP + '*') + ')</td><td>' + fmt(p.ctbLP) + '</td><td>' + fmt(p.lp) + '</td><td>' + dif(r2(p.ctbLP - p.lp)) + '</td></tr></tbody>' +
+        '<tfoot><tr><td class="left">Total</td><td>' + fmt(p.ctbTot) + '</td><td>' + fmt(p.tot) + '</td><td>' + dif(p.dif) + '</td></tr></tfoot></table>' +
+        '<div class="note info">Valores em módulo (o balancete traz o parcelamento credor). Curto prazo = parcelas "vencido ou a vencer em 12 meses" do 2627; a reclassificação entre curto e longo prazo é feita mês a mês no lote de recorrentes.</div>' +
+        '<h3>Por natureza</h3><table><thead><tr><th class="left">Natureza</th><th>Parcelas</th><th>Curto prazo</th><th>Longo prazo</th></tr></thead><tbody>' +
+        Object.keys(p.nat).map(k => '<tr><td class="left">' + esc(k) + '</td><td>' + p.nat[k].parc + '</td><td>' + fmt(p.nat[k].cp) + '</td><td>' + fmt(p.nat[k].lp) + '</td></tr>').join('') + '</tbody></table>';
+    } else h += semRel('2627 - Parcelamentos tributários');
+    h += '<h3>Empréstimos e financiamentos (2500)</h3>';
+    if (R.emp) h += (R.emp.errado ? '<div class="msg warn">O relatório 2500 importado traz títulos a receber de clientes (contas 1.1.2.01, o mesmo conteúdo do 2607), não empréstimos. Confira o filtro do relatório no Sankhya. As contas de empréstimo do balancete somam ' + fmt(R.emp.ctb) + '.</div>'
+      : '<table><thead><tr><th class="left">Base</th><th>Contábil</th><th>Sankhya</th><th>Diferença</th></tr></thead><tbody><tr><td class="left">' + PREF.empCP + '* e ' + PREF.empLP + '*</td><td>' + fmt(R.emp.ctb) + '</td><td>' + fmt(R.emp.fin) + '</td><td>' + dif(R.emp.dif) + '</td></tr></tbody></table>');
+    else h += semRel('2500 - Empréstimos e financiamentos');
+    $('parcelamentos').innerHTML = h;
+  }
+  // receita e retenções
+  if (R.receita){
+    const r = R.receita;
+    let h = '<table><thead><tr><th class="left">Receita do mês</th><th>Valor</th></tr></thead><tbody>' +
+      r.contas.map(x => '<tr><td class="left">' + esc(x.conta + ' ' + x.desc) + '</td><td>' + fmt(x.v) + '</td></tr>').join('') +
+      '<tr><td class="left"><b>Contábil (crédito − débito do mês)</b></td><td><b>' + fmt(r.ctb) + '</b></td></tr>' +
+      '<tr><td class="left">2311 Faturamento (valor bruto)</td><td>' + fmt(r.s2311) + '</td></tr><tr><td class="left">2115 Recibos (valor faturado)</td><td>' + fmt(r.s2115) + '</td></tr>' +
+      '<tr><td class="left"><b>Sankhya (2311 + 2115)</b></td><td><b>' + fmt(r.fin) + '</b></td></tr></tbody><tfoot><tr><td class="left">Diferença ' + pill(r.st) + '</td><td>' + dif(r.dif) + '</td></tr></tfoot></table>';
+    if (r.semNota.length) h += '<div class="msg warn">Faturamento sem número de nota no 2311 (provável nota ainda não emitida ou não contabilizada): ' +
+      r.semNota.map(x => esc(x.parc) + ' · bruto ' + fmt(x.bruto) + (x.data ? ' · ' + esc(x.data) : '')).join('; ') + '.</div>';
+    h += '<h3>Retenções na fonte (débitos do mês × 2311' + (R.rel['2115'] ? ' + IR do 2115' : '') + ')</h3><table><thead><tr><th class="left">Imposto</th><th class="left">Conta</th><th>Contábil (débitos)</th><th>Sankhya</th><th>Diferença</th><th>Das notas sem número</th><th class="left">Status</th></tr></thead><tbody>' +
+      R.ret.map(t => '<tr><td class="left">' + t.nome + '</td><td class="left">' + esc(t.conta + ' ' + t.desc) + '</td><td>' + fmt(t.ctb) + '</td><td>' + fmt(t.fin) + '</td><td>' + dif(t.dif) + '</td><td>' + (t.semNota ? fmt(t.semNota) : '—') + '</td><td class="left">' + pill(t.st) + '</td></tr>').join('') + '</tbody></table>';
+    $('receita').innerHTML = h;
+  } else $('receita').innerHTML = semRel('2311 - Faturamento líquido e retenções');
+}
+function abrir(t){
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t ? 'true' : 'false'));
+  document.querySelectorAll('section.panel').forEach(s => s.classList.toggle('active', s.id === 'tab-' + t));
+  try { sessionStorage.setItem('sankhya:etapa', t); } catch(e){}
+  const m = $('menuAbas'); if (m) m.classList.remove('open');
+}
+function montarMeses(){
+  const ms = new Set(Object.keys(D.meses)); if (mes) ms.add(mes);
+  $('selMes').innerHTML = [...ms].sort().reverse().map(m => '<option value="' + m + '"' + (m === mes ? ' selected' : '') + '>' + mesLbl(m) + '</option>').join('');
+}
+function trocarMes(m){ mes = m; if (window.publicarMesHub) publicarMesHub(m); atualizar(); }
+async function atualizar(){
+  montarMeses();
+  await carregarBal(mes);
+  const emp = window.HubEmpresa && HubEmpresa.info ? HubEmpresa.info.nome : '';
+  $('hdSub').textContent = (emp ? emp + ' · ' : '') + 'saldos e títulos do financeiro contra o balancete de ' + mesLbl(mes);
+  $('stBal').innerHTML = BAL ? 'Balancete: ' + esc(BAL_ORIGEM) : '<span class="dbad">Sem balancete de ' + mesLbl(mes) + ': importe o Book do mês no Book de conciliação ou o balancete do Sankhya aqui.</span>';
+  R = calcular();
+  render();
+  const n = BAL ? publicarSuportes() : 0;
+  if (n) $('stBal').innerHTML += ' · ' + n + ' contas enviadas ao Book como suporte';
+}
+/* #FIM:TELA */
+
+/* #SEC:EXPORTACAO */
+function exportar(){
+  if (!R){ return; }
+  const wb = XLSX.utils.book_new(), add = (nome, aoa) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), nome);
+  add('Resumo', [['Conciliação com relatórios do Sankhya', mesLbl(mes)], ['Balancete', BAL_ORIGEM || 'não carregado'], [],
+    ['Conciliação', 'Contábil', 'Sankhya', 'Diferença']].concat(
+    (R.saldos ? [['Saldos financeiros', r2(R.saldos.reduce((a, x) => a + x.ctb, 0)), r2(R.saldos.reduce((a, x) => a + x.fin, 0)), r2(R.saldos.reduce((a, x) => a + x.dif, 0))]] : []),
+    (R.viagem ? [['Adiantamentos de viagem', R.viagem.ctb, R.viagem.fin, R.viagem.dif]] : []),
+    (R.clientes ? [['Clientes (960)', R.clientes.ctb, R.clientes.fin, R.clientes.dif]] : []),
+    (R.pdd ? [['PDD (2607) desdobrado × PCLD', -R.pdd.ctb, R.pdd.desdob, r2(-R.pdd.ctb - R.pdd.desdob)]] : []),
+    (R.fornecedores ? [['Fornecedores (1108)', R.fornecedores.ctb, R.fornecedores.fin, R.fornecedores.dif]] : []),
+    (R.parc ? [['Parcelamentos (2627)', R.parc.ctbTot, R.parc.tot, R.parc.dif]] : []),
+    (R.receita ? [['Receita (2311 + 2115)', R.receita.ctb, R.receita.fin, R.receita.dif]] : []),
+    (R.ret || []).map(t => [t.nome + ' retido (débitos do mês)', t.ctb, t.fin, t.dif])));
+  if (R.saldos) add('Saldos financeiros', [['Conta', 'Descrição', 'Fin.', 'Contábil', 'Sankhya', 'Diferença']].concat(R.saldos.map(x => [x.conta, x.desc, x.cods.join('+'), x.ctb, x.fin, x.dif]),
+    R.semConta.length ? [[], ['Contas do financeiro sem conta no Book']].concat(R.semConta.map(x => [x.cod + ' - ' + x.nome, '', '', '', x.real])) : []));
+  const tit = (nome, c) => add(nome, [['Conta', 'Descrição', 'Contábil', 'Sankhya', 'Diferença', 'Parceiro', 'Nota', 'Vencimento', 'Vlr. desdob.', 'Vlr. líquido']].concat(
+    ...c.linhas.map(x => [[x.conta, x.desc, x.ctb, x.fin, x.dif]].concat(x.tit.map(t => ['', '', '', '', '', t.parc, t.nota, t.venc, t.desdob, t.liq])))));
+  if (R.clientes) tit('Clientes', R.clientes);
+  if (R.fornecedores) tit('Fornecedores', R.fornecedores);
+  if (R.parc) add('Parcelamentos', [['Prazo', 'Contábil', 'Sankhya'], ['Curto prazo', R.parc.ctbCP, R.parc.cp], ['Longo prazo', R.parc.ctbLP, R.parc.lp], ['Total', R.parc.ctbTot, R.parc.tot]]);
+  if (R.receita) add('Receita e retenções', [['Receita contábil', R.receita.ctb], ['2311 bruto', R.receita.s2311], ['2115 faturado', R.receita.s2115], ['Diferença', R.receita.dif], [], ['Imposto', 'Conta', 'Contábil (débitos)', 'Sankhya', 'Diferença']].concat(R.ret.map(t => [t.nome, t.conta, t.ctb, t.fin, t.dif])));
+  XLSX.writeFile(wb, 'Conciliacao-Sankhya-' + mes + '.xlsx');
+}
+/* #FIM:EXPORTACAO */
+
+/* #SEC:INICIO */
+(function(){
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.addEventListener('click', () => abrir(b.dataset.tab)));
+  const tg = $('navToggle'); if (tg) tg.addEventListener('click', () => { const m = $('menuAbas'); const o = m.classList.toggle('open'); tg.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+  let et = null; try { et = sessionStorage.getItem('sankhya:etapa'); } catch(e){} if (et) abrir(et);
+  const area = $('impArea');
+  ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); area.classList.add('arrastando'); }));
+  ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || !e.relatedTarget) area.classList.remove('arrastando'); }));
+  document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) importar(e.dataTransfer.files); });
+  const ult = Object.keys(D.meses).sort().pop();
+  mes = (window.mesDoHub && mesDoHub()) || ult || new Date().toISOString().slice(0, 7);
+  if (window.aoMudarMesHub) aoMudarMesHub(m => { mes = m; atualizar(); });   // mês trocado no Book
+  atualizar();
+})();
+/* #FIM:INICIO */
+</script>
+</body>
+</html>

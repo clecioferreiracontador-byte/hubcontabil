@@ -1,0 +1,49 @@
+# Hub Contábil (Audicon)
+
+**Objetivo:** painel do fechamento mensal para clientes da Audicon: DRE, balanço e índices, LALUR, fluxo de caixa, mercado, mapa de vendas, agenda, relatório consolidado e as telas de conciliação (Book e painéis por conta).
+**Situação:** em produção para NHD Foods, Landix Sistemas e Centerfrio; demonstração comercial com empresa fictícia em `?demo` (2026-11-30).
+**Responsável:** Clécio Ferreira (Audicon Contadores).
+**Local oficial:** repositório GitHub `clecioferreiracontador-byte/hubcontabil` (pasta local `Documents\GitHub\nhdfoods-dashboard`). Site: GitHub Pages `.../hubcontabil/`.
+**Stack / onde roda:** HTML + JS puro no navegador (sem build), GitHub Pages. Login e dados no Firebase (Auth + Firestore, projeto `hub-contabil-21f89`); dados locais de conciliação no navegador (localStorage + IndexedDB `HubDB`).
+**Como abrir/implantar:** commit e push na `main` publicam no Pages em 1–2 min. Teste local: `python -m http.server` na pasta e abrir `http://127.0.0.1:<porta>/` (login real precisa de conta liberada; `?demo` abre sem Firebase). Regras do Firestore: `firestore.rules` é cópia de referência; o que vale é publicado à mão no console do Firebase.
+
+## Arquivos principais
+| Arquivo | Papel |
+|---|---|
+| index.html | painel inteiro (telas, cálculos da DRE/balanço/LALUR, importação do balancete, admin) |
+| empresa.js | empresa ativa, prefixo `emp:<id>:` no localStorage, modo `?demo` |
+| empresas/<id>.js | configuração de cada empresa (`EMP_CFG`: DRE, balanço, telas, painéis de conciliação) |
+| auth/hub-auth.js | login Firebase, leitura/gravação dos dados publicados, modo demo |
+| conciliacao/*.html | telas de conciliação (abrem em iframe na área Admin › Conciliação) |
+| conciliacao/hub-db.js, mes-hub.js | base local (balancete/razão) e mês do Book + suportes compartilhados |
+| agenda/, mercado/, mapa/ | módulos das telas Agenda, Mercado e Mapa de vendas |
+| demo/ | entrada e dados fictícios da demonstração comercial |
+
+## Arquivos de contexto
+| Arquivo | Ler quando |
+|---|---|
+| contexto/MAPA_CODIGO.md | qualquer alteração de código |
+| contexto/DECISOES.md | mudar comportamento, layout ou arquitetura |
+| contexto/HISTORICO.md | entender por que algo está como está |
+| contexto/BRIEFING.md | mudar regra de negócio, escopo ou critério de aceite |
+
+## Regras e padrões do projeto
+- Identidade Audicon (azul #122A4F, dourado #CD9A56). Ícones sempre monocromáticos em traço (SVG `currentColor`), nunca emoji colorido.
+- Nova empresa = entrada em `empresa.js` + `empresas/<id>.js`; dados dela separados (chaves `emp:<id>:`, banco local `audicon-hub-<id>`, Firestore `empresas/<id>/...`).
+- Dados de cliente nunca entram no repositório público (arquivos de fechamento ficam fora do repo).
+- Painel de conciliação manda o saldo comprovado ao Book em `aud-hub-suportes` (`{saldo, data aaaa-mm-dd, fonte, detalhe}`, sinal do balancete: devedor +, credor −).
+- Ao mudar arquivo carregado pelo index, subir o `?v=` da tag `<script>`.
+
+## Problemas conhecidos
+- Landix: relatório Sankhya 2500 (empréstimos) traz títulos a receber (mesmo conteúdo do 2607) — conferir o relatório no Sankhya.
+- Landix: Fin 176 e Fin 118 aparecem em duas contas na observação do Book (o painel Sankhya não manda suporte dessas contas).
+
+## Pendências / próximos passos
+- Landix: demais conciliações adaptadas uma a uma; definir critério da PDD (2607 × PCLD).
+
+## Últimas alterações
+- 2026-11-30 — Clécio Ferreira — painel "Relatórios Sankhya" (Landix): saldos financeiros, clientes/PDD, fornecedores, parcelamentos/empréstimos, receita e retenções.
+- 2026-11-30 — Clécio Ferreira — importações aceitam .xlsm; Book avisa competência diferente.
+- 2026-11-30 — Clécio Ferreira — modo claro com mais contraste.
+- 2026-11-27 — Clécio Ferreira — Provisões Trab.: saldo esperado por funcionário.
+- 2026-11-25 — Clécio Ferreira — demonstração comercial (`?demo`, Sabor do Campo fictícia).
