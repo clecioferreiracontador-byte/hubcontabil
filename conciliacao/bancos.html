@@ -180,6 +180,7 @@ tr.clickable{cursor:pointer}
 </style>
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="hub-db.js?v=4"></script>
 <script src="recolher.js?v=1"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-bancos-dados-v1,aud-bancos-revisao-v1,aud-bancos-mapa-v1,aud-bancos-cfg-v1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
@@ -206,7 +207,7 @@ tr.clickable{cursor:pointer}
   <div class="grid" id="recImport" data-recolher="Importação de arquivos (razão e extratos)" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
     <div class="upl">
       <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h9.5v11H3zM5.5 2.5v11"/></svg>Razão contábil</h3>
-      <div class="muted small">Protheus › Lançamentos Contábeis (.xlsx). Pode ser o razão completo: só as contas de caixa, bancos e aplicações (1.1.01) são usadas aqui.</div>
+      <div class="muted small">Protheus › Lançamentos Contábeis (.xlsx) ou razão MC1 da Landix (.xls). Pode ser o razão completo: só as contas de caixa, bancos e aplicações são usadas aqui. Sem razão carregado, o painel usa o razão importado no Book de conciliação.</div>
       <div class="paste-actions"><button class="primary" type="button" onclick="document.getElementById('inRazao').click()">Carregar razão</button></div>
       <input type="file" id="inRazao" accept=".xlsx,.xlsm,.xls" multiple onchange="carregar(this.files,'razao');this.value=''">
       <div class="chips" id="chRazao"></div>
@@ -387,12 +388,46 @@ async function carregar(files, tipo){
       }
     } catch(err){ msg(`Erro em “${esc(f.name)}”: ${esc(err.message || err)}`, 'err'); }
   }
+  if (tipo === 'razao') await saldosDoBook();
   salvarDados(); processar();
+}
+// razão sem saldo anterior (ex.: MC1 da Landix): o saldo anterior vem do balancete do mês importado no Book
+async function saldosDoBook(){
+  if (!window.HubDB) return;
+  const sem = Object.values(razao).filter(C => C.semSaldo && C.linhas.length); if (!sem.length) return;
+  let n = 0;
+  for (const C of sem){
+    const m = C.linhas.map(l => l.data.slice(0, 7)).sort()[0];
+    let b = null; try { b = await HubDB.getMeta('balancete:' + m); } catch(e){}
+    const x = b && b.contas ? b.contas[C.conta] : null;
+    if (x && !isNaN(x.sa)){ C.saldoAnt = r2(x.sa); delete C.semSaldo; n++; }
+  }
+  if (n) msg(n + ' conta(s) com o saldo anterior do balancete do Book (o razão não traz saldo).', 'ok');
+  const faltam = Object.values(razao).filter(C => C.semSaldo && C.linhas.length).map(C => C.conta);
+  if (faltam.length) msg('Sem saldo anterior para ' + faltam.join(', ') + ': importe o balancete do mês no Book de conciliação.', 'warn');
+}
+// sem razão neste painel: usa o razão e o balancete importados no Book de conciliação (contas de caixa, bancos e aplicações)
+async function razaoDoBook(){
+  if (Object.keys(razao).length || !window.HubDB) return false;
+  let info = null; try { info = await HubDB.getMeta('razao'); } catch(e){}
+  if (!info || !info.agg) return false;
+  const meses = Object.keys(info.agg).sort(); if (!meses.length) return false;
+  const mHub = window.mesDoHub ? mesDoHub() : '', m = meses.includes(mHub) ? mHub : meses[meses.length - 1];
+  const contas = Object.keys(info.agg[m] || {}).filter(ehContaBanco); if (!contas.length) return false;
+  let b = null; try { b = await HubDB.getMeta('balancete:' + m); } catch(e){}
+  for (const c of contas){
+    let L = []; try { L = await HubDB.lancamentosConta(c, [m]); } catch(e){}
+    const sa = b && b.contas && b.contas[c] ? b.contas[c].sa : ((info.saldoAnt || {})[m] || {})[c];
+    razao[c] = { conta: c, desc: ((info.desc || {})[c]) || (b && b.contas && b.contas[c] ? b.contas[c].desc : ''), saldoAnt: isNaN(sa) || sa === undefined ? 0 : r2(sa), semSaldo: isNaN(sa) || sa === undefined, arquivo: 'Book de conciliação (' + m.slice(5) + '/' + m.slice(0, 4) + ')', doBook: true,
+      linhas: L.map(l => ({ id: uid('r'), data: l.data, hist: l.hist, doc: l.doc || '', cp: l.cp || '', deb: l.deb || 0, cred: l.cred || 0, valor: r2((l.deb || 0) - (l.cred || 0)) })) };
+  }
+  msg('Razão de ' + m.slice(5) + '/' + m.slice(0, 4) + ' carregado do Book de conciliação: ' + contas.length + ' conta(s) de caixa, bancos e aplicações.', 'ok');
+  return true;
 }
 
 // ---- razão Protheus (Lançamentos Contábeis) ----
 // Só interessam caixa, bancos e aplicações (1.1.01.*): o razão completo pode trazer todas as contas.
-const ehContaBanco = c => c.indexOf('1.1.01') === 0;
+const ehContaBanco = c => /^1\.1\.01(\.|$)|^1\.1\.1\.0[123](\.|$)/.test(c);
 function lerRazao(wb, arquivo){
   let contas = 0;
   const totalizadores = {};
@@ -406,10 +441,13 @@ function lerRazao(wb, arquivo){
   });
   wb.SheetNames.forEach(sn => {
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null });
-    const hi = rows.findIndex(r => r && r.some(c => norm(c) === 'CONTA') && r.some(c => norm(c) === 'DEBITO') && r.some(c => norm(c) === 'CREDITO'));
+    const hi = rows.findIndex(r => r && r.some(c => norm(c) === 'CONTA' || norm(c) === 'CONTA LANDIX') && r.some(c => norm(c) === 'DEBITO') && r.some(c => norm(c) === 'CREDITO'));
     if (hi < 0) return;
     const H = rows[hi].map(norm), col = n => H.findIndex(h => h === n || h.indexOf(n) === 0);
-    const cC = col('CONTA'), cD = col('DATA'), cL = col('LOTE'), cH = col('HISTORICO'), cP = col('C/PARTIDA'), cDb = col('DEBITO'), cCr = col('CREDITO'), cS = col('SALDO ATUAL');
+    const mc1 = H.indexOf('CONTA LANDIX') >= 0;
+    const cC = mc1 ? H.indexOf('CONTA LANDIX') : col('CONTA'), cD = col('DATA'), cL = col('LOTE'), cH = col('HISTORICO'), cP = col('C/PARTIDA'), cDb = col('DEBITO'), cCr = col('CREDITO'), cS = col('SALDO ATUAL');
+    // MC1: a descrição da conta junta a da Landix e a do MC1 (que traz o número da conta bancária, ex.: “Banco do Brasil cc. 107777-5”)
+    const cDL = mc1 ? H.indexOf('DESCRICAO LANDIX') : -1, cDM = mc1 ? H.indexOf('DESCRICAO MC1') : -1;
     for (let i = hi + 1; i < rows.length; i++){
       const r = rows[i]; if (!r || r[cC] === null || r[cC] === undefined) continue;
       const conta = fmtConta(r[cC]); if (!/^\d(\.\d+)+$/.test(conta) || !ehContaBanco(conta)) continue;
@@ -418,17 +456,19 @@ function lerRazao(wb, arquivo){
       const C = razao[conta] = razao[conta] && razao[conta].arquivo === arquivo ? razao[conta] : (razao[conta] && razao[conta].__lido ? razao[conta] : { conta, desc: '', saldoAnt: NaN, linhas: [], arquivo, __lido: true });
       if (!C.linhas.length) C.__primeiroSaldo = cS >= 0 ? saldoDC(r[cS]) : NaN;
       C.linhas.push({ id: uid('r'), data, hist: String(r[cH] ?? '').trim(), doc: String(r[cL] ?? ''), cp: cP >= 0 ? String(r[cP] ?? '').trim() : '', deb, cred, valor: r2(deb - cred) });
+      if (mc1 && !totalizadores[conta]){ const dl = String(r[cDL] ?? '').trim(), dm = String(r[cDM] ?? '').trim(); totalizadores[conta] = { desc: [dl, dm].filter(Boolean).join(' · '), saldoAnt: NaN, semSaldo: true }; }
       C.__ultimoSaldo = cS >= 0 ? saldoDC(r[cS]) : NaN;
     }
   });
   Object.keys(totalizadores).forEach(k => {
     const C = razao[k] = razao[k] || { conta: k, desc: '', saldoAnt: NaN, linhas: [], arquivo };
     C.desc = totalizadores[k].desc; if (!isNaN(totalizadores[k].saldoAnt)) C.saldoAnt = totalizadores[k].saldoAnt;
+    if (totalizadores[k].semSaldo) C.semSaldo = true;
   });
   Object.values(razao).forEach(C => {
     // sem totalizador: saldo anterior = saldo após o 1º lançamento − valor do 1º lançamento
     if (isNaN(C.saldoAnt) && C.linhas.length && !isNaN(C.__primeiroSaldo)) C.saldoAnt = r2(C.__primeiroSaldo - C.linhas[0].valor);
-    if (isNaN(C.saldoAnt)) C.saldoAnt = 0;
+    if (isNaN(C.saldoAnt)){ C.saldoAnt = 0; C.semSaldo = true; }
     delete C.__lido; delete C.__primeiroSaldo; delete C.__ultimoSaldo;
     contas++;
   });
@@ -559,6 +599,120 @@ function lerPdfItau(itens, tudo, file){
   if (kt >= 0){ const lin = itens.filter(j => j.p === itens[kt].p && Math.abs(j.y - itens[kt].y) < 3 && ehValor(j.s)).sort((a, b) => a.x - b.x); if (lin.length) e.saldoFin = num(lin[lin.length - 1].s); }
   if (isNaN(e.saldoFin)) for (let k = fimLanc - 1; k > ia; k--){ if (ehValor(itens[k].s)){ e.saldoFin = num(itens[k].s); break; } }
   if (isNaN(e.saldoFin)) throw new Error('não encontrei o saldo final no PDF do Itaú');
+  // lançamentos (Data | Lançamentos | Razão Social | CNPJ/CPF | Valor | Saldo): a descrição longa quebra em uma linha
+  // acima e outra abaixo da linha do valor
+  const movs = movimentosPorLinha(itens, { xValorMin: 440, xValorMax: 512, xSaldoMin: 512, xTextoMax: 440 });
+  if (movs.linhas.length){
+    e.linhas = movs.linhas; e.soSaldo = false;
+    e.fechaSaldo = Math.abs(r2(e.saldoAnt + e.linhas.reduce((a, l) => a + l.valor, 0) - e.saldoFin)) < 0.01;
+  }
+  return e;
+}
+// extratos em que cada movimento é uma linha com data (ou sem, repetindo a anterior), valor e saldo, e a descrição
+// pode quebrar numa linha acima e noutra abaixo (Itaú, Bradesco). Valor: x entre xValorMin e xValorMax (ou duas
+// colunas crédito/débito); saldo: x >= xSaldoMin. Linhas de saldo do dia/anterior ficam fora.
+function movimentosPorLinha(itens, o){
+  const L = linhasPdf(itens), usadas = new Set(), out = [];
+  let data = '', saldoAnt = NaN, ultSaldo = NaN, parar = false;
+  const ehTexto = l => !l.itens.some(i => ehDinheiro(i.s)) && !/^\d{2}\/\d{2}\/\d{4}$/.test(l.itens[0].s);
+  L.forEach((l, k) => {
+    if (parar) return;
+    const d0 = l.itens[0]; if (/^\d{2}\/\d{2}\/\d{4}$/.test(d0.s) && d0.x < 60) data = isoData(d0.s);
+    const vals = l.itens.filter(i => ehDinheiro(i.s));
+    const txt = l.itens.filter(i => !ehDinheiro(i.s) && !(i === d0 && /^\d{2}\/\d{2}\/\d{4}$/.test(i.s)) && i.x < o.xTextoMax).map(i => i.s);
+    const T = norm(txt.join(' '));
+    if (!vals.length || !data) return;
+    const sd = vals.find(v => v.x >= o.xSaldoMin);
+    if (/SALDO ANTERIOR/.test(T)){ saldoAnt = num((sd || vals[vals.length - 1]).s); return; }
+    if (/^SALDO|SALDO TOTAL|SALDO DO DIA/.test(T)){ if (sd) ultSaldo = num(sd.s); return; }
+    if (/^TOTAL/.test(T)){ if (o.paraNoTotal){ parar = true; if (sd) ultSaldo = num(sd.s); } return; }
+    let v = null;
+    if (o.xCred !== undefined){
+      const c = vals.find(i => i.x >= o.xCred[0] && i.x < o.xCred[1]), dd = vals.find(i => i.x >= o.xDeb[0] && i.x < o.xDeb[1]);
+      if (c) v = Math.abs(num(c.s)); else if (dd) v = -Math.abs(num(dd.s));
+    } else { const i = vals.find(i => i.x >= o.xValorMin && i.x < o.xValorMax); if (i) v = num(i.s); }
+    if (v === null || isNaN(v)) return;
+    if (sd) ultSaldo = num(sd.s);
+    // descrição: linha só de texto logo acima e logo abaixo (até 8 pt), mais o texto da própria linha
+    const hist = [];
+    const ac = L[k - 1], ab = L[k + 1];
+    if (ac && ac.p === l.p && Math.abs(ac.y - l.y) <= 8 && ehTexto(ac) && !usadas.has(k - 1)){ hist.push(ac.txt); usadas.add(k - 1); }
+    if (txt.length) hist.push(txt.join(' '));
+    if (ab && ab.p === l.p && Math.abs(ab.y - l.y) <= 8 && ehTexto(ab) && !usadas.has(k + 1)){ hist.push(ab.txt); usadas.add(k + 1); }
+    out.push({ id: uid('x'), data, hist: hist.join(' · '), valor: r2(v) });
+  });
+  return { linhas: out, saldoAnt, saldoFin: ultSaldo };
+}
+
+// ---- PDF Bradesco · extrato mensal / por período da conta corrente ----
+function lerPdfBradesco(itens, tudo, file){
+  const e = { id: uid('e'), arquivo: file.name, banco: 'Bradesco', ag: '', conta: '', periodo: '', saldoAnt: NaN, saldoFin: NaN, linhas: [] };
+  let m = tudo.match(/Ag:\s*(\d+)\s*\|\s*CC:\s*([\d\-]+)/i); if (m){ e.ag = m[1]; e.conta = m[2]; }
+  m = tudo.match(/Entre\s*(\d{2}\/\d{2}\/\d{4})\s*e\s*(\d{2}\/\d{2}\/\d{4})/i); if (m) e.periodo = isoData(m[1]) + '|' + isoData(m[2]);
+  // colunas pelo cabeçalho “Crédito (R$) · Débito (R$) · Saldo (R$)”
+  const xOf = re => { const i = itens.find(j => re.test(j.s)); return i ? i.x : NaN; };
+  const xc = xOf(/^Cr[eé]dito \(R\$\)$/i), xd = xOf(/^D[eé]bito \(R\$\)$/i), xs = xOf(/^Saldo \(R\$\)$/i);
+  const meio1 = isNaN(xc) || isNaN(xd) ? 400 : (xc + xd) / 2 + 20, meio2 = isNaN(xd) || isNaN(xs) ? 500 : (xd + xs) / 2 + 20;
+  const mv = movimentosPorLinha(itens, { xCred: [meio1 - 120, meio1], xDeb: [meio1, meio2], xSaldoMin: meio2, xTextoMax: meio1 - 120, paraNoTotal: true });
+  e.linhas = mv.linhas; e.saldoAnt = mv.saldoAnt; e.saldoFin = mv.saldoFin;
+  completarSaldos(e);
+  return e;
+}
+
+// ---- PDF Bradesco · extrato de investimentos (CDB): saldo bruto anterior e final, aplicações e resgates ----
+function lerPdfBradescoInvest(itens, tudo, file){
+  const e = { id: uid('e'), arquivo: file.name, banco: 'Bradesco Investimentos', ag: '', conta: '', periodo: '', saldoAnt: NaN, saldoFin: NaN, linhas: [], aplic: true };
+  let m = tudo.match(/Ag[eê]ncia\/conta:\s*(\d+)\s*\|\s*([\d\-]+)/i) || tudo.match(/(\d{3,5})\s*\|\s*(\d{4,}-\d)\s*Ag[eê]ncia\/conta/i); if (m){ e.ag = m[1]; e.conta = m[2]; }
+  m = tudo.match(/(\d{2}\/\d{2}\/\d{4})\s*at[eé]\s*(\d{2}\/\d{2}\/\d{4})/i); if (m) e.periodo = isoData(m[1]) + '|' + isoData(m[2]);
+  const pm = (tudo.match(/Produto:\s*([^|]+?)\s+(?:Ag[eê]ncia|Data|Per[ií]odo|Dt\.)/i) || [])[1]; if (pm) e.banco = 'Bradesco ' + pm.split(' - ')[0].trim();
+  const L = linhasPdf(itens);
+  const xB = (itens.find(i => /^Vlr\. Bruto$/i.test(i.s)) || {}).x, xP = (itens.find(i => /^Vlr Princ\.$/i.test(i.s)) || {}).x;
+  const col = (l, x) => { const v = l.itens.filter(i => ehDinheiro(i.s)).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]; return v && Math.abs(v.x - x) < 30 ? num(v.s) : NaN; };
+  let sec = '';
+  L.forEach(l => {
+    const T = norm(l.txt);
+    if (/^SALDO ANTERIOR EM/.test(T)){ sec = 'ant'; return; }
+    if (/^APLICACOES$/.test(T)){ sec = 'apl'; return; }
+    if (/^RESGATES/.test(T)){ sec = 'res'; return; }
+    if (/^SALDO FINAL EM/.test(T)){ sec = 'fin'; return; }
+    const d = l.itens[0];
+    if (/^TOTAL$/i.test(d.s)){ if (sec === 'ant') e.saldoAnt = col(l, xB); if (sec === 'fin') e.saldoFin = col(l, xB); return; }
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(d.s)) return;
+    const datas = l.itens.filter(i => /^\d{2}\/\d{2}\/\d{4}$/.test(i.s));
+    if (sec === 'apl'){ const v = col(l, xP); if (!isNaN(v)) e.linhas.push({ id: uid('x'), data: isoData(d.s), hist: 'Aplicação CDB (venc. ' + (datas[1] ? datas[1].s : '') + ')', valor: r2(v) }); }
+    if (sec === 'res'){ const v = col(l, xB); if (!isNaN(v)) e.linhas.push({ id: uid('x'), data: isoData((datas[2] || d).s), hist: 'Resgate CDB (aplicado em ' + d.s + ')', valor: r2(-v) }); }
+  });
+  // rendimento do período = o que sobra entre os saldos brutos e as aplicações/resgates
+  const mov = r2(e.linhas.reduce((a, l) => a + l.valor, 0));
+  if (!isNaN(e.saldoAnt) && !isNaN(e.saldoFin)){ const rend = r2(e.saldoFin - e.saldoAnt - mov); if (Math.abs(rend) >= 0.01) e.linhas.push({ id: uid('x'), data: (e.periodo.split('|')[1] || ''), hist: 'Rendimento do período (saldo bruto final − inicial − aplicações + resgates)', valor: rend }); }
+  completarSaldos(e);
+  return e;
+}
+
+// ---- PDF BB Rende Fácil (aplicação automática do Banco do Brasil) ----
+function lerPdfBBRende(itens, tudo, file){
+  const e = { id: uid('e'), arquivo: file.name, banco: 'BB Rende Fácil', ag: '', conta: '', periodo: '', saldoAnt: NaN, saldoFin: NaN, linhas: [], aplic: true };
+  const L = linhasPdf(itens);
+  const iAg = L.findIndex(l => /Ag[eê]ncia/.test(l.txt) && /Conta/.test(l.txt));
+  if (iAg >= 0 && L[iAg + 1]){ const v = L[iAg + 1].itens; e.ag = v[0] ? v[0].s : ''; e.conta = v[1] ? v[1].s : ''; }
+  const din = s => num(String(s).replace(/R\$\s*/, ''));
+  const valores = l => l.itens.map(i => i.s).filter(s => /^R\$\s*-?[\d.]+,\d{2}$/.test(s)).map(din);
+  let ini = '', fim = '';
+  L.forEach(l => {
+    const T = norm(l.txt);
+    let m = l.txt.match(/Saldo bruto em\s*(\d{2}\/\d{2}\/\d{4})/i);
+    if (m){ const v = valores(l); if (!ini){ ini = isoData(m[1]); e.saldoAnt = v[v.length - 1]; } else { fim = isoData(m[1]); e.saldoFin = v[v.length - 1]; } return; }
+    const d = l.itens[0]; if (!/^\d{2}\/\d{2}\/\d{4}$/.test(d.s)) return;
+    const v = valores(l); if (v.length < 5) return;   // Capital | Rendimento | IR | IOF | Valor líquido
+    const [cap, rend, ir, iof, liq] = v;
+    if (/APLICACAO/.test(T)) e.linhas.push({ id: uid('x'), data: isoData(d.s), hist: 'Aplicação BB Rende Fácil', valor: r2(liq) });
+    else if (/RESGATE/.test(T)) e.linhas.push({ id: uid('x'), data: isoData(d.s), hist: 'Resgate BB Rende Fácil (líquido ' + fmt(liq) + ' + IR ' + fmt(ir) + (iof ? ' + IOF ' + fmt(iof) : '') + ')', valor: r2(-(liq + ir + iof)) });
+  });
+  if (ini && fim) e.periodo = ini + '|' + fim;
+  // rendimentos do mês: o resumo traz o total; entra no último dia
+  const mr = tudo.match(/Rendimentos no m[eê]s:\s*R\$\s*([\d.]+,\d{2})/i);
+  if (mr && num(mr[1])) e.linhas.push({ id: uid('x'), data: fim || ini, hist: 'Rendimentos do mês BB Rende Fácil', valor: r2(num(mr[1])) });
+  completarSaldos(e);
   return e;
 }
 // itens do PDF agrupados em linhas (mesma página e mesma altura), da esquerda para a direita
@@ -796,11 +950,15 @@ async function lerPdfSicoob(file){
   }
   itens.sort((a, b) => a.p - b.p || b.y - a.y || a.x - b.x);
   const tudo = itens.map(i => i.s).join(' ');
+  if (itens.length < 15) throw new Error('o PDF não tem texto (é uma imagem escaneada): baixe o extrato em OFX ou Excel no site do banco');
+  if (/BB RENDE F[AÁ]CIL/i.test(tudo) && /Hist[oó]rico de movimenta/i.test(tudo)) return lerPdfBBRende(itens, tudo, file);
+  if (/Extrato de Investimentos/i.test(tudo) && /Ag[eê]ncia\/conta/i.test(tudo)) return lerPdfBradescoInvest(itens, tudo, file);
+  if (/Extrato de:\s*Ag/i.test(tudo) && /Cr[eé]dito \(R\$\)/i.test(tudo) && /D[eé]bito \(R\$\)/i.test(tudo)) return lerPdfBradesco(itens, tudo, file);
   if (/Lan[cç]amentos do per[ií]odo/i.test(tudo) && /SALDO ANTERIOR/i.test(tudo) && /Ag[eê]ncia\s*\d+\s*Conta/i.test(tudo)) return lerPdfItau(itens, tudo, file);
   if (/BB Cash|Banco do Brasil/i.test(tudo) && /Dt\.\s*balancete/i.test(tudo)) return lerPdfBB(itens, tudo, file);
   if (/Banco Safra/i.test(tudo) && /LAN[CÇ]AMENTOS|Lan[cç]amentos/.test(tudo)) return lerPdfSafra(itens, tudo, file);
   const ap = lerPdfAplicacao(itens, tudo, file); if (ap) return ap;
-  if (!/SISBR|SICOOB/i.test(tudo) || !/HIST[OÓ]RICO DE MOVIMENTA/i.test(tudo)) throw new Error('PDF não reconhecido (aceitos: Banco do Brasil, Safra, Sicoob/Sisbr, Itaú conta corrente, aplicações Itaú — fundos, CDB e compromissadas —, relatório mensal de investimentos do Safra e XP Performance; para outros bancos use Excel ou OFX)');
+  if (!/SISBR|SICOOB/i.test(tudo) || !/HIST[OÓ]RICO DE MOVIMENTA/i.test(tudo)) throw new Error('PDF não reconhecido (aceitos: Banco do Brasil, BB Rende Fácil, Bradesco conta corrente e investimentos, Safra, Sicoob/Sisbr, Itaú conta corrente, aplicações Itaú — fundos, CDB e compromissadas —, relatório mensal de investimentos do Safra e XP Performance; para outros bancos use Excel ou OFX)');
   const e = { id: uid('e'), arquivo: file.name, banco: 'Sicoob', ag: '', conta: '', periodo: '', saldoAnt: NaN, saldoFin: NaN, linhas: [] };
   let m = tudo.match(/Cooperativa:\s*([\d-]+)\s*\/\s*([^\n]+?)\s+Conta:/i); if (m){ e.ag = m[1]; e.banco = m[2].replace(/^SICOOB\s*/i, 'Sicoob ').trim(); }
   m = tudo.match(/Conta:\s*([\d.\-]+)/i); if (m) e.conta = m[1];
@@ -1252,8 +1410,9 @@ function limparTudo(){
   if (!confirm('Remover o razão e os extratos carregados? (as marcações de conferido e observações são mantidas)')) return;
   razao = {}; extratos = []; res = null; try { localStorage.removeItem(LS_DADOS); } catch(e){} processar();
 }
-(function init(){
+(async function init(){
   const d = lsGet(LS_DADOS, null); if (d){ razao = d.razao || {}; extratos = d.extratos || []; }
+  if (await razaoDoBook()) salvarDados();
   rev = lsGet(LS_REV, {}); mapa = lsGet(LS_MAP, {}); cfg = Object.assign(cfg, lsGet(LS_CFG, {}));
   if (!window.XLSX) msg('A biblioteca de planilhas não carregou (pasta vendor/sheetjs).', 'err');
   processar();
