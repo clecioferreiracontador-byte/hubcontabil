@@ -697,7 +697,7 @@ function lerPdfBBRende(itens, tudo, file){
   if (iAg >= 0 && L[iAg + 1]){ const v = L[iAg + 1].itens; e.ag = v[0] ? v[0].s : ''; e.conta = v[1] ? v[1].s : ''; }
   const din = s => num(String(s).replace(/R\$\s*/, ''));
   const valores = l => l.itens.map(i => i.s).filter(s => /^R\$\s*-?[\d.]+,\d{2}$/.test(s)).map(din);
-  let ini = '', fim = '';
+  let ini = '', fim = '', imp = 0;
   L.forEach(l => {
     const T = norm(l.txt);
     let m = l.txt.match(/Saldo bruto em\s*(\d{2}\/\d{2}\/\d{4})/i);
@@ -706,9 +706,12 @@ function lerPdfBBRende(itens, tudo, file){
     const v = valores(l); if (v.length < 5) return;   // Capital | Rendimento | IR | IOF | Valor líquido
     const [cap, rend, ir, iof, liq] = v;
     if (/APLICACAO/.test(T)) e.linhas.push({ id: uid('x'), data: isoData(d.s), hist: 'Aplicação BB Rende Fácil', valor: r2(liq) });
-    else if (/RESGATE/.test(T)) e.linhas.push({ id: uid('x'), data: isoData(d.s), hist: 'Resgate BB Rende Fácil (líquido ' + fmt(liq) + ' + IR ' + fmt(ir) + (iof ? ' + IOF ' + fmt(iof) : '') + ')', valor: r2(-(liq + ir + iof)) });
+    // resgate pelo valor líquido (o que vai para a conta corrente); IR e IOF entram numa linha só no fim do mês,
+    // como a contabilidade lança
+    else if (/RESGATE/.test(T)){ e.linhas.push({ id: uid('x'), data: isoData(d.s), hist: 'Resgate BB Rende Fácil (líquido; IR ' + fmt(ir) + (iof ? ', IOF ' + fmt(iof) : '') + ')', valor: r2(-liq) }); imp += ir + iof; }
   });
   if (ini && fim) e.periodo = ini + '|' + fim;
+  if (r2(imp)) e.linhas.push({ id: uid('x'), data: fim || ini, hist: 'IR e IOF retidos nos resgates do mês BB Rende Fácil', valor: r2(-imp) });
   // rendimentos do mês: o resumo traz o total; entra no último dia
   const mr = tudo.match(/Rendimentos no m[eê]s:\s*R\$\s*([\d.]+,\d{2})/i);
   if (mr && num(mr[1])) e.linhas.push({ id: uid('x'), data: fim || ini, hist: 'Rendimentos do mês BB Rende Fácil', valor: r2(num(mr[1])) });
@@ -1022,6 +1025,21 @@ function ligar(e){
     // mesmo número na conta corrente e na aplicação (ex.: XP, Credicopa 30181 e “RDC 30181”): extrato de aplicação
     // fica com a conta de aplicação e extrato de conta corrente com a que não é aplicação
     const ehApl = C => /APLI|INVEST|CDB|FUNDO|RDC|POUPANCA|RENDA FIXA/.test(norm(C.desc));
+    // aplicação sem número próprio na descrição (ex.: “Aplicação BB Rende Fácil”, com o número só na conta corrente):
+    // fica com a conta de aplicação que traz o nome do produto
+    if (e.aplic && c.length && !c.some(ehApl)){
+      const pal = norm(e.banco).split(/[^A-Z]+/).filter(w => w.length > 1 && w !== 'BANCO');
+      const a = contas.filter(C => ehApl(C) && pal.length && pal.every(w => norm(C.desc).split(/[^A-Z]+/).includes(w)));
+      if (a.length === 1) return { conta: a[0].conta, como: 'nome da aplicação na descrição' };
+    }
+    // várias contas com o mesmo número (ex.: Bradesco conta, boletos e Invest Fácil): o extrato de conta corrente fica
+    // com a conta contábil que tem mais valores iguais aos dele no razão, se a vantagem for clara
+    if (c.length > 1 && !e.aplic && e.linhas.length){
+      const pts = c.map(C => { const r = {}; C.linhas.forEach(l => { const v = Math.round(l.valor * 100); r[v] = (r[v] || 0) + 1; });
+        return e.linhas.filter(l => { const v = Math.round(l.valor * 100); if (r[v] > 0){ r[v]--; return true; } return false; }).length; });
+      const o = pts.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]);
+      if (o[0][0] >= 3 && o[0][0] >= 1.5 * o[1][0]) return { conta: c[o[0][1]].conta, como: 'valores iguais aos do razão (' + o[0][0] + ' de ' + e.linhas.length + ')' };
+    }
     if (c.length > 1){ const f = c.filter(C => e.aplic ? ehApl(C) : !ehApl(C)); if (f.length) c = f; }
     if (c.length === 1) return { conta: c[0].conta, como: 'número da conta na descrição' };
   }
