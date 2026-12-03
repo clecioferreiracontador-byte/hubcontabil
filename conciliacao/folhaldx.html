@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<script src="../empresa.js?v=5"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Folha e encargos · Audicon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Folha e encargos (Landix Sistemas): TXT de integração contábil da folha (folha, 13º, rescisões) contra o razão do mês,
+     e as abas "Obrigações com Pessoal", "Adtos Folha", "Obrigações Previdenciárias", "Obrigações Tributárias" e
+     "Provisões de Férias e 13o" do Book do mês (.xlsm) contra o balancete (o do Book do Hub; se o mês não estiver lá, a aba
+     Balancete do próprio Book) e o razão importado no Book do Hub. Cada conta vai como suporte para o Book
+     ("aud-hub-suportes", fonte "Folha e encargos"). Contexto do projeto: PROJECT_CONTEXT.md e contexto/ na raiz do repositório. -->
+<style>
+/* #SEC:ESTILO */
+:root{
+  --aud-primary:#122A4F; --aud-primary-dark:#0C182B; --aud-secondary:#CD9A56; --aud-secondary-hover:#B5833F;
+  --aud-text:#231F20; --aud-white:#FFFFFF; --aud-gray-100:#F1F1F1; --aud-gray-500:#69727D; --aud-gray-700:#33373D;
+  --aud-gold-soft:rgba(205,154,86,.55); --aud-success:#04751A; --aud-warning:#F5AD00; --aud-info:#46CECD;
+  --aud-danger:#FF0016; --aud-danger-text:#B0000F; --aud-radius:.5rem;
+  --font:"Red Hat Display","Segoe UI",Calibri,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--aud-gray-100);color:var(--aud-text);font-family:var(--font);line-height:1.5}
+h1,h2,h3{font-weight:600;color:var(--aud-primary);margin:0}
+.wrap{width:100%;margin:0 auto;padding:0 12px;max-width:1500px}
+header.top{background:var(--aud-primary);color:#fff;padding:10px 0 9px;border-bottom:3px solid var(--aud-secondary)}
+header.top .eyebrow{color:var(--aud-secondary);font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+header.top h1{color:#fff;font-size:clamp(1.05rem,.95rem + .45vw,1.3rem);line-height:1.25}
+header.top p{margin:2px 0 0;font-size:.78rem;color:#dbe3ef}
+nav.tabs{background:var(--aud-primary-dark);position:sticky;top:0;z-index:10;box-shadow:0 2px 6px rgba(5,11,20,.25)}
+nav.tabs .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+nav.tabs .brand{color:#fff;font-weight:600;font-size:.875rem;padding:12px 0}
+nav.tabs .toggler{display:inline-flex;border:1px solid var(--aud-gold-soft);background:transparent;color:#fff;border-radius:var(--aud-radius);padding:6px 10px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+nav.tabs .menu{display:none;width:100%;flex-direction:column;padding-bottom:8px}
+nav.tabs .menu.open{display:flex}
+nav.tabs .menu button{border:0;border-left:3px solid transparent;background:transparent;color:#fff;padding:10px 12px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;text-align:left;border-radius:0}
+nav.tabs .menu button:hover{color:var(--aud-secondary);background:transparent}
+nav.tabs .menu button[aria-selected="true"]{color:var(--aud-secondary);border-left-color:var(--aud-secondary)}
+@media (min-width:992px){
+  nav.tabs .toggler{display:none}
+  nav.tabs .menu{display:flex;flex-direction:row;width:auto;padding-bottom:0;gap:2px}
+  nav.tabs .menu button{border-left:0;border-bottom:3px solid transparent;padding:14px 13px;text-align:center}
+  nav.tabs .menu button[aria-selected="true"]{border-bottom-color:var(--aud-secondary)}
+}
+main{padding-top:22px;padding-bottom:48px}
+section.panel{display:none}
+section.panel.active{display:block}
+.box{background:#fff;border-radius:var(--aud-radius);padding:18px;margin-bottom:18px;box-shadow:0 .125rem .5rem rgba(18,42,79,.12);overflow-x:auto}
+.box h2{margin:0 0 12px;font-size:clamp(1.1rem,1rem + .5vw,1.35rem);padding-bottom:8px;border-bottom:2px solid var(--aud-gold-soft)}
+.box h3{margin:16px 0 6px;font-size:1rem}
+.muted{color:var(--aud-gray-500)}
+.small{font-size:.85rem}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toolbar label{display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem;font-weight:600;color:var(--aud-gray-700)}
+button{cursor:pointer;border:1px solid var(--aud-primary);background:#fff;color:var(--aud-primary);padding:8px 14px;border-radius:var(--aud-radius);font:inherit;font-size:.8125rem;font-weight:600;line-height:1.3;display:inline-flex;align-items:center}
+button:hover{background:var(--aud-primary);color:#fff}
+button.primary{background:var(--aud-secondary);border-color:var(--aud-secondary);color:var(--aud-primary)}
+button.primary:hover{background:var(--aud-secondary-hover);border-color:var(--aud-secondary-hover)}
+button.danger{color:var(--aud-danger-text);border-color:#f5b5bb}
+button.danger:hover{background:#FFE3E6;color:var(--aud-danger-text)}
+button.lk{border:0;background:transparent;padding:0;color:var(--aud-primary);text-decoration:underline;text-underline-offset:2px;font-size:.8rem}
+button.lk:hover{background:transparent;color:var(--aud-secondary-hover)}
+:focus-visible{outline:3px solid var(--aud-secondary);outline-offset:2px}
+input[type=file]{display:none}
+select{font:inherit;font-size:.88rem;padding:6px 8px;border:1px solid #c5cbd3;border-radius:var(--aud-radius);background:#fff;color:var(--aud-text)}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid #e1e4e8;white-space:nowrap;font-variant-numeric:tabular-nums}
+th.left,td.left{text-align:left}
+td.wrap{white-space:normal;text-align:left;min-width:180px}
+thead th{background:var(--aud-primary);color:#fff;font-weight:600;font-size:.78rem;position:sticky;top:0;z-index:2}
+tfoot td{font-weight:700;background:var(--aud-gray-100);border-top:2px solid var(--aud-secondary)}
+tbody tr:hover td{background:#fbf3e8}
+tr.sub td{background:#F7F8FA;font-size:.78rem;color:var(--aud-gray-700)}
+.tscroll{overflow:auto;max-height:620px;border:1px solid #e1e4e8;border-radius:var(--aud-radius)}
+.upl{border:2px dashed var(--aud-gold-soft);border-radius:var(--aud-radius);padding:14px;background:#fff}
+.upl.arrastando{background:#fbf3e8;border-color:var(--aud-secondary)}
+.upl h3{margin:0 0 4px;font-size:1rem}
+.paste-actions{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin-bottom:14px}
+.kpi{border-radius:var(--aud-radius);padding:10px 12px;background:#fff;border:1px solid #e1e4e8;border-top:4px solid var(--aud-secondary)}
+.kpi .t{font-size:.76rem;font-weight:600;color:var(--aud-gray-500)}
+.kpi .v{font-size:1.12rem;font-weight:700;color:var(--aud-primary)}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.74rem;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--aud-success);color:#fff}
+.pill.bad{background:#FFE3E6;color:var(--aud-danger-text);border:1px solid #f5b5bb}
+.pill.warn{background:var(--aud-warning);color:var(--aud-text)}
+.pill.cinza{background:var(--aud-gray-100);color:var(--aud-gray-500)}
+.dbad{color:var(--aud-danger-text);font-weight:600}
+.dok{color:var(--aud-success);font-weight:600}
+.msg{padding:9px 13px;border-radius:var(--aud-radius);margin:8px 0;font-size:.88rem;background:#fff;border:1px solid #e1e4e8;border-left:5px solid var(--aud-primary)}
+.msg.err{border-left-color:var(--aud-danger);background:#FFF1F2;color:var(--aud-danger-text)}
+.msg.warn{border-left-color:var(--aud-warning);background:#FFF8E6}
+.msg.ok{border-left-color:var(--aud-success);background:#EAF6EC;color:#0b4f1a}
+.note{font-size:.82rem;margin:10px 0;padding:8px 12px;border-radius:var(--aud-radius);background:#FFF8E6;border-left:4px solid var(--aud-warning)}
+.note.info{background:#EEF2F8;border-left-color:var(--aud-primary)}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.filters label{display:flex;gap:6px;align-items:center;font-size:.82rem;font-weight:600;color:var(--aud-gray-700)}
+.empty{padding:22px;text-align:center;color:var(--aud-gray-500)}
+.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}
+@media (max-width:575px){html{font-size:15px}.box{padding:12px}}
+@media print{header.top,nav.tabs,.toolbar,.upl,.paste-actions{display:none!important}body{background:#fff}.box{box-shadow:none}section.panel{display:block!important}}
+/* #FIM:ESTILO */
+/* folha e encargos */
+tr.grp td{background:#EEF2F8;font-weight:700;color:var(--aud-primary)}
+tr.det>td{background:#FBFBFC;padding:10px 12px}
+.duas{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+.duas h4{margin:0 0 6px;font-size:.85rem;color:var(--aud-primary)}
+.duas table{font-size:.78rem}
+td.cas{color:var(--aud-gray-500)}
+</style>
+<script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="hub-db.js?v=4"></script>
+<script src="recolher.js?v=1"></script>
+<script src="mes-hub.js?v=3" data-dados="aud-folha-landix-v1">
+</script>
+</head>
+<body>
+<!-- #SEC:CABECALHO -->
+<header class="top"><div class="wrap">
+  <div class="eyebrow">Audicon Contadores · Controladoria</div>
+  <h1>Folha e encargos × Contabilidade</h1>
+  <p id="hdSub">Folha do mês, obrigações com pessoal, previdenciárias e tributárias e provisões de férias e 13º contra o balancete e o razão</p>
+</div></header>
+<nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
+  <span class="brand">Folha e encargos</span>
+  <button type="button" class="toggler" id="navToggle" aria-expanded="false" aria-controls="menuAbas">Menu</button>
+  <div class="menu" id="menuAbas" role="tablist">
+    <button type="button" role="tab" data-tab="resumo" aria-selected="true">1 · Resumo</button>
+    <button type="button" role="tab" data-tab="folha" aria-selected="false">2 · Folha × razão</button>
+    <button type="button" role="tab" data-tab="pessoal" aria-selected="false">3 · Obrigações com pessoal</button>
+    <button type="button" role="tab" data-tab="prev" aria-selected="false">4 · Previdenciárias</button>
+    <button type="button" role="tab" data-tab="trib" aria-selected="false">5 · Tributárias</button>
+    <button type="button" role="tab" data-tab="prov" aria-selected="false">6 · Provisões férias e 13º</button>
+    <button type="button" role="tab" data-tab="processo" aria-selected="false">7 · Processo e regras</button>
+  </div>
+</div></nav>
+<!-- #FIM:CABECALHO -->
+<main class="wrap">
+<!-- #SEC:IMPORTACAO -->
+<div class="box">
+  <div class="upl" id="impArea" data-recolher="Importar o Book do mês e os arquivos da folha">
+    <h3>Book do mês (.xlsm) e arquivos de integração da folha (.txt)</h3>
+    <div class="muted small">Importe o <b>Book de conciliação</b> do mês (.xlsm): são lidas as abas <b>Obrigações com Pessoal</b>, <b>Adtos Folha</b>, <b>Obrigações Previdenciárias</b>, <b>Obrigações Tributárias</b> e <b>Provisões de Férias e 13o</b>; a aba <b>Balancete</b> só é usada se o balancete do mês ainda não estiver no Book do Hub. Importe também os <b>TXT de integração contábil</b> da folha (folha do mês, 13º, rescisões): cada lançamento é procurado no <b>razão</b> importado no Book do Hub. Pode arrastar vários arquivos de uma vez. Tudo fica só neste navegador.</div>
+    <div class="paste-actions">
+      <button class="primary" type="button" onclick="document.getElementById('inArq').click()"><svg class="ic" viewBox="0 0 16 16" fill="none"><path d="M8 11V2M4.5 5.5L8 2l3.5 3.5M2.5 11v2.5h11V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Importar Book (.xlsm) ou TXT da folha</button>
+      <button class="danger" type="button" onclick="limpar()">Apagar o que foi importado</button>
+      <span class="muted small">ou arraste os arquivos para esta área</span>
+    </div>
+    <input type="file" id="inArq" multiple accept=".xlsm,.xlsx,.xls,.txt" onchange="importarVarios(this.files);this.value=''">
+    <div id="arqs" class="small" style="margin-top:8px"></div>
+  </div>
+  <div class="toolbar" style="margin-top:12px">
+    <label for="selMes">Mês:</label><select id="selMes" onchange="trocarMes(this.value)"></select>
+    <button type="button" onclick="exportar()"><svg class="ic" viewBox="0 0 16 16" fill="none"><path d="M3 1.5h7l3 3v10H3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.5 7.5l5 5M10.5 7.5l-5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Exportar Excel</button>
+    <span class="muted small" id="stBal"></span>
+  </div>
+  <div id="msgs"></div>
+</div>
+<!-- #FIM:IMPORTACAO -->
+
+<!-- #SEC:PAINEIS -->
+<section class="panel active" id="tab-resumo"><div class="box"><h2>Resumo do mês</h2><div id="resumo"></div></div></section>
+<section class="panel" id="tab-folha"><div class="box"><h2>Lançamentos da folha (TXT) × razão do mês</h2><div id="folha"></div></div></section>
+<section class="panel" id="tab-pessoal"><div class="box"><h2>Obrigações com pessoal e adiantamentos × balancete</h2><div id="pessoal"></div></div></section>
+<section class="panel" id="tab-prev"><div class="box"><h2>Obrigações previdenciárias × balancete</h2><div id="prev"></div></div></section>
+<section class="panel" id="tab-trib"><div class="box"><h2>Obrigações tributárias × balancete</h2><div id="trib"></div></div></section>
+<section class="panel" id="tab-prov"><div class="box"><h2>Provisões de férias e 13º × balancete</h2><div id="prov"></div></div></section>
+<section class="panel" id="tab-processo">
+  <div class="box"><h2>Objetivo</h2><p>Conferir todo mês que a folha foi contabilizada como saiu do sistema de folha e que o saldo de cada conta de obrigações trabalhistas, previdenciárias, tributárias e de provisões de férias e 13º é igual ao controle do Book.</p></div>
+  <div class="box"><h2>Passo a passo</h2><ol style="padding-left:22px;margin:6px 0">
+    <li>Importar no <b>Book de conciliação</b> do Hub o balancete e o razão do mês.</li>
+    <li>Importar aqui o Book do mês (.xlsm) com as abas de folha atualizadas e os TXT de integração da folha do mês (folha, 13º, rescisões).</li>
+    <li>Na aba “Folha × razão”, ver os lançamentos da folha que não estão no razão.</li>
+    <li>Nas abas de obrigações e provisões, ver as contas com diferença e abrir “ver” para comparar os lançamentos do mês do controle com os do razão.</li>
+    <li>Corrigir o controle ou a contabilidade e importar de novo. O saldo de cada conta vai sozinho ao Book do Hub como suporte.</li>
+  </ol></div>
+  <div class="box"><h2>Regras</h2><div class="tscroll"><table><thead><tr><th class="left">Regra</th><th class="left">Definição</th></tr></thead><tbody>
+    <tr><td class="left">R1</td><td class="wrap"><b>TXT da folha</b>: cada linha tem conta de débito ou de crédito (10 dígitos, lida como 2.1.1.03.00002), valor em centavos, histórico, D/C, data e competência. Entram as linhas da competência do mês. Cada lançamento é casado com um lançamento de mesmo valor no razão da conta; o que sobra é casado pela soma do mesmo histórico e, por fim, pelo total da conta. Lançamentos do razão que não vieram da folha (pagamentos, por exemplo) não contam como diferença.</td></tr>
+    <tr><td class="left">R2</td><td class="wrap"><b>Obrigações e adiantamentos</b>: cada bloco das abas Obrigações com Pessoal, Adtos Folha, Obrigações Previdenciárias e Obrigações Tributárias tem a conta no título (“81 - INSS A RECOLHER - 2.1.1.03.00002”); saldo = soma dos valores com data até o fim do mês, sem a linha “SALDO FINDO DIA”. Contas dos grupos 2.1.1.02, 1.1.2.05, 2.1.1.03 e 2.1.1.04 sem bloco devem estar zeradas; IRPJ e CSLL (2.1.1.04.00003 e 00004) ficam fora, porque vêm do LALUR.</td></tr>
+    <tr><td class="left">R3</td><td class="wrap"><b>Provisões</b>: saldo pela coluna do mês da tabela “Provisões trabalhistas” da aba Provisões de Férias e 13o, com sinal credor. Férias + 1/3 = 2.1.1.06.00001; INSS s/ férias = 00002; FGTS s/ férias = 00003; 13º = 00004; INSS s/ 13º = 00005; FGTS s/ 13º = 00007 (fórmulas do Book). Movimento do mês = variação entre a coluna do mês e a do mês anterior. Contas 2.1.1.06 fora da tabela devem estar zeradas.</td></tr>
+    <tr><td class="left">R4</td><td class="wrap">Sinal do balancete: devedor positivo, credor negativo. Diferença até R$ 0,05 é tratada como arredondamento (o Book tem ajustes de centavos nas fórmulas).</td></tr>
+    <tr><td class="left">R5</td><td class="wrap">Lançamentos do mês nas obrigações: cada valor do controle com data no mês é casado com um lançamento de mesmo valor no razão da conta; se o que sobra dos dois lados tem o mesmo total, fica casado em conjunto; o resto aparece em “ver”.</td></tr>
+  </tbody></table></div></div>
+</section>
+<!-- #FIM:PAINEIS -->
+</main>
+
+<script>
+/* #SEC:CONFIG */
+const LS = 'aud-folha-landix-v1', LS_SUP = 'aud-hub-suportes', FONTE = 'Folha e encargos', TOL = 0.05;
+// abas do Book em blocos "titulo - conta" e os grupos de contas que, sem bloco, devem estar zerados
+const ABAS = [
+  { id: 'pessoal', nomes: ['Obrigacoes com Pessoal'], rotulo: 'Obrigações com Pessoal' },
+  { id: 'pessoal', nomes: ['Adtos Folha'], rotulo: 'Adtos Folha' },
+  { id: 'prev', nomes: ['Obrigacoes Previdenciarias'], rotulo: 'Obrigações Previdenciárias' },
+  { id: 'trib', nomes: ['Obrigacoes Tributarias'], rotulo: 'Obrigações Tributárias' }
+];
+const GRUPOS = { pessoal: ['2.1.1.02.', '1.1.2.05.'], prev: ['2.1.1.03.'], trib: ['2.1.1.04.'], prov: ['2.1.1.06.'] };
+const FORA = ['2.1.1.04.00003', '2.1.1.04.00004'];   // IRPJ e CSLL: aba LALUR DIFERIDO
+const NOME_ABA = { folha: 'Folha × razão', pessoal: 'Obrigações com pessoal', prev: 'Previdenciárias', trib: 'Tributárias', prov: 'Provisões férias e 13º' };
+// linha da tabela de provisões -> conta (fórmulas do Book: 2.1.1.06.00001 = -(férias + 1/3))
+function contaProv(d){
+  const s = norm(d);
+  if (/FGTS/.test(s)) return /13/.test(s) ? '2.1.1.06.00007' : '2.1.1.06.00003';
+  if (/INSS/.test(s)) return /13/.test(s) ? '2.1.1.06.00005' : '2.1.1.06.00002';
+  if (/13/.test(s)) return '2.1.1.06.00004';
+  if (/FERIAS/.test(s)) return '2.1.1.06.00001';
+  return '';
+}
+/* #FIM:CONFIG */
+
+/* #SEC:UTIL */
+const $ = id => document.getElementById(id);
+const r2 = v => Math.round((+v || 0) * 100) / 100;
+const fmt = v => (v === null || v === undefined || isNaN(v)) ? '—' : (Math.abs(v) < 0.005 ? 0 : +v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const mesLbl = m => m ? MESES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4) : '';
+const fimMes = m => window.fimDoMesHub ? fimDoMesHub(m) : m + '-28';
+const mesAnt = m => { let a = +m.slice(0, 4), n = +m.slice(5, 7) - 1; if (!n){ n = 12; a--; } return a + '-' + String(n).padStart(2, '0'); };
+const br = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
+const cent = v => Math.round(v * 100);
+const soma = L => r2(L.reduce((a, l) => a + l.valor, 0));
+function lsGet(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
+const ehNum = v => typeof v === 'number' && isFinite(v);
+function isoData(v){
+  if (typeof v === 'number' && v > 20000 && v < 80000){ const d = new Date(Math.round((v - 25569) * 864e5)); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
+  if (v instanceof Date && !isNaN(v)) return v.getFullYear() + '-' + String(v.getMonth() + 1).padStart(2, '0') + '-' + String(v.getDate()).padStart(2, '0');
+  const s = String(v ?? '').trim(); let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : '';
+}
+function msg(t, tipo){ const d = document.createElement('div'); d.className = 'msg ' + (tipo || ''); d.innerHTML = t; $('msgs').appendChild(d); setTimeout(() => d.remove(), tipo === 'err' ? 15000 : 9000); }
+const pill = st => st === 'ok' ? '<span class="pill ok">Conciliada</span>' : st === 'bad' ? '<span class="pill bad">Diferença</span>' : st === 'fora' ? '<span class="pill cinza">Sem controle no mês</span>' : st === 'semraz' ? '<span class="pill cinza">Sem razão</span>' : '<span class="pill cinza">Sem balancete</span>';
+const difH = v => isNaN(v) ? '—' : Math.abs(v) <= TOL ? '<span class="dok">' + (Math.abs(v) < 0.005 ? '0,00' : fmt(v)) + '</span>' : '<span class="dbad">' + fmt(v) + '</span>';
+const naGrupo = (c, aba) => (GRUPOS[aba] || []).some(p => c.indexOf(p) === 0) && !FORA.includes(c);
+/* #FIM:UTIL */
+
+/* #SEC:ESTADO */
+// D = { book: { arquivo, em, secoes:[{aba, origem, conta, titulo, linhas:[{data,hist,valor}]}], prov:{ meses:[aaaa-mm], linhas:[{desc, conta, v:{mes:valor}}] }, bal:{mes, contas} } | null,
+//       txt: { [arquivo]: { em, linhas:[{comp, data, conta, hist, valor}] } } }
+let D = lsGet(LS, null) || { book: null, txt: {} }, mes = '', BAL = null, BAL_ORIGEM = '', RAZ_OK = false, R = null;
+if (!D.txt) D.txt = {};
+const salvar = () => { if (!lsSet(LS, D)) msg('Não foi possível guardar neste navegador (espaço cheio).', 'err'); };
+/* #FIM:ESTADO */
+
+/* #SEC:LEITURA */
+const aba = (wb, ...nomes) => { const n = wb.SheetNames.find(s => nomes.some(x => norm(s).indexOf(norm(x)) === 0)); return n ? XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) : null; };
+// blocos "81 - INSS A RECOLHER - 2.1.1.03.00002" e as linhas DATA | DESCRIÇÃO | VALOR de cada um
+function lerSecoes(rows, tipo, origem){
+  const out = []; let cur = null;
+  rows.forEach(r => {
+    const a = r[0];
+    if (typeof a === 'string'){
+      const m = a.trim().match(/(\d\.\d\.\d\.\d{2}\.\d{5})\s*$/);
+      if (m){ cur = { aba: tipo, origem, conta: m[1], titulo: a.trim().replace(/\s*-?\s*\d\.\d\.\d\.\d{2}\.\d{5}\s*$/, ''), linhas: [] }; out.push(cur); }
+      return;
+    }
+    if (!cur || !ehNum(a) || !ehNum(r[2])) return;
+    const hist = String(r[1] ?? '').trim(); if (/SALDO FINDO/i.test(hist)) return;
+    cur.linhas.push({ data: isoData(a), hist, valor: r[2] });
+  });
+  return out;
+}
+// tabela "PROVISÕES TRABALHISTAS": cabeçalho PROVISÃO | CONTA | DESCRIÇÃO | datas de fim de mês; para em "VARIAÇÕES MENSAIS"
+function lerProvisoes(rows){
+  let cols = null; const linhas = [];
+  for (const r of rows){
+    if (r.some(c => /^VARIACOES/.test(norm(c)))) break;
+    if (!cols && /^PROVISAO$/.test(norm(r[1]))){ cols = {}; r.forEach((c, i) => { const d = (ehNum(c) || c instanceof Date) ? isoData(c) : ''; if (i > 3 && d) cols[i] = d.slice(0, 7); }); continue; }
+    if (!cols || typeof r[3] !== 'string' || !/^PROVISAO/.test(norm(r[3]))) continue;
+    const conta = contaProv(r[3]); if (!conta) continue;
+    const v = {}; Object.keys(cols).forEach(i => { if (ehNum(r[i])) v[cols[i]] = r[i]; });
+    linhas.push({ desc: r[3].trim(), conta, v });
+  }
+  return cols ? { meses: [...new Set(Object.values(cols))].sort(), linhas } : null;
+}
+function lerBalanceteBook(rows){
+  let mesB = ''; const contas = {};
+  rows.slice(0, 6).forEach(r => r.forEach(c => { const m = String(c ?? '').match(/(\d{2}\/\d{2}\/\d{4})\s*(?:a|à|até|\S)\s*(\d{2}\/\d{2}\/\d{4})/); if (m) mesB = isoData(m[2]).slice(0, 7); }));
+  rows.forEach(r => { const c = String(r[0] ?? '').trim(); if (/^\d(\.\d+)+$/.test(c) && ehNum(r[6])) contas[c] = { desc: String(r[2] ?? '').trim(), sa: ehNum(r[3]) ? r[3] : 0, d: ehNum(r[4]) ? r[4] : 0, c: ehNum(r[5]) ? r[5] : 0, sf: r[6] }; });
+  return Object.keys(contas).length ? { mes: mesB, contas } : null;
+}
+// TXT de integração da folha: lote|seq|conta D|conta C|...|CR|valor (centavos)|...|histórico|D/C|data|competência
+const contaTxt = s => { const d = String(s || '').replace(/\D/g, ''); return d.length === 10 ? d[0] + '.' + d[1] + '.' + d[2] + '.' + d.slice(3, 5) + '.' + d.slice(5) : ''; };
+function lerTxt(texto){
+  const out = [];
+  texto.split(/\r?\n/).forEach(ln => {
+    const p = ln.split('|').map(x => x.trim()); if (p.length < 13) return;
+    const conta = contaTxt(p[2] || p[3]), dc = p[10].toUpperCase(), v = parseInt(p[7], 10) / 100;
+    const data = isoData(p[11]), cp = p[12].replace(/\D/g, '').slice(-6);
+    if (!conta || !(dc === 'D' || dc === 'C') || !isFinite(v) || !data) return;
+    const comp = cp.length === 6 ? cp.slice(2) + '-' + cp.slice(0, 2) : data.slice(0, 7);
+    out.push({ comp, data, conta, hist: p[9].replace(/^Vr\s+/i, '').replace(/\s+/g, ' '), valor: r2(dc === 'D' ? v : -v) });
+  });
+  return out;
+}
+async function importarVarios(files){
+  for (const f of Array.from(files || [])) await importar(f);
+  await atualizar();
+}
+async function importar(file){
+  if (!file) return;
+  try {
+    if (/\.txt$/i.test(file.name)){
+      const L = lerTxt(new TextDecoder('windows-1252').decode(await file.arrayBuffer()));
+      if (!L.length) throw new Error('não encontrei lançamentos no layout de integração da folha (campos separados por |)');
+      D.txt[file.name] = { em: new Date().toISOString(), linhas: L }; salvar();
+      const comps = [...new Set(L.map(l => l.comp))].sort();
+      msg('“' + esc(file.name) + '”: ' + L.length + ' lançamentos da folha, competência ' + comps.map(mesLbl).join(', ') + '.', 'ok');
+      if (!(window.mesDoHub && mesDoHub()) && !D.book) mes = comps[comps.length - 1];
+      return;
+    }
+    if (!window.XLSX){ msg('A biblioteca de planilhas não carregou.', 'err'); return; }
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    let secoes = [], achou = [], falta = [];
+    ABAS.forEach(a => { const rows = aba(wb, ...a.nomes); if (rows){ secoes = secoes.concat(lerSecoes(rows, a.id, a.rotulo)); achou.push(a.rotulo); } else falta.push(a.rotulo); });
+    const rp = aba(wb, 'Provisoes de Ferias'), prov = rp ? lerProvisoes(rp) : null; if (!prov) falta.push('Provisões de Férias e 13o');
+    if (!achou.length && !prov) throw new Error('não encontrei as abas de folha do Book (Obrigações com Pessoal, Previdenciárias, Tributárias, Adtos Folha, Provisões de Férias e 13o)');
+    const rb = aba(wb, 'Balancete');
+    D.book = { arquivo: file.name, em: new Date().toISOString(), secoes, prov, bal: rb ? lerBalanceteBook(rb) : null }; salvar();
+    msg('“' + esc(file.name) + '”: ' + secoes.length + ' blocos de obrigações e adiantamentos' + (prov ? ', ' + prov.linhas.length + ' linhas de provisões' : '') + (falta.length ? '. Abas não encontradas: ' + falta.join(', ') : '') + '.', falta.length ? 'warn' : 'ok');
+    if (!(window.mesDoHub && mesDoHub())) mes = (D.book.bal && D.book.bal.mes) || (prov && prov.meses.filter(m => prov.linhas.some(l => ehNum(l.v[m]))).pop()) || mes;
+  } catch(e){ msg('Erro em “' + esc(file.name) + '”: ' + esc(e.message || e), 'err'); }
+}
+function tirarTxt(nome){ delete D.txt[nome]; salvar(); atualizar(); }
+function limpar(){
+  if (!D.book && !Object.keys(D.txt).length) return;
+  if (!confirm('Apagar o Book e os TXT da folha importados neste navegador?')) return;
+  D = { book: null, txt: {} }; try { localStorage.removeItem(LS); } catch(e){}
+  const s = lsGet(LS_SUP, {}); Object.keys(s).forEach(k => { if (s[k] && s[k].fonte === FONTE) delete s[k]; }); lsSet(LS_SUP, s);
+  atualizar();
+}
+/* #FIM:LEITURA */
+
+/* #SEC:BALANCETE */
+async function carregarBal(m){
+  BAL = null; BAL_ORIGEM = ''; RAZ_OK = false;
+  try { if (window.HubDB){
+    const b = await HubDB.getMeta('balancete:' + m); if (b && b.contas && Object.keys(b.contas).length){ BAL = b.contas; BAL_ORIGEM = 'Book do Hub (' + (b.origem || 'balancete') + ')'; }
+    const i = await HubDB.getMeta('razao'); RAZ_OK = !!(i && i.agg && i.agg[m]);
+  } } catch(e){}
+  if (!BAL && D.book && D.book.bal && D.book.bal.mes === m){ BAL = D.book.bal.contas; BAL_ORIGEM = 'aba Balancete do Book importado'; }
+}
+const sf = c => BAL && BAL[c] ? r2(BAL[c].sf) : (BAL ? 0 : NaN);
+const descConta = c => BAL && BAL[c] ? BAL[c].desc : '';
+async function razaoConta(c){
+  if (!RAZ_OK) return null;
+  try { return (await HubDB.lancamentosConta(c, [mes])).map(l => ({ data: l.data, hist: l.hist, valor: r2((l.deb || 0) - (l.cred || 0)) })); } catch(e){ return null; }
+}
+/* #FIM:BALANCETE */
+
+/* #SEC:CALCULO */
+// casa os valores do controle com os do razão (mesmo valor; na dúvida, a data mais próxima)
+function casar(ctrl, raz){
+  const usados = new Set(), sobraC = [];
+  ctrl.forEach(x => {
+    let best = -1, dist = 1e9;
+    raz.forEach((l, i) => { if (usados.has(i) || cent(l.valor) !== cent(x.valor)) return; const d = Math.abs(new Date(l.data) - new Date(x.data)); if (d < dist){ dist = d; best = i; } });
+    if (best >= 0) usados.add(best); else sobraC.push(x);
+  });
+  const sobraR = raz.filter((l, i) => !usados.has(i));
+  if (sobraC.length && sobraR.length && Math.abs(soma(sobraC) - soma(sobraR)) <= TOL)
+    return { sobraC: [], sobraR: [], casados: usados.size, conjunto: { c: sobraC, r: sobraR } };
+  return { sobraC, sobraR, casados: usados.size };
+}
+// folha × razão: linha a linha; o que sobra, pela soma do mesmo histórico; por fim, pelo total da conta contra
+// um lançamento do razão ou contra os lançamentos do razão da mesma data. Lançamentos do razão que não são da folha não contam.
+function casarFolha(txt, raz){
+  const a = casar(txt, raz); let sobraC = a.sobraC, sobraR = a.sobraR, conj = null;
+  if (a.conjunto) return { sobraC: [], casados: a.casados, conjunto: a.conjunto };
+  if (sobraC.length){
+    const por = {}; sobraC.forEach(l => { const p = por[l.hist] = por[l.hist] || { data: l.data, hist: l.hist, valor: 0, itens: [] }; p.valor = r2(p.valor + l.valor); p.itens.push(l); });
+    const grupos = Object.values(por), b = casar(grupos, sobraR), conjC = [];
+    if (b.conjunto) return { sobraC: [], casados: a.casados, conjunto: { c: sobraC, r: b.conjunto.r } };
+    grupos.forEach(p => { if (!b.sobraC.includes(p)) conjC.push(...p.itens); });
+    sobraC = [].concat(...b.sobraC.map(p => p.itens)); sobraR = b.sobraR;
+    if (conjC.length) conj = { c: conjC, r: [] };
+  }
+  if (sobraC.length){
+    const t = soma(sobraC), um = sobraR.find(l => Math.abs(l.valor - t) <= TOL);
+    const mesmaData = sobraR.filter(l => sobraC.some(x => x.data === l.data));
+    const grupo = um ? [um] : (mesmaData.length && Math.abs(soma(mesmaData) - t) <= TOL ? mesmaData : null);
+    if (grupo){ conj = { c: (conj ? conj.c : []).concat(sobraC), r: (conj ? conj.r : []).concat(grupo) }; sobraC = []; }
+  }
+  return { sobraC, casados: a.casados, conjunto: conj };
+}
+async function linhaConta(o){
+  const contas = [].concat(o.contas);
+  const ctb = BAL ? r2(contas.reduce((a, c) => a + sf(c), 0)) : NaN;
+  const dif = isNaN(ctb) || isNaN(o.esperado) ? NaN : r2(ctb - o.esperado);
+  let raz = null;
+  if (RAZ_OK && o.ctrlMes){ raz = []; for (const c of contas){ const L = await razaoConta(c); if (L) raz = raz.concat(L); } }
+  const cs = raz && o.ctrlMes ? casar(o.ctrlMes, raz) : null;
+  const st = isNaN(o.esperado) ? 'fora' : !BAL ? 'sem' : Math.abs(dif) <= TOL ? 'ok' : 'bad';
+  return Object.assign({}, o, { contas, ctb, dif, st, raz, cs,
+    movC: o.ctrlMes ? soma(o.ctrlMes) : NaN, movR: raz ? soma(raz) : NaN });
+}
+// lançamentos da folha (TXT) da competência do mês, por conta
+function folhaDoMes(){
+  const por = {};
+  Object.keys(D.txt).forEach(arq => D.txt[arq].linhas.filter(l => l.comp === mes).forEach(l => { (por[l.conta] = por[l.conta] || []).push(Object.assign({ arq }, l)); }));
+  return por;
+}
+async function calcular(){
+  const fim = fimMes(mes), ini = mes + '-01', noMes = d => d >= ini && d <= fim;
+  const out = { folha: [], pessoal: [], prev: [], trib: [], prov: [] };
+  const TX = folhaDoMes();
+  // folha × razão
+  for (const c of Object.keys(TX).sort()){
+    const txt = TX[c], raz = RAZ_OK ? await razaoConta(c) : null, cs = raz ? casarFolha(txt, raz) : null;
+    out.folha.push({ aba: 'folha', contas: [c], nome: descConta(c) || txt[0].hist, txt, raz, cs, movC: soma(txt), movR: raz ? soma(raz) : NaN,
+      st: !raz ? 'semraz' : cs.sobraC.length ? 'bad' : 'ok' });
+  }
+  const txtConta = c => TX[c] ? soma(TX[c]) : NaN;
+  if (!D.book) return out;
+  // obrigações e adiantamentos (contas repetidas em mais de um bloco são somadas)
+  for (const tipo of ['pessoal', 'prev', 'trib']){
+    const por = {};
+    D.book.secoes.filter(s => s.aba === tipo).forEach(s => { const p = por[s.conta] = por[s.conta] || { titulos: [], origem: s.origem, linhas: [] }; p.titulos.push(s.titulo); p.linhas = p.linhas.concat(s.linhas); });
+    if (BAL) Object.keys(BAL).filter(c => naGrupo(c, tipo) && c.split('.').length >= 5 && !por[c] && Math.abs(BAL[c].sf) >= 0.005).forEach(c => { por[c] = { titulos: [], linhas: [], semBloco: true }; });
+    for (const c of Object.keys(por).sort()){
+      if (FORA.includes(c)) continue;
+      const p = por[c], L = p.linhas.filter(l => l.data <= fim);
+      out[tipo].push(await linhaConta({ aba: tipo, contas: c, nome: p.titulos[0] ? p.titulos[0].replace(/^\d+\s*-\s*/, '') : descConta(c),
+        esperado: r2(L.reduce((a, l) => a + l.valor, 0)), ctrlMes: L.filter(l => noMes(l.data)).map(l => ({ data: l.data, hist: l.hist, valor: r2(l.valor) })), folha: txtConta(c),
+        detalhe: p.semBloco ? 'Sem bloco nas abas de folha do Book: saldo esperado zero' : p.origem + ': soma até ' + br(fim) + (p.titulos.length > 1 ? ' (' + p.titulos.length + ' blocos)' : ''),
+        obs: p.semBloco ? 'Conta sem bloco no Book: deveria estar zerada.' : '' }));
+    }
+  }
+  // provisões de férias e 13º
+  const P = D.book.prov, porP = {};
+  if (P) P.linhas.forEach(l => { const p = porP[l.conta] = porP[l.conta] || { descs: [], linhas: [] }; p.descs.push(l.desc); p.linhas.push(l); });
+  if (BAL) Object.keys(BAL).filter(c => naGrupo(c, 'prov') && c.split('.').length >= 5 && !porP[c] && Math.abs(BAL[c].sf) >= 0.005).forEach(c => { porP[c] = { descs: [], linhas: [], semBloco: true }; });
+  const ant = mesAnt(mes);
+  for (const c of Object.keys(porP).sort()){
+    const p = porP[c];
+    if (p.semBloco){ out.prov.push(await linhaConta({ aba: 'prov', contas: c, nome: descConta(c), esperado: 0, ctrlMes: [], folha: txtConta(c), detalhe: 'Fora da tabela de provisões do Book: saldo esperado zero', obs: 'Conta fora da tabela de provisões: deveria estar zerada.' })); continue; }
+    const tem = m => p.linhas.some(l => ehNum(l.v[m])), val = m => p.linhas.reduce((a, l) => a + (l.v[m] || 0), 0);
+    const esperado = tem(mes) ? r2(-val(mes)) : NaN, varMes = tem(mes) && tem(ant) ? r2(-(val(mes) - val(ant))) : NaN;
+    out.prov.push(await linhaConta({ aba: 'prov', contas: c, nome: p.descs.map(d => d.replace(/^PROVIS[ÃA]O\s*/i, '')).join(' + '), esperado, folha: txtConta(c),
+      ctrlMes: isNaN(varMes) ? (isNaN(esperado) ? null : []) : [{ data: fim, hist: 'Variação do mês pela tabela de provisões (' + mesLbl(ant) + ' → ' + mesLbl(mes) + ')', valor: varMes }],
+      detalhe: 'Provisões de Férias e 13o: ' + p.descs.join(' + ') + ' em ' + mesLbl(mes), obs: isNaN(esperado) ? 'A tabela de provisões do Book não tem a coluna de ' + mesLbl(mes) + '.' : '' }));
+  }
+  return out;
+}
+/* #FIM:CALCULO */
+
+/* #SEC:SUPORTES */
+function publicarSuportes(){
+  if (!R || !BAL) return 0;
+  const data = fimMes(mes), sup = {};
+  [].concat(R.pessoal, R.prev, R.trib, R.prov).forEach(x => { if (!isNaN(x.esperado)) sup[x.contas[0]] = { saldo: x.esperado, data, fonte: FONTE, detalhe: x.detalhe }; });
+  const s = lsGet(LS_SUP, {}); Object.keys(s).forEach(k => { if (s[k] && s[k].fonte === FONTE) delete s[k]; }); Object.assign(s, sup); lsSet(LS_SUP, s);
+  return Object.keys(sup).length;
+}
+/* #FIM:SUPORTES */
+
+/* #SEC:TELA */
+const ABERTOS = new Set();
+const ligado = x => x.cs ? x.cs.sobraC.length + (x.cs.sobraR ? x.cs.sobraR.length : 0) : 0;
+function botaoVer(id, tem){ return tem ? ' <button class="lk" type="button" onclick="alternar(\'' + id + '\')">' + (ABERTOS.has(id) ? 'fechar' : 'ver') + '</button>' : ''; }
+function casadosH(x, n){
+  if (!x.cs) return x.ctrlMes && x.ctrlMes.length ? '<span class="muted small">' + x.ctrlMes.length + ' no controle</span>' : '<span class="muted small">—</span>';
+  if (n) return '<span class="dbad">' + n + ' sem par</span>';
+  const cj = x.cs.conjunto;
+  return '<span class="dok">' + (x.cs.casados ? x.cs.casados + ' casados' : '') + (cj ? (x.cs.casados ? ' + ' : '') + cj.c.length + (cj.r.length ? '×' + cj.r.length : '') + ' em conjunto' : '') + (x.cs.casados || cj ? '' : '—') + '</span>';
+}
+function tabela(L, chave){
+  if (!L.length) return '<div class="empty">Nenhuma conta neste controle.</div>';
+  const temFolha = L.some(x => !isNaN(x.folha));
+  let h = '<div class="tscroll"><table><thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Controle</th><th>Contábil</th><th>Diferença</th><th>Mov. mês controle</th><th>Mov. mês razão</th>' + (temFolha ? '<th>Folha do mês (TXT)</th>' : '') + '<th class="left">Lançamentos do mês</th><th class="left">Status</th></tr></thead><tbody>';
+  L.forEach((x, i) => {
+    const id = chave + i, n = ligado(x);
+    h += '<tr><td class="left">' + x.contas.map(esc).join('<br>') + '</td><td class="wrap">' + esc(x.nome) + (x.obs ? '<div class="muted small">' + esc(x.obs) + '</div>' : '') + '</td><td>' + fmt(x.esperado) + '</td><td>' + fmt(x.ctb) + '</td><td>' + difH(x.dif) + '</td>' +
+      (!x.ctrlMes ? '<td>—</td><td>—</td>' : '<td>' + fmt(x.movC) + '</td><td>' + (x.raz ? fmt(x.movR) : '<span class="muted small">sem razão</span>') + '</td>') +
+      (temFolha ? '<td>' + (isNaN(x.folha) ? '—' : fmt(x.folha)) + '</td>' : '') +
+      '<td class="left">' + casadosH(x, n) + botaoVer(id, (x.ctrlMes && x.ctrlMes.length) || (x.raz && x.raz.length)) + '</td><td class="left">' + pill(x.st) + '</td></tr>';
+    if (ABERTOS.has(id)) h += '<tr class="det"><td colspan="' + (temFolha ? 10 : 9) + '">' + detalhe(x, 'Controle') + '</td></tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+function tabelaFolha(L){
+  const arqs = Object.keys(D.txt);
+  let h = '<div class="muted small" style="margin-bottom:8px">' + (arqs.length ? 'Arquivos importados: ' + arqs.map((a, i) => esc(a) + ' (' + D.txt[a].linhas.length + ' lanç.; ' + [...new Set(D.txt[a].linhas.map(l => l.comp))].map(mesLbl).join(', ') + ') <button class="lk" type="button" onclick="tirarTxt(Object.keys(D.txt)[' + i + '])">tirar</button>').join(' · ') : 'Nenhum TXT da folha importado.') + '</div>';
+  if (!L.length) return h + '<div class="empty">' + (arqs.length ? 'Nenhum lançamento da folha na competência ' + mesLbl(mes) + '.' : 'Importe os TXT de integração da folha do mês.') + '</div>';
+  const tot = L.reduce((a, x) => a + x.movC, 0);
+  h += '<div class="tscroll"><table><thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Lanç. da folha</th><th>Total da folha</th><th>Mov. mês razão</th><th class="left">No razão</th><th class="left">Status</th></tr></thead><tbody>';
+  L.forEach((x, i) => {
+    const id = 'f' + i, n = x.cs ? x.cs.sobraC.length : 0;
+    h += '<tr><td class="left">' + esc(x.contas[0]) + '</td><td class="wrap">' + esc(x.nome) + '<div class="muted small">' + esc([...new Set(x.txt.map(l => l.hist))].slice(0, 3).join(' · ')) + '</div></td><td>' + x.txt.length + '</td><td>' + fmt(x.movC) + '</td><td>' + (x.raz ? fmt(x.movR) : '<span class="muted small">sem razão</span>') + '</td>' +
+      '<td class="left">' + (x.cs ? casadosH(x, n) : '<span class="muted small">—</span>') + botaoVer(id, true) + '</td><td class="left">' + pill(x.st) + '</td></tr>';
+    if (ABERTOS.has(id)) h += '<tr class="det"><td colspan="7">' + detalhe({ ctrlMes: x.txt, raz: x.raz, cs: x.cs }, 'Folha (TXT)') + '</td></tr>';
+  });
+  return h + '</tbody><tfoot><tr><td class="left" colspan="3"><b>Total (deve ser zero: débitos = créditos)</b></td><td>' + difH(r2(tot)) + '</td><td colspan="3"></td></tr></tfoot></table></div>';
+}
+function listaL(L, marcar){
+  if (!L || !L.length) return '<div class="muted small">Nenhum.</div>';
+  return '<table><thead><tr><th class="left">Data</th><th class="left">Histórico</th><th>Valor</th></tr></thead><tbody>' +
+    L.map(l => '<tr><td class="left">' + br(l.data) + '</td><td class="wrap">' + esc(l.hist) + '</td><td' + (marcar && marcar.has(l) ? ' class="dbad"' : '') + '>' + fmt(l.valor) + '</td></tr>').join('') + '</tbody></table>';
+}
+function detalhe(x, lado){
+  const sc = x.cs ? new Set(x.cs.sobraC) : null, sr = x.cs && x.cs.sobraR ? new Set(x.cs.sobraR) : null, cj = x.cs && x.cs.conjunto;
+  return '<div class="duas"><div><h4>' + lado + ' · lançamentos de ' + mesLbl(mes) + '</h4>' + listaL(x.ctrlMes, sc) + '</div><div><h4>Razão · lançamentos de ' + mesLbl(mes) + '</h4>' +
+    (x.raz ? listaL(x.raz, sr) : '<div class="muted small">Importe o razão do mês no Book de conciliação do Hub.</div>') + '</div></div>' +
+    (x.cs ? '<div class="muted small" style="margin-top:6px">Em vermelho: valores sem lançamento de mesmo valor do outro lado.' + (cj ? ' ' + cj.c.length + ' lançamento(s) de ' + lado.toLowerCase() + ' fecham pelo total' + (cj.r.length ? ' com ' + cj.r.length + ' do razão' : ' do mesmo histórico') + ' (' + fmt(soma(cj.c)) + ').' : '') + '</div>' : '');
+}
+function alternar(id){ ABERTOS.has(id) ? ABERTOS.delete(id) : ABERTOS.add(id); render(); }
+function resumoBloco(nome, L, tab){
+  const nb = L.filter(x => x.st === 'bad').length, nok = L.filter(x => x.st === 'ok').length, pend = L.reduce((a, x) => a + ligado(x), 0);
+  return '<tr><td class="left"><button class="lk" type="button" onclick="abrir(\'' + tab + '\')">' + esc(nome) + '</button></td><td>' + L.length + '</td><td>' + nok + '</td><td>' + (nb ? '<span class="dbad">' + nb + '</span>' : '0') + '</td><td>' + (RAZ_OK ? (pend ? '<span class="dbad">' + pend + '</span>' : '0') : '<span class="muted small">sem razão</span>') + '</td></tr>';
+}
+function render(){
+  $('arqs').innerHTML = (D.book ? 'Book: <b>' + esc(D.book.arquivo) + '</b>' : 'Book: não importado') + ' · TXT da folha: ' + (Object.keys(D.txt).length ? Object.keys(D.txt).map(esc).join(', ') : 'nenhum');
+  if (!R) return;
+  const tabs = ['folha', 'pessoal', 'prev', 'trib', 'prov'];
+  const contas = [].concat(R.pessoal, R.prev, R.trib, R.prov);
+  $('resumo').innerHTML = (!D.book && !Object.keys(D.txt).length ? '<div class="empty">Importe o Book do mês (.xlsm) e os TXT de integração da folha.</div>' :
+    '<div class="kpis"><div class="kpi"><div class="t">Contas conferidas pelo Book</div><div class="v">' + contas.length + '</div></div><div class="kpi"><div class="t">Conciliadas</div><div class="v">' + contas.filter(x => x.st === 'ok').length + '</div></div><div class="kpi"><div class="t">Com diferença</div><div class="v">' + contas.filter(x => x.st === 'bad').length + '</div></div><div class="kpi"><div class="t">Lançamentos da folha fora do razão</div><div class="v">' + (RAZ_OK ? R.folha.reduce((a, x) => a + (x.cs ? x.cs.sobraC.length : 0), 0) : '—') + '</div></div></div>' +
+    '<div class="tscroll"><table><thead><tr><th class="left">Controle</th><th>Contas</th><th>Conciliadas</th><th>Com diferença</th><th>Lançamentos do mês sem par</th></tr></thead><tbody>' + tabs.map(t => resumoBloco(NOME_ABA[t], R[t], t)).join('') + '</tbody></table></div>' +
+    (D.book ? '' : '<div class="note">Sem o Book do mês, só a folha × razão é conferida.</div>') +
+    '<div class="note info">IRPJ e CSLL a recolher (2.1.1.04.00003 e 00004) ficam fora daqui: o Book confere essas contas pela aba LALUR DIFERIDO.</div>');
+  $('folha').innerHTML = tabelaFolha(R.folha);
+  const semBook = '<div class="empty">Importe o Book do mês (.xlsm) para ver os controles.</div>';
+  ['pessoal', 'prev', 'trib', 'prov'].forEach(t => { $(t).innerHTML = D.book ? tabela(R[t], t) : semBook; });
+}
+function abrir(t){
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t ? 'true' : 'false'));
+  document.querySelectorAll('section.panel').forEach(s => s.classList.toggle('active', s.id === 'tab-' + t));
+  try { sessionStorage.setItem('folhaldx:etapa', t); } catch(e){}
+  const m = $('menuAbas'); if (m) m.classList.remove('open');
+}
+function montarMeses(){
+  const ms = new Set(); if (mes) ms.add(mes);
+  if (D.book && D.book.bal && D.book.bal.mes) ms.add(D.book.bal.mes);
+  Object.values(D.txt).forEach(t => t.linhas.forEach(l => ms.add(l.comp)));
+  if (D.book && D.book.prov) D.book.prov.meses.filter(m => D.book.prov.linhas.some(l => ehNum(l.v[m]))).forEach(m => ms.add(m));
+  $('selMes').innerHTML = [...ms].sort().reverse().map(m => '<option value="' + m + '"' + (m === mes ? ' selected' : '') + '>' + mesLbl(m) + '</option>').join('');
+}
+function trocarMes(m){ mes = m; if (window.publicarMesHub) publicarMesHub(m); atualizar(); }
+async function atualizar(){
+  montarMeses();
+  await carregarBal(mes);
+  const emp = window.HubEmpresa && HubEmpresa.info ? HubEmpresa.info.nome : '';
+  $('hdSub').textContent = (emp ? emp + ' · ' : '') + 'folha e encargos contra o balancete e o razão de ' + mesLbl(mes);
+  $('stBal').innerHTML = (BAL ? 'Balancete: ' + esc(BAL_ORIGEM) : '<span class="dbad">Sem balancete de ' + mesLbl(mes) + ': importe-o no Book de conciliação do Hub.</span>') +
+    ' · ' + (RAZ_OK ? 'razão do mês carregado do Book do Hub' : '<span class="muted">sem razão de ' + mesLbl(mes) + ' no Book do Hub (os lançamentos do mês não são conferidos)</span>');
+  R = await calcular();
+  render();
+  const area = $('impArea');
+  if (area && area.hidden && !D.book && !Object.keys(D.txt).length){ const bar = area.previousElementSibling; if (bar && bar.classList.contains('rec-bar')) bar.click(); else area.hidden = false; }
+  const n = BAL ? publicarSuportes() : 0;
+  if (n) $('stBal').innerHTML += ' · ' + n + ' contas enviadas ao Book como suporte';
+}
+/* #FIM:TELA */
+
+/* #SEC:EXPORTACAO */
+function exportar(){
+  if (!R) return;
+  const wb = XLSX.utils.book_new(), add = (nome, aoa) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), nome);
+  const linhas = L => [['Conta', 'Descrição', 'Controle', 'Contábil', 'Diferença', 'Mov. mês controle', 'Mov. mês razão', 'Folha do mês (TXT)', 'Sem par no controle', 'Sem par no razão']].concat(
+    L.map(x => [x.contas.join(' + '), x.nome, x.esperado, x.ctb, x.dif, x.movC, x.movR, isNaN(x.folha) ? '' : x.folha, x.cs ? x.cs.sobraC.length : '', x.cs ? x.cs.sobraR.length : '']));
+  add('Resumo', [['Folha e encargos × contabilidade', mesLbl(mes)], ['Book', D.book ? D.book.arquivo : 'não importado'], ['TXT da folha', Object.keys(D.txt).join(', ')], ['Balancete', BAL_ORIGEM || 'não carregado'], ['Razão', RAZ_OK ? 'Book do Hub' : 'não carregado']]);
+  add('Folha x razão', [['Conta', 'Descrição', 'Lançamentos', 'Total da folha', 'Mov. mês razão', 'Sem par no razão']].concat(R.folha.map(x => [x.contas[0], x.nome, x.txt.length, x.movC, x.movR, x.cs ? x.cs.sobraC.length : ''])));
+  add('Obrigações com pessoal', linhas(R.pessoal)); add('Previdenciárias', linhas(R.prev)); add('Tributárias', linhas(R.trib)); add('Provisões', linhas(R.prov));
+  const sp = [['Conta', 'Lado', 'Data', 'Histórico', 'Valor']];
+  R.folha.forEach(x => { if (x.cs) x.cs.sobraC.forEach(l => sp.push([x.contas[0], 'Folha (TXT)', br(l.data), l.hist, l.valor])); });
+  [].concat(R.pessoal, R.prev, R.trib, R.prov).forEach(x => { if (!x.cs) return; x.cs.sobraC.forEach(l => sp.push([x.contas[0], 'Controle', br(l.data), l.hist, l.valor])); x.cs.sobraR.forEach(l => sp.push([x.contas[0], 'Razão', br(l.data), l.hist, l.valor])); });
+  add('Lançamentos sem par', sp);
+  XLSX.writeFile(wb, 'Folha-Encargos-' + mes + '.xlsx');
+}
+/* #FIM:EXPORTACAO */
+
+/* #SEC:INICIO */
+(function(){
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.addEventListener('click', () => abrir(b.dataset.tab)));
+  const tg = $('navToggle'); if (tg) tg.addEventListener('click', () => { const m = $('menuAbas'); const o = m.classList.toggle('open'); tg.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+  let et = null; try { et = sessionStorage.getItem('folhaldx:etapa'); } catch(e){} if (et) abrir(et);
+  const area = $('impArea');
+  ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); area.classList.add('arrastando'); }));
+  ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || !e.relatedTarget) area.classList.remove('arrastando'); }));
+  document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) importarVarios(e.dataTransfer.files); });
+  const tx = Object.values(D.txt).flatMap(t => t.linhas.map(l => l.comp)).sort();
+  mes = (window.mesDoHub && mesDoHub()) || (D.book && D.book.bal && D.book.bal.mes) || tx[tx.length - 1] || new Date().toISOString().slice(0, 7);
+  if (window.aoMudarMesHub) aoMudarMesHub(m => { mes = m; atualizar(); });   // mês trocado no Book
+  window.focoConta = function(c){ const x = R && [].concat(R.pessoal, R.prev, R.trib, R.prov).find(y => y.contas.includes(c)); if (x) abrir(x.aba); else if (R && R.folha.some(y => y.contas.includes(c))) abrir('folha'); };
+  atualizar();
+})();
+/* #FIM:INICIO */
+</script>
+</body>
+</html>

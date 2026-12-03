@@ -42,6 +42,8 @@
 - Landix: demais conciliações adaptadas uma a uma.
 
 ## Últimas alterações
+- 2026-12-03 — Clécio Ferreira — Landix: "Controles do Book" separado em quatro abas no Hub (Controle diferido, Controle patrimonial, Provisões e contingências, Despesas antecipadas), cada uma com o próprio suporte e a própria ligação no Book.
+- 2026-12-03 — Clécio Ferreira — painel "Folha e encargos" (Landix): TXT de integração da folha × razão; obrigações com pessoal, adiantamentos, previdenciárias, tributárias e provisões de férias e 13º do Book × balancete, com suporte para o Book (contas 2.1.1.02/03/04/06 e 1.1.2.05, menos IRPJ/CSLL).
 - 2026-12-03 — Clécio Ferreira — painel "Controles do Book" (Landix): controle diferido, patrimonial, provisões/contingências e despesas antecipadas × balancete e razão; extratos BB Rende Fácil, Bradesco e Itaú (lançamentos) e razão MC1 na conciliação bancária.
 - 2026-11-30 — Clécio Ferreira — Book: importar razão aceita o razão do Sankhya (Relatorio_RAZAO_PRINC).
 - 2026-11-30 — Clécio Ferreira — Relatórios Sankhya: PDD concilia pelo Vlr. Desdob. (coluna G do 2607) e vai ao Book.

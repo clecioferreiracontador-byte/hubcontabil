@@ -12,7 +12,8 @@
      e "Despesas Antecipadas" do Book do mês (.xlsm). O saldo de cada conta pelo controle, na data do fim do mês, é comparado
      com o balancete do mês (o do Book do Hub; se o mês não estiver lá, a aba Balancete do próprio Book), e os lançamentos
      do mês no controle com o razão importado no Book do Hub. Cada conta vai como suporte para o Book ("aud-hub-suportes",
-     fonte "Controles do Book"). Contexto do projeto: PROJECT_CONTEXT.md e contexto/ na raiz do repositório. -->
+     fonte de cada controle). No Hub cada controle é uma aba própria: a página abre com ?sec=diferido, patrimonial,
+     provisoes ou antecipadas e mostra só aquele controle; o Book importado é o mesmo para as quatro. Contexto do projeto: PROJECT_CONTEXT.md e contexto/ na raiz do repositório. -->
 <style>
 /* #SEC:ESTILO */
 :root{
@@ -187,7 +188,12 @@ td.cas{color:var(--aud-gray-500)}
 
 <script>
 /* #SEC:CONFIG */
-const LS = 'aud-controles-book-v1', LS_SUP = 'aud-hub-suportes', FONTE = 'Controles do Book', TOL = 0.05;
+const LS = 'aud-controles-book-v1', LS_SUP = 'aud-hub-suportes', TOL = 0.05;
+// cada controle é uma aba própria no Hub (?sec=...) e manda os suportes com a própria fonte
+const SECOES = { diferido: 'Controle diferido', patrimonial: 'Controle patrimonial', provisoes: 'Provisões e contingências', antecipadas: 'Despesas antecipadas' };
+const SEC = (location.search.match(/[?&]sec=(diferido|patrimonial|provisoes|antecipadas)\b/) || [])[1] || '';
+const FONTES = Object.values(SECOES).concat('Controles do Book');   // a última é a fonte antiga (painel único)
+const ABA_SEC = { diferido: 'diferido', patrimonial: 'patrimonial', prov: 'provisoes', antec: 'antecipadas' };
 // Controle Diferido: conta, coluna somada, tipo (coluna K) e sinal (fórmulas do Book da Landix)
 const DIFERIDO = [
   { conta: '1.1.2.01.99999', nome: 'Receitas a faturar - projetos', col: 'c', tipo: 'PROVISAO DE RECEITA', sinal: -1 },
@@ -317,7 +323,7 @@ function limpar(){
   if (!D) return;
   if (!confirm('Apagar o controle importado neste navegador?')) return;
   D = null; try { localStorage.removeItem(LS); } catch(e){}
-  const s = lsGet(LS_SUP, {}); Object.keys(s).forEach(k => { if (s[k] && s[k].fonte === FONTE) delete s[k]; }); lsSet(LS_SUP, s);
+  const s = lsGet(LS_SUP, {}); Object.keys(s).forEach(k => { if (s[k] && FONTES.includes(s[k].fonte)) delete s[k]; }); lsSet(LS_SUP, s);
   atualizar();
 }
 /* #FIM:LEITURA */
@@ -415,15 +421,16 @@ async function calcular(){
 /* #SEC:SUPORTES */
 function publicarSuportes(){
   if (!R || !BAL) return 0;
-  const data = fimMes(mes), sup = {};
-  const todas = [].concat(R.diferido, R.patrimonial, R.provisoes, R.antecipadas);
-  todas.forEach(x => {
+  const data = fimMes(mes), sup = {}, secs = SEC ? [SEC] : Object.keys(SECOES);
+  secs.forEach(sc => R[sc].forEach(x => {
+    const fonte = SECOES[sc];
     if (isNaN(x.esperado)) return;
-    if (x.contas.length === 1){ sup[x.contas[0]] = { saldo: x.esperado, data, fonte: FONTE, detalhe: x.detalhe }; return; }
+    if (x.contas.length === 1){ sup[x.contas[0]] = { saldo: x.esperado, data, fonte, detalhe: x.detalhe }; return; }
     // contas conferidas em conjunto (CSL / EP2S / LTM): cada uma vai com o próprio saldo só se o conjunto fechar
-    if (x.st === 'ok') x.contas.forEach(c => { if (BAL[c]) sup[c] = { saldo: sf(c), data, fonte: FONTE, detalhe: x.detalhe + ' · conferido em conjunto (' + x.contas.join(' + ') + ')' }; });
-  });
-  const s = lsGet(LS_SUP, {}); Object.keys(s).forEach(k => { if (s[k] && s[k].fonte === FONTE) delete s[k]; }); Object.assign(s, sup); lsSet(LS_SUP, s);
+    if (x.st === 'ok') x.contas.forEach(c => { if (BAL[c]) sup[c] = { saldo: sf(c), data, fonte, detalhe: x.detalhe + ' · conferido em conjunto (' + x.contas.join(' + ') + ')' }; });
+  }));
+  const tira = secs.map(sc => SECOES[sc]).concat('Controles do Book');
+  const s = lsGet(LS_SUP, {}); Object.keys(s).forEach(k => { if (s[k] && tira.includes(s[k].fonte)) delete s[k]; }); Object.assign(s, sup); lsSet(LS_SUP, s);
   return Object.keys(sup).length;
 }
 /* #FIM:SUPORTES */
@@ -477,7 +484,7 @@ function render(){
 function abrir(t){
   document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t ? 'true' : 'false'));
   document.querySelectorAll('section.panel').forEach(s => s.classList.toggle('active', s.id === 'tab-' + t));
-  try { sessionStorage.setItem('controles:etapa', t); } catch(e){}
+  if (!SEC) try { sessionStorage.setItem('controles:etapa', t); } catch(e){}
   const m = $('menuAbas'); if (m) m.classList.remove('open');
 }
 function montarMeses(){
@@ -522,14 +529,24 @@ function exportar(){
 (function(){
   document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.addEventListener('click', () => abrir(b.dataset.tab)));
   const tg = $('navToggle'); if (tg) tg.addEventListener('click', () => { const m = $('menuAbas'); const o = m.classList.toggle('open'); tg.setAttribute('aria-expanded', o ? 'true' : 'false'); });
-  let et = null; try { et = sessionStorage.getItem('controles:etapa'); } catch(e){} if (et) abrir(et);
+  if (SEC){
+    // aba própria no Hub: só este controle e o processo
+    document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => { if (b.dataset.tab !== SEC && b.dataset.tab !== 'processo') b.remove(); });
+    document.querySelectorAll('nav.tabs button[data-tab]').forEach((b, i) => { b.textContent = (i + 1) + ' · ' + (b.dataset.tab === SEC ? SECOES[SEC] : 'Processo e regras'); });
+    document.querySelector('header.top h1').textContent = SECOES[SEC] + ' × Contabilidade';
+    document.querySelector('nav.tabs .brand').textContent = SECOES[SEC];
+    document.title = SECOES[SEC] + ' · Audicon';
+    abrir(SEC);
+  } else { let et = null; try { et = sessionStorage.getItem('controles:etapa'); } catch(e){} if (et) abrir(et); }
+  // o Book importado numa aba vale para as outras (as quatro usam o mesmo arquivo)
+  window.addEventListener('storage', e => { const k = window.HubEmpresa && HubEmpresa.chave ? HubEmpresa.chave(LS) : LS; if (e.key === k){ D = lsGet(LS, null); atualizar(); } });
   const area = $('impArea');
   ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); area.classList.add('arrastando'); }));
   ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || !e.relatedTarget) area.classList.remove('arrastando'); }));
   document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) importar(e.dataTransfer.files[0]); });
   mes = (window.mesDoHub && mesDoHub()) || (D && D.pat && D.pat.ref ? D.pat.ref.slice(0, 7) : '') || new Date().toISOString().slice(0, 7);
   if (window.aoMudarMesHub) aoMudarMesHub(m => { mes = m; atualizar(); });   // mês trocado no Book
-  window.focoConta = function(c){ const x = R && [].concat(R.diferido, R.patrimonial, R.provisoes, R.antecipadas).find(y => y.contas.includes(c)); if (x) abrir(x.aba === 'prov' ? 'provisoes' : x.aba === 'antec' ? 'antecipadas' : x.aba); };
+  window.focoConta = function(c){ const x = R && [].concat(R.diferido, R.patrimonial, R.provisoes, R.antecipadas).find(y => y.contas.includes(c)); if (x && (!SEC || ABA_SEC[x.aba] === SEC)) abrir(ABA_SEC[x.aba]); };
   atualizar();
 })();
 /* #FIM:INICIO */

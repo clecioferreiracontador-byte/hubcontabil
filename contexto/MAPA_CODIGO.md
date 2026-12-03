@@ -29,14 +29,26 @@ Busque pelo nome da função ou pelo marcador; não use número de linha.
 | #SEC:INICIO | abas, arrastar arquivos, mês do Book | (IIFE) |
 
 ## conciliacao/controles.html (Controles do Book — Landix)
+No Hub são quatro abas (`ctl-diferido`, `ctl-patrimonial`, `ctl-provisoes`, `ctl-antecipadas`), todas esta página com `?sec=...`: mostra só aquele controle e publica os suportes com a fonte dele (`SECOES`). O Book importado (`aud-controles-book-v1`) é o mesmo para as quatro e chega às outras pelo evento `storage`.
 | Marcador | O que faz | Funções / IDs principais |
 |---|---|---|
-| #SEC:CONFIG | contas de cada controle e sinal (fórmulas do Book) | `DIFERIDO`, `PATRIM`, `PREF_ANTEC`, `TOL` |
+| #SEC:CONFIG | contas de cada controle e sinal (fórmulas do Book); seção da aba do Hub e fontes | `DIFERIDO`, `PATRIM`, `PREF_ANTEC`, `TOL`, `SECOES`, `SEC`, `FONTES` |
 | #SEC:LEITURA | lê as abas Controle Diferido, Controle Patrimonial, Provisão Despesas-Contingências, Despesas Antecipadas e Balancete do Book (.xlsm) | `lerDiferido`, `lerPatrimonial`, `lerSecoes`, `lerBalanceteBook`, `importar`, `limpar` |
 | #SEC:BALANCETE | balancete do mês (Book do Hub ou aba Balancete do arquivo) e razão do mês (HubDB) | `carregarBal`, `sf`, `razaoConta` |
 | #SEC:CALCULO | saldo esperado na data e casamento dos lançamentos do mês com o razão | `calcular`, `linhaConta`, `casar` |
-| #SEC:SUPORTES | envia saldos ao Book (fonte "Controles do Book") | `publicarSuportes` |
+| #SEC:SUPORTES | envia saldos ao Book (fonte de cada controle: "Controle diferido", "Controle patrimonial", "Provisões e contingências", "Despesas antecipadas") | `publicarSuportes` |
 | #SEC:TELA | resumo e abas | `render`, `tabela`, `detalhe`, `atualizar`, `trocarMes` |
+| #SEC:EXPORTACAO | Excel | `exportar` |
+
+## conciliacao/folhaldx.html (Folha e encargos — Landix)
+| Marcador | O que faz | Funções / IDs principais |
+|---|---|---|
+| #SEC:CONFIG | abas do Book lidas, grupos de contas que sem bloco devem estar zerados, IRPJ/CSLL fora, linha de provisão → conta | `ABAS`, `GRUPOS`, `FORA`, `contaProv`, `TOL` |
+| #SEC:LEITURA | Book (.xlsm): Obrigações com Pessoal, Adtos Folha, Obrigações Previdenciárias/Tributárias (blocos), Provisões de Férias e 13o (tabela por mês), Balancete; TXT de integração da folha (conta de 10 dígitos, centavos, D/C, competência) | `lerSecoes`, `lerProvisoes`, `lerBalanceteBook`, `lerTxt`, `importarVarios`, `importar`, `tirarTxt`, `limpar` |
+| #SEC:BALANCETE | balancete do mês (Book do Hub ou aba Balancete) e razão do mês (HubDB) | `carregarBal`, `sf`, `razaoConta` |
+| #SEC:CALCULO | folha × razão (linha, histórico, total) e saldo de cada conta pelo controle | `calcular`, `casarFolha`, `casar`, `linhaConta`, `folhaDoMes` |
+| #SEC:SUPORTES | envia saldos ao Book (fonte "Folha e encargos") | `publicarSuportes` |
+| #SEC:TELA | resumo, folha × razão e abas de obrigações/provisões | `render`, `tabela`, `tabelaFolha`, `detalhe`, `atualizar` |
 | #SEC:EXPORTACAO | Excel | `exportar` |
 
 ### Para mudar...
@@ -51,6 +63,6 @@ Busque pelo nome da função ou pelo marcador; não use número de linha.
 | `PAINEL_REGRA` / `PAINEL_FONTE` | conta → painel de conciliação que abre ao clicar |
 
 ## Dados persistidos
-- localStorage (com prefixo `emp:<id>:` fora da NHD): `aud-sankhya-v1` (relatórios por mês), `aud-controles-book-v1` (abas de controle do Book), `aud-hub-suportes` / `aud-hub-suportes-hist` (suportes para o Book), `aud-hub-mes` (mês do Book), `nhdDashBase` (base local do admin).
+- localStorage (com prefixo `emp:<id>:` fora da NHD): `aud-sankhya-v1` (relatórios por mês), `aud-controles-book-v1` (abas de controle do Book), `aud-folha-landix-v1` (Book e TXT da folha da Landix), `aud-hub-suportes` / `aud-hub-suportes-hist` (suportes para o Book), `aud-hub-mes` (mês do Book), `nhdDashBase` (base local do admin).
 - IndexedDB `HubDB`: `balancete:aaaa-mm` → `{contas:{conta:{desc,sa,d,c,sf}}, book:{conta:{obs,...}}, red}`; `razao`.
 - Firestore: `acessos/<email>`, `dados/{base,agenda,vendas}` (NHD), `empresas/<id>/dados/*`, `book/*`.
