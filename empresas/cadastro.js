@@ -106,10 +106,13 @@
       '<div class="adm-top"><h3 id="cadTit">' + (editId ? 'Editar empresa' : 'Cadastrar empresa') + '</h3><button class="fs" onclick="fecharCadastro()">' + (pg ? '← Voltar às empresas' : '✕ Fechar') + '</button></div>' +
       '<p class="adm-note">Cadastre a empresa com o plano de contas ou o balancete do mês: o Hub sugere a classificação dos grupos para montar a DRE e o balanço, e o Book de conciliação já sai pronto. LALUR, mercado e as conciliações próprias ficam para a personalização.</p>' +
       '<h4>1 · Dados da empresa</h4><div class="adm-add">' +
-      '<input class="fs" id="cadNome" placeholder="Nome (ex.: Alfa Comércio Ltda)" aria-label="Nome da empresa" oninput="cadIdAuto()">' +
-      '<input class="fs" id="cadCurto" placeholder="Nome curto (ex.: Alfa)" aria-label="Nome curto" oninput="cadIdAuto()">' +
-      '<input class="fs" id="cadSub" placeholder="CNPJ · cidade UF" aria-label="Subtítulo (CNPJ e cidade)">' +
-      '<input class="fs" id="cadId" placeholder="identificador (ex.: alfa)" aria-label="Identificador" style="max-width:200px"' + (editId ? ' disabled' : '') + '></div>' +
+      '<label class="cad-c cad-l2">Razão social<input class="fs" id="cadNome" placeholder="ex.: Alfa Comércio de Alimentos Ltda" oninput="cadIdAuto()"></label>' +
+      '<label class="cad-c">Nome fantasia<input class="fs" id="cadFant" placeholder="ex.: Alfa Alimentos" oninput="cadIdAuto()"></label>' +
+      '<label class="cad-c">CNPJ<input class="fs" id="cadCnpj" placeholder="00.000.000/0000-00" inputmode="text" maxlength="18" oninput="cadCnpjMasc(this)"></label>' +
+      '<label class="cad-c">Regime tributário<select class="fs" id="cadRegime"><option value="">Selecione…</option>' + REGIMES.map(function(r){ return '<option>' + r + '</option>'; }).join('') + '</select></label>' +
+      '<label class="cad-c">Cidade / UF<input class="fs" id="cadSub" placeholder="ex.: Uberlândia MG"></label>' +
+      '<label class="cad-c">Nome curto no Hub<input class="fs" id="cadCurto" placeholder="ex.: Alfa" oninput="cadIdAuto()"></label>' +
+      '<label class="cad-c">Identificador<input class="fs" id="cadId" placeholder="ex.: alfa"' + (editId ? ' disabled' : '') + '></label></div>' +
       '<h4>2 · Logo</h4><div class="adm-add"><input type="file" id="cadLogoIn" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display:none" onchange="cadLogo(this.files[0]);this.value=\'\'">' +
       '<button class="fs" type="button" onclick="document.getElementById(\'cadLogoIn\').click()">Escolher logo (PNG, JPG ou SVG)</button>' +
       '<label class="adm-ck"><input type="checkbox" id="cadLogoClaro" onchange="CAD&&(CAD.logoSeloClaro=this.checked)"> logo branca / clara (fica sobre selo azul no modo claro)</label>' +
@@ -131,16 +134,27 @@
   function fecharCadastro(){ CAD = null; if ($('empBox')){ empTab('emp'); return; } var m = $('cadModal'); m.style.display = 'none'; m.innerHTML = ''; }
   function cadMsg(t, tipo){ if (window.admMsg) admMsg('cadMsg', t, tipo); }
   function slug(s){ return G().norm(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30); }
-  function cadIdAuto(){ var i = $('cadId'); if (!i || i.disabled || i.dataset.mexido) return; i.value = slug($('cadCurto').value || $('cadNome').value); }
+  function cadIdAuto(){ var i = $('cadId'); if (!i || i.disabled || i.dataset.mexido) return; i.value = slug($('cadCurto').value || $('cadFant').value || $('cadNome').value); }
+  var REGIMES = ['Simples Nacional','Lucro Presumido','Lucro Real anual','Lucro Real trimestral','Lucro Arbitrado','MEI','Imune / isenta'];
+  /* CNPJ: máscara 00.000.000/0000-00 (aceita o CNPJ alfanumérico) e conferência dos dígitos verificadores */
+  function cnpjLimpo(v){ return String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 14); }
+  function cadCnpjMasc(el){ var c = cnpjLimpo(el.value), o = c.slice(0, 2);
+    if (c.length > 2) o += '.' + c.slice(2, 5); if (c.length > 5) o += '.' + c.slice(5, 8); if (c.length > 8) o += '/' + c.slice(8, 12); if (c.length > 12) o += '-' + c.slice(12);
+    el.value = o; }
+  function cnpjValido(v){
+    var c = cnpjLimpo(v); if (!/^[0-9A-Z]{12}[0-9]{2}$/.test(c) || c.split('').every(function(x){ return x === c[0]; })) return false;
+    var dv = function(n){ var s = 0, p = n - 7; for (var i = 0; i < n; i++){ s += (c.charCodeAt(i) - 48) * p--; if (p < 2) p = 9; } var r = s % 11; return r < 2 ? 0 : 11 - r; };
+    return dv(12) === +c[12] && dv(13) === +c[13];
+  }
   async function cadListar(){
     var el = $('cadLista'); if (!el) return;
     var l = {};
     try { l = await HubAuth.listarEmpresasCad(); } catch (e){ el.innerHTML = '<p class="adm-note">Não foi possível ler as empresas cadastradas: ' + esc(e.message) + '</p>'; }
     var L = HubEmpresa.lista || {}, ids = Object.keys(L).concat(Object.keys(l).filter(function(id){ return !L[id]; }));
     ids.sort(function(a, b){ return String((L[a] || l[a]).nome).localeCompare(String((L[b] || l[b]).nome), 'pt-BR'); });
-    el.innerHTML = '<div class="adm-scroll emp-lista"><table class="adm-t"><thead><tr><th>Empresa</th><th>Razão social / CNPJ</th><th>Identificador</th><th>Origem</th><th>Cadastrada em</th><th></th></tr></thead><tbody>' +
+    el.innerHTML = '<div class="adm-scroll emp-lista"><table class="adm-t"><thead><tr><th>Empresa</th><th>CNPJ · cidade</th><th>Regime</th><th>Identificador</th><th>Origem</th><th>Cadastrada em</th><th></th></tr></thead><tbody>' +
       ids.map(function(id){ var e = L[id] || l[id], cad = l[id], fixa = !cad && !(L[id] && L[id].dinamica);
-        return '<tr><td><b>' + esc(e.nome) + '</b></td><td>' + esc(e.sub || (cad && cad.sub) || '') + '</td><td>' + esc(id) + '</td><td>' + (fixa ? 'Personalizada' : 'Cadastro do Hub') + '</td><td>' + (cad && cad.em ? new Date(cad.em).toLocaleDateString('pt-BR') : '–') + '</td><td style="white-space:nowrap;text-align:right">' +
+        return '<tr><td><b>' + esc(e.nome) + '</b>' + (cad && cad.fantasia && cad.fantasia !== e.nome ? '<br><span class="emp-fant">' + esc(cad.fantasia) + '</span>' : '') + '</td><td>' + esc(e.sub || (cad && cad.sub) || '') + '</td><td>' + esc((cad && cad.regime) || (e.regime) || '–') + '</td><td>' + esc(id) + '</td><td>' + (fixa ? 'Personalizada' : 'Cadastro do Hub') + '</td><td>' + (cad && cad.em ? new Date(cad.em).toLocaleDateString('pt-BR') : '–') + '</td><td style="white-space:nowrap;text-align:right">' +
           (fixa ? '' : '<button class="fs" type="button" onclick="abrirCadastro(\'' + id + '\')">Editar</button> ') +
           (HubEmpresa.id === id ? '<span class="emp-aberta">aberta</span>' : '<button class="fs" type="button" onclick="HubEmpresa.trocar(\'' + id + '\')">Abrir</button>') + '</td></tr>'; }).join('') +
       '</tbody></table></div>';
@@ -166,7 +180,9 @@
   async function cadCarregar(id){
     try {
       var c = await HubAuth.lerConfigEmpresa(id); if (!c){ cadMsg('Configuração de ' + id + ' não encontrada.', 'err'); return; }
-      $('cadNome').value = c.titulo || ''; $('cadCurto').value = c.curto || ''; $('cadSub').value = c.sub || ''; $('cadId').value = id;
+      $('cadNome').value = c.titulo || ''; $('cadCurto').value = c.curto || ''; $('cadId').value = id;
+      $('cadFant').value = c.fantasia || ''; $('cadCnpj').value = c.cnpj || ''; $('cadRegime').value = c.regime || '';
+      $('cadSub').value = c.cnpj !== undefined ? (c.cidade || '') : (c.sub || '');   // cadastro antigo: o subtítulo ia inteiro neste campo
       CAD.logo = c.logo || ''; CAD.logoSeloClaro = !!c.logoSeloClaro; $('cadLogoClaro').checked = CAD.logoSeloClaro; mostrarLogo();
       CAD.sug = { nivel: c.nivel || 3, dre: c.dre || [], grupos: c.grupos || [], linhas: c.linhas || [] };
       $('cadNivel').value = String(CAD.sug.nivel);
@@ -264,11 +280,14 @@
   }
   async function cadSalvar(){
     if (!CAD) return;
-    var titulo = $('cadNome').value.trim(), curto = $('cadCurto').value.trim() || titulo, id = CAD.editando || $('cadId').value.trim().toLowerCase();
-    if (!titulo){ cadMsg('Informe o nome da empresa.', 'err'); return; }
+    var titulo = $('cadNome').value.trim(), fantasia = $('cadFant').value.trim(), curto = $('cadCurto').value.trim() || fantasia || titulo, id = CAD.editando || $('cadId').value.trim().toLowerCase();
+    var cnpj = $('cadCnpj').value.trim(), regime = $('cadRegime').value, cidade = $('cadSub').value.trim();
+    if (!titulo){ cadMsg('Informe a razão social da empresa.', 'err'); return; }
+    if (cnpj && !cnpjValido(cnpj)){ cadMsg('CNPJ inválido: confira os números.', 'err'); $('cadCnpj').focus(); return; }
     if (!CAD.sug || !CAD.sug.dre.length){ cadMsg('Selecione o plano de contas ou o balancete para classificar os grupos.', 'err'); return; }
     if (!CAD.editando && HubEmpresa.lista[id]){ cadMsg('Já existe uma empresa com o identificador "' + id + '".', 'err'); return; }
-    var cfg = { id: id, titulo: titulo, curto: curto, sub: $('cadSub').value.trim(), logo: CAD.logo || '', logoSeloClaro: !!CAD.logoSeloClaro,
+    var cfg = { id: id, titulo: titulo, curto: curto, fantasia: fantasia, cnpj: cnpj, regime: regime, cidade: cidade,
+      sub: [cnpj ? 'CNPJ ' + cnpj : '', cidade].filter(Boolean).join(' · '), logo: CAD.logo || '', logoSeloClaro: !!CAD.logoSeloClaro,
       nivel: CAD.sug.nivel, dre: CAD.sug.dre, grupos: CAD.sug.grupos, linhas: CAD.sug.linhas };
     var b = $('cadSalvar'); b.disabled = true; cadMsg('Salvando no Firebase…');
     try {
@@ -304,7 +323,7 @@
 
   Object.assign(window, { HUB_TELAS: TELAS, aplicarTelas: aplicarTelas, protegerNavegacao: protegerNavegacao, checksTelas: checksTelas, rotTelas: rotTelas,
     admTelasAbrir: admTelasAbrir, admTelasMudou: admTelasMudou, telasDoForm: telasDoForm,
-    empTab: empTab, abrirCadastro: abrirCadastro, fecharCadastro: fecharCadastro, cadIdAuto: cadIdAuto, cadLogo: cadLogo, mostrarLogo: mostrarLogo,
+    empTab: empTab, abrirCadastro: abrirCadastro, fecharCadastro: fecharCadastro, cadIdAuto: cadIdAuto, cadCnpjMasc: cadCnpjMasc, cadLogo: cadLogo, mostrarLogo: mostrarLogo,
     cadPlano: cadPlano, cadSugerir: cadSugerir, cadClassif: cadClassif, cadSalvar: cadSalvar, importarPendente: importarPendente });
   Object.defineProperty(window, 'CAD', { get: function(){ return CAD; }, configurable: true });
 })();

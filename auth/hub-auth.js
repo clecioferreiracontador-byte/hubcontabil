@@ -69,7 +69,7 @@ async function cadastrarEmpresa(cfg){
   if (json.length > 900000) throw new Error('a configuração ficou grande demais (' + Math.round(json.length / 1024) + ' KB): use um logo menor');
   await gravarDocEmp(id, 'config', cfg);
   const lista = await listarEmpresasCad();
-  lista[id] = { id, nome: cfg.titulo, curto: cfg.curto || cfg.titulo, sub: cfg.sub || '', em: cfg.savedAt };
+  lista[id] = { id, nome: cfg.titulo, curto: cfg.curto || cfg.titulo, sub: cfg.sub || '', fantasia: cfg.fantasia || '', cnpj: cfg.cnpj || '', regime: cfg.regime || '', em: cfg.savedAt };
   await gravarDocEmp('_cadastro', 'lista', { empresas: lista, savedAt: cfg.savedAt });
   if (window.HubEmpresa) HubEmpresa.registrar(lista);
   return cfg;
