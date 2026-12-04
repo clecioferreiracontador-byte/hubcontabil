@@ -71,9 +71,13 @@ html,body{height:100%;background:var(--navy);color:var(--white);font-family:Cali
 .finfo{font-size:12px;color:var(--amber);margin-left:auto;font-style:italic}
 .page{display:none;padding:22px 22px 40px}
 .page.active{display:block}
-.conc-tabs{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;margin-bottom:10px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 6px;scrollbar-width:thin;scroll-behavior:smooth;cursor:grab;-webkit-overflow-scrolling:touch;
-  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
-.conc-tabs.fim{-webkit-mask-image:none;mask-image:none}
+.conc-tabs{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;overflow-x:auto;overflow-y:hidden;padding:2px;scrollbar-width:none;-ms-overflow-style:none;scroll-behavior:smooth;cursor:grab;-webkit-overflow-scrolling:touch;flex:1 1 auto;min-width:0}
+.conc-tabs::-webkit-scrollbar{display:none}
+.conc-faixa{display:flex;align-items:center;gap:4px;margin-bottom:10px}
+.conc-seta{flex:0 0 auto;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer;padding:0;transition:opacity .15s}
+.conc-seta:hover{background:rgba(201,168,76,.15)}
+.conc-seta svg{width:12px;height:12px}
+.conc-seta[disabled]{opacity:.25;cursor:default;background:transparent}
 .conc-tabs.arrasta{cursor:grabbing;scroll-behavior:auto;user-select:none}
 .conc-tabs .conc-tab{flex:0 0 auto;white-space:nowrap}
 .conc-tabs .conc-tab[data-p="book"]{position:sticky;left:0;z-index:1}
@@ -5241,8 +5245,15 @@ window.HubAuthPronto.then(async function(){
 (function(){
   var el=document.getElementById('concTabs');if(!el)return;
   var x0=0,s0=0,ativo=false,moveu=false;
-  function fim(){el.classList.toggle('fim',el.scrollLeft+el.clientWidth>=el.scrollWidth-4);}
+  var fx=document.createElement('div');fx.className='conc-faixa';el.parentNode.insertBefore(fx,el);
+  function seta(dir){var b=document.createElement('button');b.type='button';b.className='conc-seta';b.setAttribute('aria-label',dir<0?'Abas anteriores':'Próximas abas');
+    b.innerHTML='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+(dir<0?'M7.5 2.5 4 6l3.5 3.5':'M4.5 2.5 8 6 4.5 9.5')+'"/></svg>';
+    b.onclick=function(){el.scrollLeft+=dir*Math.max(160,el.clientWidth*0.6);};return b;}
+  var bEsq=seta(-1),bDir=seta(1);fx.appendChild(bEsq);fx.appendChild(el);fx.appendChild(bDir);
+  function fim(){var tem=el.scrollWidth>el.clientWidth+2;bEsq.style.display=bDir.style.display=tem?'':'none';bEsq.disabled=el.scrollLeft<=2;bDir.disabled=el.scrollLeft+el.clientWidth>=el.scrollWidth-2;}
   el.addEventListener('scroll',fim);window.addEventListener('resize',fim);setTimeout(fim,300);
+  if(window.ResizeObserver)new ResizeObserver(fim).observe(el);   // a página da Conciliação abre depois: recalcula as setas quando a faixa aparece
+  if(window.MutationObserver)new MutationObserver(fim).observe(el,{childList:true});
   el.addEventListener('mousedown',function(e){if(e.button!==0)return;ativo=true;moveu=false;x0=e.pageX;s0=el.scrollLeft;});
   window.addEventListener('mousemove',function(e){if(!ativo)return;var d=e.pageX-x0;if(!moveu&&Math.abs(d)>5){moveu=true;el.classList.add('arrasta');}if(moveu){el.scrollLeft=s0-d;e.preventDefault();}});
   window.addEventListener('mouseup',function(){if(!ativo)return;ativo=false;setTimeout(function(){el.classList.remove('arrasta');},0);});
