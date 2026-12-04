@@ -2477,7 +2477,42 @@ async function completarAberturaBal(){
   }
   return n;
 }
+// O balancete importado aqui vai também para o Book de conciliação (HubDB 'balancete:aaaa-mm'), de onde
+// todos os painéis da Conciliação leem os saldos: não é preciso importar o mesmo balancete lá de novo.
+// Observações e status do Book já importado no mês são mantidos; só os saldos são trocados.
+function contaDoBook(c){var s=String(c).trim(),d=s.replace(/\D/g,'');return (d.length===8&&/^\d+$/.test(s))?d[0]+'.'+d[1]+'.'+d.slice(2,4)+'.'+d.slice(4):s;}
+var BOOK_ENVIADOS=[],BOOK_FILA=Promise.resolve();   // fila: um mês só de movimento espera o mês anterior ser gravado
+async function balanceteParaBook(mIdx,codeMap,soMovimento){
+  if(!window.HubDB)return;
+  var m=DRE_ANO+'-'+String(mIdx+1).padStart(2,'0'),K='balancete:'+m,r=function(v){return Math.round((+v||0)*100)/100;};
+  try{
+    var contas={};
+    if(soMovimento){
+      // só movimento: o saldo anterior vem do balancete do mês anterior no Book
+      var mA=mIdx?DRE_ANO+'-'+String(mIdx).padStart(2,'0'):(+DRE_ANO-1)+'-12',ant=await HubDB.getMeta('balancete:'+mA);
+      if(!ant||!ant.contas)return;
+      Object.keys(ant.contas).forEach(function(c){var x=ant.contas[c];contas[c]={desc:x.desc||'',sa:r(x.sf),d:0,c:0,sf:r(x.sf)};});
+    }
+    Object.keys(codeMap).forEach(function(k){
+      var x=codeMap[k],c=contaDoBook(k);if(!/^\d(\.\d+)*$/.test(c))return;
+      var sa=soMovimento?(contas[c]?contas[c].sa:0):x.a;
+      contas[c]={desc:x.n||(contas[c]&&contas[c].desc)||'',sa:r(sa),d:r(x.d),c:r(x.c),sf:r(soMovimento?sa+x.d-x.c:x.f)};
+    });
+    if(Object.keys(contas).length<10)return;
+    var atual=null;try{atual=await HubDB.getMeta(K);}catch(e){}
+    var res={mes:m,contas:contas,book:(atual&&atual.book)||null,origem:'Importações do Hub',em:new Date().toISOString()};
+    if(atual&&atual.red)res.red=atual.red;if(atual&&atual.empresa)res.empresa=atual.empresa;
+    await HubDB.setMeta(K,res);
+    var st=document.getElementById('impStatus');if(!st)return;
+    var n=document.getElementById('impBookNota');
+    // a nota some quando a tela de importação escreve o resultado de uma nova importação: começa a lista de novo
+    if(!n){BOOK_ENVIADOS=[];n=document.createElement('span');n.id='impBookNota';st.appendChild(document.createElement('br'));st.appendChild(n);}
+    if(BOOK_ENVIADOS.indexOf(M[mIdx])<0)BOOK_ENVIADOS.push(M[mIdx]);
+    n.textContent='Os saldos de '+BOOK_ENVIADOS.join(', ')+' também foram para o Book de conciliação: os painéis da Conciliação já usam este balancete.';
+  }catch(e){}
+}
 function doImport(mIdx,codeMap,soMovimento){
+  BOOK_FILA=BOOK_FILA.then(function(){return balanceteParaBook(mIdx,codeMap,soMovimento);});
   extendArrays(mIdx);
   var inc=incluirContasNovas(codeMap);
   var rowvals=computeDREFromBalancete(codeMap);

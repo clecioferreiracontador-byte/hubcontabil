@@ -16,6 +16,8 @@ Busque pelo nome da função ou pelo marcador; não use número de linha.
 - Novo painel de conciliação: arquivo em `conciliacao/`, entrada em `CONC_PAINEIS`, botão em `#concTabs`; se for só de uma empresa, incluir no array de `aplicarCfgEmpresa` (painéis exclusivos) e em `paineis` do `empresas/<id>.js`.
 - Telas ocultas por empresa: `ocultarPaginas` no `EMP_CFG`.
 
+Balancete para a Conciliação: `doImport` põe na fila `BOOK_FILA` a `balanceteParaBook(mIdx, codeMap, soMovimento)`, que grava `balancete:aaaa-mm` no HubDB (`{mes, contas:{conta:{desc,sa,d,c,sf}}, book, red, origem:'Importações do Hub'}`), mantendo `book`/`red` do Book já importado; conta de 8 dígitos vira 1.1.01.1001 (`contaDoBook`); balancete só de movimento parte do `sf` do mês anterior no Book.
+
 ## conciliacao/sankhya.html (Relatórios Sankhya — Landix)
 | Marcador | O que faz | Funções / IDs principais |
 |---|---|---|

@@ -42,6 +42,7 @@
 - Landix: demais conciliações adaptadas uma a uma.
 
 ## Últimas alterações
+- 2026-12-04 — Clécio Ferreira — O balancete importado em Área técnica › Importações vai sozinho para o Book de conciliação (HubDB `balancete:aaaa-mm`), de onde todos os painéis da Conciliação leem: não é mais preciso importar o balancete de novo no Book. Observações e status do Book do mês são mantidos.
 - 2026-12-04 — Clécio Ferreira — ICMS (NHD), aba ICMS normal: o quadro "SPED × guias" virou "Guias × relatório do fiscal" (ST e DIFAL + FCP das notas da relação de saídas, por filial e UF, × guias geradas + guias Dootax); a importação do SPED saiu do painel. O ICMS próprio aparece só com o valor das guias.
 - 2026-12-03 — Clécio Ferreira — Landix: "Controles do Book" separado em quatro abas no Hub (Controle diferido, Controle patrimonial, Provisões e contingências, Despesas antecipadas), cada uma com o próprio suporte e a própria ligação no Book.
 - 2026-12-03 — Clécio Ferreira — painel "Folha e encargos" (Landix): TXT de integração da folha × razão; obrigações com pessoal, adiantamentos, previdenciárias, tributárias e provisões de férias e 13º do Book × balancete, com suporte para o Book (contas 2.1.1.02/03/04/06 e 1.1.2.05, menos IRPJ/CSLL).
