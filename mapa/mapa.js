@@ -256,9 +256,9 @@ function parseSped(txt,mun){
     cid:Object.keys(a.cid).sort(function(x,y){return a.cid[y]-a.cid[x];}).slice(0,5).map(function(c){return [c,r2(a.cid[c])];})};});
   return {comp:fim.slice(4,8)+'-'+fim.slice(2,4),periodo:ini+'-'+fim,cnpj:cnpj,uf:uf};
 }
-async function importar(files){
-  var msg=function(t,c){var m=document.getElementById('mpMsg');if(m){m.textContent=t;m.className='mp-msg '+(c||'');}};
-  if(!files||!files.length)return;msg('Lendo o arquivo…');
+async function importar(files,alvo){ /* alvo: id do elemento da mensagem (Importações) */
+  var msg=function(t,c){var m=document.getElementById(alvo||'mpMsg');if(m){m.textContent=t;m.className='mp-msg '+(c||'');if(alvo)m.style.color=c==='ok'?'var(--green2)':c==='err'?'var(--red2)':'var(--gray)';}};
+  if(!files||!files.length)return;if(!V){msg('O mapa ainda está carregando. Tente de novo em alguns segundos.','err');return;}msg('Lendo o arquivo…');
   try{
     var mun=await municipios(),feitos=[];
     for(var i=0;i<files.length;i++){
@@ -270,11 +270,11 @@ async function importar(files){
       feitos.push(nomeMes(x.comp)+' · '+fmtCnpj(x.cnpj)+' · '+rs(tot)+(ja?' (substituiu o anterior)':''));
     }
     dirty=true;try{localStorage.setItem(LS_DRAFT,JSON.stringify(V));}catch(e){}
-    S.mes=Object.keys(V.meses).sort().pop();render();msg('✓ Importado: '+feitos.join('; ')+'. Confira e clique em Publicar mapa.','ok');
+    S.mes=Object.keys(V.meses).sort().pop();if(ativo())render();msg('✓ Importado: '+feitos.join('; ')+'. Confira e clique em Publicar mapa.','ok');
   }catch(err){msg('⚠︎ Não foi possível importar: '+err.message,'err');}
 }
-async function publicar(){
-  var msg=function(t,c){var m=document.getElementById('mpMsg');if(m){m.textContent=t;m.className='mp-msg '+(c||'');}};
+async function publicar(alvo){
+  var msg=function(t,c){var m=document.getElementById(alvo||'mpMsg');if(m){m.textContent=t;m.className='mp-msg '+(c||'');if(alvo)m.style.color=c==='ok'?'var(--green2)':c==='err'?'var(--red2)':'var(--gray)';}};
   if(!isAdmin()){alert('Só o administrador publica o mapa.');return;}
   msg('Publicando o mapa…');
   try{
@@ -283,7 +283,7 @@ async function publicar(){
     V.savedAt=new Date().toISOString();
     await window.HubAuth.gravarDoc('vendas',V);
     publicado=clone(V);dirty=false;try{localStorage.removeItem(LS_DRAFT);}catch(e){}
-    render();msg('✓ Mapa publicado. Quem abrir o painel já vê a nova versão.','ok');
+    if(ativo())render();msg('✓ Mapa publicado. Quem abrir o painel já vê a nova versão.','ok');
   }catch(err){msg('⚠︎ Não foi possível publicar: '+(err&&err.code==='permission-denied'?'o seu acesso não permite publicar':err.message),'err');}
 }
 function descartar(){

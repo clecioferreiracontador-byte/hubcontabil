@@ -4,6 +4,8 @@ Busque pelo nome da função ou pelo marcador; não use número de linha.
 
 
 Menu lateral recolhido (index.html): `sbMini(forcar)` alterna `body.sb-mini` (CSS só acima de 860px) e põe o nome da tela no `title` dos itens que não têm um (`data-sbt`). Lido no início, logo depois de `initSbSecoes()`, pela chave `hubSbMini`.
+
+Painel lateral da DRE (`dre-painel.js`): `dreAbrir(tipo, id, per)`. Tipos: 't' = nó do DTREE (r); 'g' = grupo do layout (código); 'k' = conta do layout; 'x' = total do layout (índice em `dreLayoutCalc().rows`, que agora guarda `f` e `key`). `per` é o índice do mês ou 'all'. Composição: filhos do nó, ou os termos de `DRE_RECIPE` quando a linha é de total; nas folhas, as contas de `BALHIST[i]._mov` ou do razão. Lançamentos: `HubDB.lancamentosConta` só das contas da linha. As células da DRE têm a classe `.dp-cel`. Importações: `importarRazaoHub(files)` e `listarRazaoHub()` (index.html), com o leitor em `conciliacao/razao-leitor.js` (`HubRazaoLeitor.ler(wb)`), o mesmo do Book.
 ## index.html (painel)
 | Onde | O que faz | Funções / IDs |
 |---|---|---|
