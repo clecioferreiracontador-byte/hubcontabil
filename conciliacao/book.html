@@ -658,7 +658,9 @@ function linhaConta(conta){
   const k = mesAtual + '|' + conta, r = rev[k] || {}, b = (bal.book || {})[conta] || {};
   const sv = suporteValido(conta, mesAtual, c.sf), sup = sv.sup;
   let suporte = NaN, fonte = '';
-  if (r.sup !== undefined && r.sup !== '') { suporte = num(r.sup); if (/^2/.test(conta) && suporte > 0 && !/^\s*\+/.test(r.sup)) suporte = -suporte; fonte = 'manual'; }
+  // grupo 2: o suporte digitado positivo vale como saldo credor (negativo), a não ser que a conta esteja com
+  // saldo devedor (ex.: ajustes de exercícios anteriores, prejuízos acumulados) ou o valor venha com "+"
+  if (r.sup !== undefined && r.sup !== '') { suporte = num(r.sup); if (/^2/.test(conta) && suporte > 0 && !/^\s*\+/.test(r.sup) && !(c.sf > 0)) suporte = -suporte; fonte = 'manual'; }
   else if (sup && sup.data === fimMes(mesAtual) && !isNaN(sup.saldo)) { suporte = sup.saldo; fonte = sup.fonte; }
   const dif = isNaN(suporte) ? (b.dif !== null && b.dif !== undefined ? b.dif : NaN) : r2(c.sf - suporte);
   const difDoBook = isNaN(suporte) && b.dif !== null && b.dif !== undefined;
