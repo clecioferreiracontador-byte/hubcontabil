@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<script src="../empresa.js?v=7"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventário Audicon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tema Audicon (mesmo padrão da Conferência de Faturamento): azul #122A4F, dourado #CD9A56, Red Hat Display */
+:root{
+  --aud-primary:#122A4F; --aud-primary-dark:#0C182B; --aud-secondary:#CD9A56; --aud-secondary-hover:#B5833F;
+  --aud-text:#231F20; --aud-white:#FFFFFF; --aud-gray-100:#F1F1F1; --aud-gray-500:#69727D; --aud-gray-700:#33373D;
+  --aud-gold-soft:rgba(205,154,86,.55);
+  --aud-success:#04751A; --aud-warning:#F5AD00; --aud-info:#46CECD; --aud-danger:#FF0016; --aud-danger-text:#B0000F;
+  --aud-radius:.5rem;
+  --font:"Red Hat Display","Segoe UI",Calibri,Arial,sans-serif;
+  /* nomes usados pelo código dos painéis */
+  --page-bg:var(--aud-gray-100); --panel:#fff; --panel-2:#F7F8FA; --border:#e1e4e8;
+  --text:var(--aud-text); --muted:var(--aud-gray-500); --accent:var(--aud-primary); --accent-2:var(--aud-secondary);
+  --good:var(--aud-success); --warn:#8A5A00; --bad:var(--aud-danger-text); --bad-border:#f5b5bb;
+  --btn-bg:#fff; --textarea-bg:#fff; --textarea-border:#c5cbd3;
+  --results-bg:#F7F8FA; --results-border:#e1e4e8; --item-bg:#fff; --item-border:#e1e4e8; --badge-bg:var(--aud-gray-100);
+  --radius:var(--aud-radius);
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--aud-gray-100);color:var(--aud-text);font-family:var(--font);font-weight:400;line-height:1.5}
+h1,h2,h3,h4{font-weight:600;color:var(--aud-primary);margin:0}
+.wrap{width:100%;margin:0 auto;padding:0 16px}
+@media (min-width:576px){.wrap{max-width:540px}}
+@media (min-width:768px){.wrap{max-width:720px}}
+@media (min-width:992px){.wrap{max-width:960px}}
+@media (min-width:1200px){.wrap{max-width:1140px}}
+@media (min-width:1400px){.wrap{max-width:1320px}}
+/* cabeçalho */
+header.top{background:var(--aud-primary);color:var(--aud-white);padding:10px 0 9px;border-bottom:3px solid var(--aud-secondary)}
+header.top .eyebrow{color:var(--aud-secondary);font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:1px}
+header.top h1{color:var(--aud-white);font-size:clamp(1.05rem,.95rem + .45vw,1.3rem);line-height:1.25}
+header.top p{margin:2px 0 0;font-size:.78rem;color:#dbe3ef}
+/* menu de etapas (hambúrguer abaixo de 992px) */
+nav.tabs{background:var(--aud-primary-dark);position:sticky;top:0;z-index:10;box-shadow:0 2px 6px rgba(5,11,20,.25)}
+nav.tabs .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+nav.tabs .brand{color:var(--aud-white);font-weight:600;font-size:.875rem;padding:12px 0}
+nav.tabs .toggler{display:inline-flex;border:1px solid var(--aud-gold-soft);background:transparent;color:var(--aud-white);border-radius:var(--aud-radius);padding:6px 10px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+nav.tabs .menu{display:none;width:100%;flex-direction:column;padding-bottom:8px}
+nav.tabs .menu.open{display:flex}
+nav.tabs .menu button{border:0;border-left:3px solid transparent;background:transparent;color:var(--aud-white);padding:10px 12px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;text-align:left;border-radius:0}
+nav.tabs .menu button:hover{color:var(--aud-secondary);filter:none}
+nav.tabs .menu button[aria-selected="true"]{color:var(--aud-secondary);border-left-color:var(--aud-secondary)}
+@media (min-width:992px){
+  nav.tabs .toggler{display:none}
+  nav.tabs .menu{display:flex;flex-direction:row;width:auto;padding-bottom:0;gap:4px}
+  nav.tabs .menu button{border-left:0;border-bottom:3px solid transparent;padding:14px 16px;text-align:center}
+  nav.tabs .menu button[aria-selected="true"]{border-bottom-color:var(--aud-secondary)}
+}
+main{padding-top:24px;padding-bottom:40px}
+@media (min-width:992px){main{padding-top:32px;padding-bottom:56px}}
+section.panel{display:none}
+section.panel.active{display:block}
+/* cartões: blocos da página (.box, .summary) e cartões de cada cota/parcelamento (.card) */
+.box,.summary{background:var(--aud-white);border:0;border-radius:var(--aud-radius);padding:20px;margin-bottom:20px;box-shadow:0 .125rem .5rem rgba(18,42,79,.12);overflow-x:auto}
+.box h2,.summary h2{margin:0 0 12px;font-size:clamp(1.15rem,1rem + .6vw,1.4rem);color:var(--aud-primary);padding-bottom:8px;border-bottom:2px solid var(--aud-gold-soft)}
+.box h3{margin:14px 0 6px;font-size:1rem;color:var(--aud-primary)}
+.summary h2 .tag{font-size:.8rem!important;font-weight:500!important;color:var(--aud-gray-500)!important;margin-left:6px}
+.summary h2 select{font-size:.85rem!important}
+.muted{color:var(--aud-gray-500)}
+.small{font-size:.85rem}
+/* barra de ações */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toolbar label{display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem!important;font-weight:600;color:var(--aud-gray-700)!important}
+.toolbar select{width:auto!important}
+.pdf-msg{font-size:.85rem;margin-left:4px}
+/* botões: principal dourado com texto azul; demais brancos com borda azul */
+button{cursor:pointer;border:1px solid var(--aud-primary);background:var(--aud-white);color:var(--aud-primary);padding:8px 14px;border-radius:var(--aud-radius);font:inherit;font-size:.8125rem;font-weight:600;line-height:1.3}
+button:hover{background:var(--aud-primary);color:var(--aud-white)}
+button.primary{background:var(--aud-secondary);border-color:var(--aud-secondary);color:var(--aud-primary)}
+button.primary:hover{background:var(--aud-secondary-hover);border-color:var(--aud-secondary-hover);color:var(--aud-primary)}
+button.ghost{border-color:#c5cbd3;color:var(--aud-gray-700)}
+button.ghost:hover{background:var(--aud-gray-100);color:var(--aud-primary)}
+button.danger{color:var(--aud-danger-text);border-color:var(--bad-border);background:var(--aud-white)}
+button.danger:hover{background:#FFE3E6;color:var(--aud-danger-text)}
+:focus-visible{outline:3px solid var(--aud-secondary);outline-offset:2px}
+input[type=file]{display:none}
+/* tabelas: cabeçalho azul, total com linha dourada */
+table{border-collapse:collapse;width:100%;font-size:.875rem}
+th,td{padding:7px 9px;text-align:right;border-bottom:1px solid #e1e4e8;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child,td.left,th.left{text-align:left}
+thead th{background:var(--aud-primary);color:var(--aud-white);font-weight:600;font-size:.8rem}
+tfoot td{font-weight:700;background:var(--aud-gray-100);border-top:2px solid var(--aud-secondary)}
+tbody tr:hover td{background:#fbf3e8}
+/* cartão de cada cota / parcelamento */
+.card{background:var(--aud-white);border:0;border-radius:var(--aud-radius);margin-bottom:16px;overflow:hidden;box-shadow:0 .125rem .5rem rgba(18,42,79,.12)}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--aud-white);padding:12px 18px;border-left:5px solid var(--aud-secondary);border-bottom:1px solid #e1e4e8;cursor:pointer}
+.card-head .title{font-weight:600;font-size:1rem;color:var(--aud-primary)}
+.card-head .title .tag{font-weight:500;color:var(--aud-gray-500);font-size:.8rem;margin-left:8px}
+.card-body{padding:18px;display:none}
+.card.open .card-body{display:block}
+.card-head .chev{transition:transform .15s;color:var(--aud-secondary)}
+.card.open .card-head .chev{transform:rotate(90deg)}
+.paste-box{margin-bottom:14px}
+.paste-box textarea{width:100%;min-height:90px;font-family:Consolas,monospace;font-size:.75rem;border:2px dashed var(--aud-gold-soft);border-radius:var(--aud-radius);padding:10px;resize:vertical;background:#fff;color:var(--aud-text)}
+.paste-actions{display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap}
+.parse-msg{font-size:.85rem;color:var(--aud-success)}
+.parse-msg.err{color:var(--aud-danger-text)}
+fieldset{border:1px solid #e1e4e8;border-radius:var(--aud-radius);margin:0 0 14px;padding:12px 14px}
+legend{font-size:.8rem;font-weight:600;color:var(--aud-primary);padding:0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px}
+label{display:block;font-size:.78rem;font-weight:600;color:var(--aud-gray-700);margin-bottom:3px}
+input[type=text],input[type=date],input[type=number],select{width:100%;font:inherit;font-size:.9rem;padding:7px 9px;border:1px solid #c5cbd3;border-radius:var(--aud-radius);background:var(--aud-white);color:var(--aud-text)}
+select:focus,input:focus{outline:none;border-color:var(--aud-secondary)}
+input[readonly]{background:#F7F8FA}
+/* resultados (indicadores no estilo KPI) */
+.results{background:#F7F8FA;border:1px solid #e1e4e8;border-radius:var(--aud-radius);padding:14px 16px}
+.results h3{font-size:.95rem;margin:0 0 10px;color:var(--aud-primary)}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+.rgrid .item{background:var(--aud-white);border:1px solid #e1e4e8;border-top:4px solid var(--aud-secondary);border-radius:var(--aud-radius);padding:8px 10px}
+.rgrid .item .lbl{font-size:.75rem;color:var(--aud-gray-500)}
+.rgrid .item .val{font-size:1rem;font-weight:700;margin-top:2px;color:var(--aud-text)}
+.rgrid .item.hi{border-top-color:var(--aud-primary)}
+.rgrid .item.hi .val{color:var(--aud-primary)}
+/* notas e etiquetas */
+.note{font-size:.8rem;margin-top:10px;padding:8px 12px;border-radius:var(--aud-radius);background:#FFF8E6;border-left:4px solid var(--aud-warning);color:var(--aud-text)}
+.note.exact{background:#EAF6EC;border-left-color:var(--aud-success);color:#0b4f1a}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap;background:var(--aud-gray-100);color:var(--aud-primary);margin-left:6px}
+.badge.ok{background:var(--aud-success);color:var(--aud-white)}
+.badge.warn{background:var(--aud-warning);color:var(--aud-text)}
+.dif-ok{color:var(--aud-success);font-weight:700}
+.dif-bad{color:var(--aud-danger-text);font-weight:700}
+.conc-inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px;margin-bottom:12px}
+/* roteiro (etapa 1) */
+ol.steps{padding-left:22px;margin:6px 0}
+ol.steps li{margin:8px 0}
+ul.cl{padding-left:0;margin:6px 0}
+ul.cl li{list-style:none;margin:6px 0}
+ul.cl label{display:flex;gap:8px;align-items:flex-start;font-size:.9rem;font-weight:400;color:var(--aud-text)}
+.box table td,.box table th{white-space:normal;text-align:left}
+footer{display:none}
+@media (max-width:575px){html{font-size:15px}.box,.summary{padding:14px}}
+@media print{
+  header.top,nav.tabs,.toolbar,.card-head button,.paste-actions,.paste-box{display:none!important}
+  body{background:#fff}.box,.summary,.card{box-shadow:none}
+  section.panel{display:block!important}
+}
+/* modo visualização (usuário com permissão "Book: visualizar"): nada de importar, salvar ou editar */
+body.leitura .upl-grid,body.leitura .so-admin,body.leitura .lupa,body.leitura nav.tabs button[data-tab="lanc"],body.leitura nav.tabs button[data-tab="fontes"],
+body.leitura ul.cl,body.leitura #btnLimparChecklist,body.leitura .so-admin-box{display:none!important}
+body.leitura #bkBody input,body.leitura #bkBody textarea,body.leitura #bkBody select{pointer-events:none;background:transparent;border-color:transparent;resize:none;color:inherit;opacity:1;-webkit-appearance:none;appearance:none}
+.ro-aviso{display:none;margin:0 0 10px;padding:9px 12px;border-radius:8px;background:#EAF2FB;color:#1A3A6B;font-size:.9rem;border:1px solid #BBD3EE}
+body.leitura .ro-aviso{display:block}
+</style>
+<style>
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--aud-success);color:#fff}
+.pill.bad{background:#FFE3E6;color:var(--aud-danger-text);border:1px solid #f5b5bb}
+.pill.warn{background:var(--aud-warning);color:var(--aud-text)}
+.pill.info{background:var(--aud-info);color:var(--aud-primary)}
+.pill.cinza{background:var(--aud-gray-100);color:var(--aud-gray-500)}
+.msg{padding:10px 14px;border-radius:var(--aud-radius);margin:8px 0;font-size:.9rem;background:#fff;border:1px solid #e1e4e8;border-left:5px solid var(--aud-primary)}
+.msg.err{border-left-color:var(--aud-danger);background:#FFF1F2;color:var(--aud-danger-text)}
+.msg.warn{border-left-color:var(--aud-warning);background:#FFF8E6}
+.msg.ok{border-left-color:var(--aud-success);background:#EAF6EC;color:#0b4f1a}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
+.filters label{display:flex;flex-direction:column;font-size:.78rem;font-weight:600;color:var(--aud-gray-700);gap:3px;margin:0}
+.filters select,.filters input[type=text]{width:auto}
+.filters label.ck{flex-direction:row;align-items:center;gap:6px}
+.tscroll{overflow:auto;max-height:680px;border:1px solid #e1e4e8;border-radius:var(--aud-radius)}
+.tscroll thead th{position:sticky;top:0;z-index:2}
+/* Bens: filtros e cabeçalho da tabela ficam congelados ao descer pelos lançamentos */
+.box.bensMain{overflow:visible}
+.bensTopo{position:sticky;top:var(--navH,0px);z-index:6;background:var(--aud-white);margin:0 -20px;padding:8px 20px 10px}
+.bensMain .tscroll{overflow:visible;max-height:none}
+.bensMain .tscroll thead th{top:calc(var(--navH,0px) + var(--topoH,0px))}
+td.wrap,th.wrap{white-space:normal;text-align:left}
+td input[type=text]{padding:4px 6px;font-size:.82rem;min-width:110px}
+td input.obs{min-width:220px}
+td select{padding:3px 4px;font-size:.8rem;width:auto}
+/* Book compacto: usa a largura toda e cabe sem rolagem lateral */
+.wrap{max-width:none!important;padding:0 8px}
+#tab-conferencia .box{padding:12px 10px}
+table.bk{font-size:.72rem;table-layout:auto}
+table.bk th,table.bk td{padding:4px 4px}
+table.bk thead th{font-size:.68rem;white-space:normal;line-height:1.15;text-align:center}
+table.bk .dsc{width:112px;white-space:normal;line-height:1.2;overflow-wrap:anywhere}
+table.bk td input[type=text]{min-width:0;width:68px;padding:2px 4px;font-size:.72rem}
+table.bk td.obs{width:30%;min-width:175px}
+table.bk td.c-raz{width:22px;text-align:center}
+table.bk textarea.obs{width:100%;min-height:30px;font:inherit;font-size:.76rem;line-height:1.25;padding:3px 6px;border:1px solid #c5cbd3;border-radius:var(--aud-radius);resize:vertical;background:#fff;color:var(--aud-text)}
+table.bk textarea.obs:focus{outline:none;border-color:var(--aud-secondary)}
+table.bk .auto{font-size:.66rem;line-height:1.2}
+table.bk .lupa{font-size:.9rem;padding:0 2px}
+/* status: a própria etiqueta abre as opções */
+select.stsel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;padding:3px 18px 3px 8px;border-radius:999px;font:inherit;font-size:.68rem;font-weight:600;width:auto;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23122A4F' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center}
+select.stsel.ok{background-color:var(--aud-success);color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23fff' stroke-width='1.5' fill='none'/%3E%3C/svg%3E")}
+select.stsel.bad{background-color:#FFE3E6;color:var(--aud-danger-text);box-shadow:inset 0 0 0 1px #f5b5bb}
+select.stsel.warn{background-color:var(--aud-warning);color:var(--aud-text)}
+select.stsel.info{background-color:var(--aud-info);color:var(--aud-primary)}
+select.stsel.cinza{background-color:var(--aud-gray-100);color:var(--aud-gray-500)}
+select.stsel option{background:#fff;color:var(--aud-text);font-weight:400}
+select.stsel.manual{outline:2px dashed var(--aud-secondary);outline-offset:1px}
+tr.grp td{background:#EEF2F8;font-weight:700;color:var(--aud-primary)}
+tr.grp1 td{background:var(--aud-primary);color:#fff;font-weight:700}
+tr.grp0 td{background:#0C182B;color:#fff;font-weight:700;font-size:.95rem}
+tr.grp0 td .dsc{color:#CD9A56}
+.fech{margin-bottom:14px}
+.fech h2{margin-bottom:4px}
+.fech .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-top:10px}
+.fech .card{border:1px solid #e1e4e8;border-radius:var(--aud-radius);padding:12px 14px;background:#fff}
+.fech .card h3{font-size:.85rem;margin:0 0 8px;color:var(--aud-primary)}
+.fech .card table{width:100%;border-collapse:collapse;font-size:.85rem}
+.fech .card td{padding:3px 0;border-bottom:1px dashed #eceff3}
+.fech .card td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fech .card tr.tot td{font-weight:700;border-bottom:0;padding-top:6px}
+.fech .res{font-size:1.25rem;font-weight:700}
+.fech .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:700}
+.fech .pill.ok{background:#E3F4E7;color:var(--aud-success)}
+.fech .pill.bad{background:#FDE7E9;color:var(--aud-danger-text)}
+.fech .pill.info{background:#EEF2F8;color:var(--aud-primary)}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));margin-bottom:14px}
+.kpi{border-radius:var(--aud-radius);padding:12px 14px;background:#fff;border:1px solid #e1e4e8;border-top:4px solid var(--aud-secondary)}
+.kpi .t{font-size:.78rem;font-weight:600;color:var(--aud-gray-500)}
+.kpi .v{font-size:1.15rem;font-weight:700;color:var(--aud-primary)}
+.upl{border:2px dashed var(--aud-gold-soft);border-radius:var(--aud-radius);padding:14px;background:#fff}
+.upl h3{margin:0 0 4px;font-size:1rem}
+.empty{padding:24px;text-align:center;color:var(--aud-gray-500)}
+.dbad{color:var(--aud-danger-text);font-weight:600}
+.dok{color:var(--aud-success);font-weight:600}
+.lupa{border:0;background:transparent;cursor:pointer;font-size:1rem;padding:2px 4px}
+.lupa:hover{background:var(--aud-gray-100);color:inherit}
+.auto{font-size:.72rem;color:var(--aud-gray-500)}
+</style>
+<script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="hub-db.js?v=5"></script>
+<script src="recolher.js?v=1"></script>
+<script src="mes-hub.js?v=3" data-dados="aud-inventario-v1"></script>
+<style>
+.wrap{max-width:none!important;padding:0 8px}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin-bottom:14px}
+.kpi .s{font-size:.72rem;color:var(--aud-gray-500)}
+.kpi.ok{border-top-color:var(--aud-success)}.kpi.bad{border-top-color:var(--aud-danger)}
+table.pc{font-size:.82rem}
+table.pc th,table.pc td{padding:5px 9px}
+table.pc td:first-child{white-space:normal;text-align:left}
+table.pc tr.sub td{background:#F7F8FA;font-weight:700;color:var(--aud-primary)}
+table.pc tr.res td{background:#FFF8E6;font-weight:700;color:var(--aud-primary);border-top:2px solid var(--aud-secondary)}
+table.pc tr.cmp td{font-weight:700}
+table.pc td.ex{font-size:.72rem;color:var(--aud-gray-500);white-space:normal;text-align:left;max-width:360px}
+table.pc .neg{color:var(--aud-danger-text)}
+.upl-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#EEF2F8;color:var(--aud-primary);border-radius:999px;padding:2px 4px 2px 10px;font-size:.74rem;font-weight:600}
+.chip button{border:0;background:transparent;padding:0 6px;font-size:.9rem;line-height:1;color:var(--aud-gray-500)}
+.chip button:hover{background:#fff;color:var(--aud-danger-text)}
+td input.gv{width:120px;text-align:right;padding:3px 6px;font-size:.8rem}
+table.lanc td{padding:4px 8px;vertical-align:middle;line-height:1.3}
+table.lanc td.oq{width:24%;min-width:180px}
+table.lanc td.hist{min-width:360px;font-size:.74rem}
+table.lanc td .muted.small{font-size:.7rem;line-height:1.2}
+.passo{counter-reset:p}
+</style>
+<style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="eyebrow">Audicon Contadores · Controladoria</div>
+  <h1>Inventário — Relatório P7 × Contabilidade</h1>
+  <p>NHD Foods · Matriz e filiais · Importa a conferência de estoques (uma aba por filial), confronta o saldo contábil de cada conta de estoque com o relatório P7 e manda o saldo conciliado para a conta no Book de conciliação</p>
+</div></header>
+<nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
+  <span class="brand">Inventário</span>
+  <button type="button" class="toggler" id="navToggle" aria-expanded="false" aria-controls="menuAbas" aria-label="Alternar menu">☰ Menu</button>
+  <div class="menu" id="menuAbas" role="tablist">
+    <button type="button" role="tab" aria-selected="false" data-tab="processo">1 · Processo mensal</button>
+    <button type="button" role="tab" aria-selected="true" data-tab="conferencia">2 · Conferência</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="filiais">3 · Por filial</button>
+  </div>
+</div></nav>
+<main class="wrap">
+
+<div class="box">
+  <div class="upl" id="recImport" data-recolher="Importação da conferência de estoques">
+    <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5 8 2.5l6 3v6l-6 3-6-3zM2 5.5l6 3 6-3M8 8.5v6"/></svg>Conferência de estoques (custo / inventário)</h3>
+    <div class="muted small">Planilha da empresa com uma aba por filial/matriz: balancete da filial com as colunas “Relatório P7” e “Diferenças”. O mês vem do próprio arquivo (“estoques em dd/mm/aaaa”); importar de novo o mesmo mês substitui o anterior.</div>
+    <div class="paste-actions"><button class="primary" type="button" onclick="$('inXlsx').click()">Importar conferência (.xlsx)</button></div>
+    <div class="chips" id="chXlsx"></div>
+    <input type="file" id="inXlsx" accept=".xlsx,.xlsm,.xls" multiple onchange="importarXlsx([...this.files]);this.value=''">
+    <div class="muted small" style="margin-top:10px">O saldo consolidado das contas vem do <b>Book de conciliação</b> (balancete do mês importado no Hub).</div>
+  </div>
+  <div class="toolbar" style="margin-top:12px">
+    <label>Mês:<select id="selMes" onchange="mesAtual=this.value;render()"></select></label>
+    <span class="muted small" id="stTopo"></span>
+    <span class="muted small" id="stNuvem" style="flex-basis:100%"></span>
+  </div>
+  <div id="msgs"></div>
+</div>
+
+<section class="panel active" id="tab-conferencia">
+  <div class="kpis" id="kpis"></div>
+  <div class="box">
+    <h2>Contas de estoque × relatório P7 <span class="muted small" id="titConf"></span></h2>
+    <div class="tscroll"><table class="pc">
+      <thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Saldo contábil (filiais)</th><th>Relatório P7</th><th>Diferença</th><th>Saldo no Book</th><th>Book × P7</th><th class="left">Situação</th></tr></thead>
+      <tbody id="confBody"></tbody><tfoot id="confFoot"></tfoot>
+    </table></div>
+    <div class="muted small" style="margin-top:8px">Saldo contábil = soma do saldo atual das abas da planilha. Book × P7 é o que vai para o Book: a conta fica conciliada quando o saldo do Book bate com o relatório P7 (tolerância de R$ 0,01).</div>
+  </div>
+  <div class="box">
+    <h2>Outras contas de estoque <span class="muted small">sem relatório P7 (transitórios, terceiros, perdas)</span></h2>
+    <div class="tscroll"><table class="pc">
+      <thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Saldo contábil (filiais)</th><th>Saldo no Book</th><th>Planilha × Book</th></tr></thead>
+      <tbody id="outBody"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="panel" id="tab-filiais">
+  <div class="box">
+    <h2>Por filial <span class="muted small" id="titFil"></span></h2>
+    <div class="muted small" id="infoFil" style="margin-bottom:10px"></div>
+    <div class="tscroll"><table class="pc">
+      <thead id="filHead"></thead><tbody id="filBody"></tbody><tfoot id="filFoot"></tfoot>
+    </table></div>
+    <div class="toolbar" style="margin-top:10px"><button type="button" onclick="baixarXlsx()">Baixar Excel da conferência</button></div>
+  </div>
+</section>
+
+<section class="panel" id="tab-processo">
+  <div class="box"><h2>Objetivo</h2><p>Conferir, todo mês, se o saldo de cada conta de estoque (produto acabado, em processo, matéria-prima, embalagens, uso e consumo e revenda) da matriz e das filiais bate com o <b>relatório P7</b> (registro de inventário / custo) e deixar a conta conciliada no <b>Book de conciliação</b>.</p></div>
+  <div class="box"><h2>Passo a passo</h2><ol class="steps">
+    <li>Importar o balancete do mês em <b>Área técnica › Importações</b> no Hub (vai sozinho para o Book).</li>
+    <li>Aqui, importar a <b>conferência de estoques</b> que a empresa manda (uma aba por filial, com as colunas “Relatório P7” e “Diferenças”).</li>
+    <li>Na etapa <b>2 · Conferência</b>, ver cada conta: soma das filiais, relatório P7, diferença da planilha e o saldo do Book. Conta sem diferença vai conciliada para o Book.</li>
+    <li>Na etapa <b>3 · Por filial</b>, achar em qual filial está a diferença.</li>
+  </ol></div>
+  <div class="box"><h2>Regras</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
+    <tr><td>R1</td><td>Cada aba da planilha é uma filial (ou a matriz). Linhas com valor em “Relatório P7” são as contas conferidas; a diferença é recalculada aqui (saldo atual − P7).</td></tr>
+    <tr><td>R2</td><td>Consolidado = soma das abas. O saldo do Book (balancete consolidado do Hub) deve ser igual à soma do saldo contábil das abas.</td></tr>
+    <tr><td>R3</td><td>Suporte para o Book: o saldo de cada conta é a soma do relatório P7 das filiais, na data-base do mês (fonte “Inventário”).</td></tr>
+    <tr><td>R4</td><td>Diferença até R$ 0,01 é arredondamento.</td></tr>
+  </tbody></table></div>
+</section>
+
+</main>
+
+<script>
+// ===================== utilitários =====================
+const $ = id => document.getElementById(id);
+const LS = 'aud-inventario-v1', LS_SUP = 'aud-hub-suportes', FONTE = 'Inventário', DOC_NUVEM = 'inventario';
+const r2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const fmt = v => (v === null || v === undefined || isNaN(v)) ? '—' : (Math.abs(v) < 0.005 ? 0 : v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const MES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const MESF = ['JANEIRO','FEVEREIRO','MARCO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+const mesLbl = m => m ? MES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4) : '';
+const fimMes = m => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm, 0); return y + '-' + String(mm).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const ok = d => Math.abs(d) < 0.015;
+function lsGet(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
+function msg(t, tipo){ const d = document.createElement('div'); d.className = 'msg ' + (tipo || ''); d.innerHTML = t; $('msgs').appendChild(d); setTimeout(() => d.remove(), tipo === 'err' ? 15000 : 9000); }
+function num(v){
+  if (v === null || v === undefined || v === '') return NaN;
+  if (typeof v === 'number') return v;
+  let s = String(v).trim().replace(/\s|R\$/g, ''); if (!s || s === '-') return NaN;
+  let neg = false; if (/C$/i.test(s)){ neg = true; s = s.slice(0, -1); } else if (/D$/i.test(s)) s = s.slice(0, -1);
+  if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(s); return neg ? -n : n;
+}
+const chk = d => isNaN(d) ? '<span class="muted small">—</span>' : ok(d) ? '<span class="dok">✓ OK</span>' : `<span class="dbad">${fmt(d)}</span>`;
+const ordem = (a, b) => { const x = a.split('.'), y = b.split('.'); for (let i = 0; i < Math.max(x.length, y.length); i++){ if (x[i] === undefined) return -1; if (y[i] === undefined) return 1; if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; } return 0; };
+const ehEstoque = c => /^1\.1\.10\./.test(c);
+
+// ===================== dados (navegador + Firebase) =====================
+// dados.meses['aaaa-mm'] = { arquivo, em, info:[...], filiais: [{ nome, linhas: [{ c, d, sf, p7 }] }] }
+let dados = lsGet(LS, null);
+if (!dados || typeof dados.meses !== 'object') dados = { meses: {} };
+let mesAtual = '', balMes = null, mesesBal = [], CALC = null;
+const HUB = (() => { try { return window.parent !== window && window.parent.HubAuth ? window.parent.HubAuth : null; } catch(e){ return null; } })();
+let tNuvem = null;
+function stNuvem(t, tipo){ const el = $('stNuvem'); if (!el) return; el.textContent = t; el.style.color = tipo === 'err' ? 'var(--aud-danger-text)' : tipo === 'ok' ? 'var(--aud-success)' : ''; }
+function salvar(){ dados.savedAt = new Date().toISOString(); if (!lsSet(LS, dados)) msg('Não foi possível salvar neste navegador (espaço cheio).', 'err'); agendarNuvem(); }
+function agendarNuvem(){
+  if (!HUB || HUB.papel !== 'admin') return;
+  clearTimeout(tNuvem); stNuvem('Salvando no Firebase…');
+  tNuvem = setTimeout(async () => {
+    try { await HUB.gravarDoc(DOC_NUVEM, dados); stNuvem('Base salva no Firebase às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.', 'ok'); }
+    catch(e){ stNuvem('⚠︎ Não foi possível salvar no Firebase: ' + (e && e.code === 'permission-denied' ? 'o seu acesso não permite salvar' : (e && e.message) || e) + ' (os dados continuam neste navegador).', 'err'); }
+  }, 2500);
+}
+async function carregarNuvem(){
+  if (!HUB){ stNuvem('Base guardada neste navegador (abra pelo Hub para salvar no Firebase).'); return; }
+  try {
+    const d = await HUB.lerDoc(DOC_NUVEM);
+    if (d && d.meses && (!dados.savedAt || (d.savedAt || '') > dados.savedAt)){ dados = d; lsSet(LS, dados); stNuvem('Base carregada do Firebase (salva em ' + new Date(d.savedAt).toLocaleString('pt-BR') + ').', 'ok'); }
+    else if (dados.savedAt && (!d || (d.savedAt || '') < dados.savedAt)) agendarNuvem();
+    else if (d) stNuvem('Base em dia com o Firebase.', 'ok');
+  } catch(e){ stNuvem('⚠︎ Não foi possível ler a base no Firebase: ' + ((e && e.message) || e) + ' — usando a deste navegador.', 'err'); }
+}
+let assinBase = '';
+async function assinaturaBase(){
+  if (!window.HubDB) return '';
+  try { return JSON.stringify((await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).sort()); } catch(e){ return ''; }
+}
+async function vigiarBase(){ const a = await assinaturaBase(); if (assinBase && a && a !== assinBase){ assinBase = a; await render(); msg('Balancete novo no Book de conciliação: valores atualizados.', 'ok'); } else if (a) assinBase = a; }
+setInterval(vigiarBase, 15000);
+window.addEventListener('focus', vigiarBase);
+
+// ===================== leitura da planilha =====================
+const linhasDe = ws => XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: false });
+// mês: "estoques em 30/09/2026" › "(Setembro/2026)" › nome do arquivo (09.2026)
+function mesDe(textos, nomeArq){
+  for (const t of textos){ const m = /ESTOQUES? EM (\d{2})\/(\d{2})\/(\d{4})/.exec(t); if (m) return m[3] + '-' + m[2]; }
+  for (const t of textos){ const m = new RegExp('\\((' + MESF.join('|') + ')\\/(\\d{4})\\)').exec(t); if (m) return m[2] + '-' + String(MESF.indexOf(m[1]) + 1).padStart(2, '0'); }
+  const f = /(\d{2})[._ -](\d{4})/.exec(nomeArq || ''); if (f && +f[1] >= 1 && +f[1] <= 12) return f[2] + '-' + f[1];
+  return '';
+}
+function lerConferencia(wb, nomeArq){
+  const filiais = [], textos = [];
+  wb.SheetNames.forEach(n => {
+    const L = linhasDe(wb.Sheets[n]);
+    let h = -1, cc = -1, cd = -1, cs = -1, cp = -1;
+    for (let i = 0; i < Math.min(L.length, 40) && h < 0; i++){
+      const r = (L[i] || []).map(norm);
+      r.forEach(t => { if (t) textos.push(t); });
+      const iP = r.findIndex(t => /RELATORIO P7|^P7$|INVENTARIO|RELATORIO/.test(t)), iC = r.findIndex(t => t === 'CONTA' || /^CONTA( CONTABIL)?$/.test(t)), iS = r.findIndex(t => /SALDO ATUAL|SALDO FINAL/.test(t));
+      if (iC >= 0 && iS >= 0 && iP >= 0){ h = i; cc = iC; cs = iS; cp = iP; cd = r.findIndex(t => /DESCRI/.test(t)); }
+    }
+    if (h < 0) return;
+    const linhas = [];
+    for (let i = h + 1; i < L.length; i++){
+      const r = L[i] || [], c = String(r[cc] ?? '').trim();
+      if (!/^\d(\.\d+)*$/.test(c)) continue;
+      const p7 = num(r[cp]), sf = num(r[cs]);
+      if (!ehEstoque(c) && isNaN(p7)) continue;
+      linhas.push({ c, d: String(r[cd] ?? '').trim(), sf: isNaN(sf) ? 0 : r2(sf), p7: isNaN(p7) ? null : r2(p7) });
+    }
+    if (linhas.length) filiais.push({ nome: n.trim(), linhas });
+  });
+  if (!filiais.length) throw new Error('não achei abas com as colunas “Conta”, “Saldo atual” e “Relatório P7”');
+  const info = textos.filter(t => /RELATORIO P7 EMITIDO|BALANCETE EMITIDO/.test(t)).slice(0, 2);
+  return { mes: mesDe(textos, nomeArq), filiais, info };
+}
+async function importarXlsx(files){
+  for (const f of files){
+    try {
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+      const R = lerConferencia(wb, f.name), m = R.mes || mesAtual;
+      if (!m){ msg('“' + esc(f.name) + '”: não achei o mês no arquivo; escolha o mês e importe de novo.', 'err'); continue; }
+      dados.meses[m] = { arquivo: f.name, em: new Date().toISOString(), info: R.info, filiais: R.filiais };
+      mesAtual = m; salvar();
+      const nP7 = new Set(); R.filiais.forEach(F => F.linhas.forEach(l => { if (l.p7 !== null) nP7.add(l.c); }));
+      msg('✓ ' + esc(f.name) + ': ' + R.filiais.length + ' aba(s) (' + R.filiais.map(F => esc(F.nome)).join(', ') + '), ' + nP7.size + ' conta(s) com relatório P7 · ' + mesLbl(m) + '.', 'ok');
+    } catch(e){ msg('“' + esc(f.name) + '”: ' + esc(e.message || e), 'err'); }
+  }
+  render();
+}
+function tirarMes(m){ if (!dados.meses[m] || !confirm('Remover a conferência de ' + mesLbl(m) + '?')) return; delete dados.meses[m]; salvar(); render(); }
+
+// ===================== balancete (Book) =====================
+async function carregarMeses(){
+  mesesBal = [];
+  try { if (window.HubDB) mesesBal = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)).sort(); } catch(e){}
+  const todos = [...new Set(mesesBal.concat(Object.keys(dados.meses)))].sort();
+  const mHub = window.mesDoHub ? mesDoHub() : '';
+  if (mHub && !mesAtual) mesAtual = mHub;
+  if (!mesAtual) mesAtual = Object.keys(dados.meses).sort().pop() || todos[todos.length - 1] || new Date().toISOString().slice(0, 7);
+  if (!todos.includes(mesAtual)) todos.push(mesAtual);
+  todos.sort();
+  $('selMes').innerHTML = todos.slice().reverse().map(m => `<option value="${m}" ${m === mesAtual ? 'selected' : ''}>${mesLbl(m)}${dados.meses[m] ? ' · conferência' : ''}${mesesBal.includes(m) ? '' : ' (sem balancete)'}</option>`).join('');
+}
+async function getBal(m){ try { return window.HubDB ? await HubDB.getMeta('balancete:' + m) : null; } catch(e){ return null; } }
+const saldoBook = c => balMes && balMes.contas && balMes.contas[c] ? r2(+balMes.contas[c].sf || 0) : NaN;
+
+// ===================== cálculo =====================
+function calcular(m){
+  const D = dados.meses[m]; if (!D) return null;
+  const P = {};   // conta -> { d, sf, p7, temP7, fil: {nome: {sf, p7}} }
+  D.filiais.forEach(F => F.linhas.forEach(l => {
+    const x = P[l.c] = P[l.c] || { d: l.d, sf: 0, p7: 0, temP7: false, fil: {} };
+    x.sf = r2(x.sf + l.sf); if (l.p7 !== null){ x.p7 = r2(x.p7 + l.p7); x.temP7 = true; }
+    x.fil[F.nome] = { sf: l.sf, p7: l.p7 };
+  }));
+  const contas = Object.keys(P).sort(ordem);
+  const conf = contas.filter(c => P[c].temP7), outras = contas.filter(c => !P[c].temP7 && ehEstoque(c) && c.split('.').length >= 4 && (Math.abs(P[c].sf) >= 0.005 || Math.abs(saldoBook(c) || 0) >= 0.005));
+  const tot = { sf: 0, p7: 0, book: 0, temBook: false };
+  conf.forEach(c => { const x = P[c]; x.dif = r2(x.sf - x.p7); x.book = saldoBook(c); x.difBook = isNaN(x.book) ? NaN : r2(x.book - x.p7);
+    tot.sf = r2(tot.sf + x.sf); tot.p7 = r2(tot.p7 + x.p7); if (!isNaN(x.book)){ tot.book = r2(tot.book + x.book); tot.temBook = true; } });
+  return { P, conf, outras, tot, filiais: D.filiais.map(F => F.nome) };
+}
+
+// ===================== suporte para o Book =====================
+function publicarSuportes(){
+  const sup = lsGet(LS_SUP, {}), fim = fimMes(mesAtual);
+  Object.keys(sup).forEach(c => { if (sup[c] && sup[c].fonte === FONTE && sup[c].data === fim) delete sup[c]; });
+  if (CALC){
+    const D = dados.meses[mesAtual], dt = fim.slice(8, 10) + '/' + fim.slice(5, 7) + '/' + fim.slice(0, 4);
+    CALC.conf.forEach(c => { const x = CALC.P[c];
+      sup[c] = { fonte: FONTE, saldo: x.p7, data: fim, detalhe: 'Relatório P7 (estoques em ' + dt + '): ' +
+        CALC.filiais.filter(n => x.fil[n] && x.fil[n].p7 !== null).map(n => n + ' ' + fmt(x.fil[n].p7)).join(' · ') + ' · planilha ' + D.arquivo }; });
+  }
+  lsSet(LS_SUP, sup);
+}
+window.focoConta = function(){ window.abrirEtapa && abrirEtapa('conferencia'); };
+
+// ===================== telas =====================
+async function render(){
+  await carregarMeses();
+  balMes = await getBal(mesAtual);
+  CALC = calcular(mesAtual);
+  $('stTopo').textContent = (balMes ? 'Balancete de ' + mesLbl(mesAtual) + ' carregado do Book' : 'Sem balancete de ' + mesLbl(mesAtual) + ' no Book') + ' · ' + (CALC ? 'conferência importada' : 'sem conferência do mês') + '.';
+  $('titConf').textContent = '· ' + mesLbl(mesAtual); $('titFil').textContent = '· ' + mesLbl(mesAtual);
+  renderChips(); renderKpis(); renderConf(); renderFil();
+  publicarSuportes();
+}
+function renderChips(){
+  const ms = Object.keys(dados.meses).sort().reverse();
+  $('chXlsx').innerHTML = ms.map(m => `<span class="chip" title="${esc(dados.meses[m].arquivo)}">${mesLbl(m)} · ${esc(dados.meses[m].arquivo)}<button type="button" onclick="tirarMes('${m}')" aria-label="Remover">×</button></span>`).join('') ||
+    '<span class="muted small">Nenhuma conferência importada.</span>';
+}
+function renderKpis(){
+  const card = (t, v, s, cls) => `<div class="kpi ${cls || ''}"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
+  if (!CALC){ $('kpis').innerHTML = card('Conferência do mês', '—', 'importe a planilha de ' + mesLbl(mesAtual)); return; }
+  const T = CALC.tot, dP = r2(T.sf - T.p7), dB = T.temBook ? r2(T.book - T.p7) : NaN, nOk = CALC.conf.filter(c => ok(CALC.P[c].difBook)).length;
+  $('kpis').innerHTML = card('Saldo contábil (filiais)', fmt(T.sf), CALC.filiais.length + ' aba(s) da planilha') + card('Relatório P7', fmt(T.p7), CALC.conf.length + ' conta(s) conferidas') +
+    card('Diferença na planilha', fmt(dP), ok(dP) ? '✓ saldo = P7 em todas' : 'saldo contábil − P7', ok(dP) ? 'ok' : 'bad') +
+    card('Book × P7', fmt(dB), isNaN(dB) ? 'sem balancete do mês no Book' : nOk + ' de ' + CALC.conf.length + ' conciliada(s) no Book', isNaN(dB) ? '' : ok(dB) && nOk === CALC.conf.length ? 'ok' : 'bad');
+}
+function renderConf(){
+  if (!CALC){ $('confBody').innerHTML = '<tr><td colspan="8" class="empty">Importe a conferência de estoques de ' + mesLbl(mesAtual) + '.</td></tr>'; $('confFoot').innerHTML = ''; $('outBody').innerHTML = ''; return; }
+  $('confBody').innerHTML = CALC.conf.map(c => { const x = CALC.P[c];
+    const sit = isNaN(x.difBook) ? '<span class="pill cinza">sem saldo no Book</span>' : ok(x.difBook) ? '<span class="pill ok">✓ conciliada no Book</span>' : !ok(x.dif) ? '<span class="pill bad">diferença com o P7</span>' : '<span class="pill warn">Book difere da planilha</span>';
+    return `<tr><td>${c}</td><td class="left">${esc(x.d)}</td><td>${fmt(x.sf)}</td><td>${fmt(x.p7)}</td><td>${chk(x.dif)}</td><td>${fmt(x.book)}</td><td>${chk(x.difBook)}</td><td class="left">${sit}</td></tr>`; }).join('');
+  const T = CALC.tot;
+  $('confFoot').innerHTML = `<tr><td colspan="2" class="left">Total</td><td>${fmt(T.sf)}</td><td>${fmt(T.p7)}</td><td>${chk(r2(T.sf - T.p7))}</td><td>${T.temBook ? fmt(T.book) : '—'}</td><td>${T.temBook ? chk(r2(T.book - T.p7)) : '—'}</td><td></td></tr>`;
+  $('outBody').innerHTML = CALC.outras.map(c => { const x = CALC.P[c], b = saldoBook(c);
+    return `<tr><td>${c}</td><td class="left">${esc(x.d)}</td><td>${fmt(x.sf)}</td><td>${fmt(b)}</td><td>${isNaN(b) ? '—' : chk(r2(b - x.sf))}</td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">Nenhuma outra conta de estoque com saldo.</td></tr>';
+}
+function renderFil(){
+  if (!CALC){ $('filHead').innerHTML = ''; $('filBody').innerHTML = '<tr><td class="empty">Importe a conferência de estoques do mês.</td></tr>'; $('filFoot').innerHTML = ''; $('infoFil').textContent = ''; return; }
+  const F = CALC.filiais, D = dados.meses[mesAtual];
+  $('infoFil').textContent = 'Planilha ' + D.arquivo + ' · importada em ' + new Date(D.em).toLocaleString('pt-BR') + (D.info && D.info.length ? ' · ' + D.info.map(t => t.charAt(0) + t.slice(1).toLowerCase()).join(' · ') : '');
+  $('filHead').innerHTML = '<tr><th class="left" rowspan="2">Conta</th><th class="left" rowspan="2">Descrição</th>' + F.map(n => `<th colspan="3" style="text-align:center">${esc(n)}</th>`).join('') + '</tr><tr>' + F.map(() => '<th>Contábil</th><th>P7</th><th>Dif.</th>').join('') + '</tr>';
+  const tot = {}; F.forEach(n => tot[n] = { sf: 0, p7: 0 });
+  $('filBody').innerHTML = CALC.conf.map(c => { const x = CALC.P[c];
+    return `<tr><td>${c}</td><td class="left">${esc(x.d)}</td>` + F.map(n => { const y = x.fil[n]; if (!y) return '<td>—</td><td>—</td><td>—</td>';
+      tot[n].sf = r2(tot[n].sf + y.sf); if (y.p7 !== null) tot[n].p7 = r2(tot[n].p7 + y.p7);
+      return `<td>${fmt(y.sf)}</td><td>${y.p7 === null ? '—' : fmt(y.p7)}</td><td>${y.p7 === null ? '—' : chk(r2(y.sf - y.p7))}</td>`; }).join('') + '</tr>'; }).join('');
+  $('filFoot').innerHTML = '<tr><td colspan="2" class="left">Total</td>' + F.map(n => `<td>${fmt(tot[n].sf)}</td><td>${fmt(tot[n].p7)}</td><td>${chk(r2(tot[n].sf - tot[n].p7))}</td>`).join('') + '</tr>';
+}
+function baixarXlsx(){
+  if (!CALC) return;
+  const F = CALC.filiais, rows = [['Conferência de estoques — ' + mesLbl(mesAtual)], [], ['Conta', 'Descrição'].concat(...F.map(n => [n + ' contábil', n + ' P7', n + ' dif.']), ['Total contábil', 'Total P7', 'Diferença', 'Saldo no Book', 'Book × P7'])];
+  CALC.conf.forEach(c => { const x = CALC.P[c];
+    rows.push([c, x.d].concat(...F.map(n => { const y = x.fil[n]; return y ? [y.sf, y.p7 === null ? '' : y.p7, y.p7 === null ? '' : r2(y.sf - y.p7)] : ['', '', '']; }), [x.sf, x.p7, x.dif, isNaN(x.book) ? '' : x.book, isNaN(x.difBook) ? '' : x.difBook])); });
+  const ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Inventário');
+  XLSX.writeFile(wb, 'inventario-' + mesAtual + '.xlsx');
+}
+
+(async () => { await carregarNuvem(); await render(); assinBase = await assinaturaBase(); })();
+if (window.aoMudarMesHub) aoMudarMesHub(m => { mesAtual = m; render(); });   // mês trocado no Book
+</script>
+
+<script>
+/* etapas (mesmo comportamento dos outros painéis) */
+(function(){
+  var KEY = location.pathname.split('/').pop() + ':etapa';
+  function abrir(t){
+    document.querySelectorAll('nav.tabs button[data-tab]').forEach(function(b){ b.setAttribute('aria-selected', b.getAttribute('data-tab') === t ? 'true' : 'false'); });
+    document.querySelectorAll('section.panel').forEach(function(s){ s.classList.toggle('active', s.id === 'tab-' + t); });
+    try { sessionStorage.setItem(KEY, t); } catch(e){}
+    var m = document.getElementById('menuAbas'); if (m) m.classList.remove('open');
+  }
+  window.abrirEtapa = abrir;
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(function(b){ b.addEventListener('click', function(){ abrir(b.getAttribute('data-tab')); }); });
+  var tg = document.getElementById('navToggle');
+  if (tg) tg.addEventListener('click', function(){ var m = document.getElementById('menuAbas'); var o = m.classList.toggle('open'); tg.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+  var salvo = null; try { salvo = sessionStorage.getItem(KEY); } catch(e){}
+  abrir(salvo || 'conferencia');
+})();
+</script>
+</body>
+</html>

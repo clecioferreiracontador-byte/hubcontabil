@@ -919,6 +919,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <button class="fs conc-tab" data-p="pis-cofins" onclick="concTab('pis-cofins')">PIS/COFINS</button>
     <button class="fs conc-tab" data-p="icms" onclick="concTab('icms')">ICMS</button>
     <button class="fs conc-tab" data-p="subvencao" onclick="concTab('subvencao')">Subvenção</button>
+    <button class="fs conc-tab" data-p="inventario" onclick="concTab('inventario')">Inventário</button>
     <button class="fs conc-tab" data-p="faturamento" onclick="concTab('faturamento')">Conferência de faturamento</button>
   </div>
   <div class="conc-area">
@@ -3937,7 +3938,7 @@ async function exportDREXlsx(){
 // Admin = quem está na lista de acessos do Firebase com papel "admin" (auth/hub-auth.js).
 // O token do GitHub ficou só para o portal do Book (repositório privado nhdfoods-conciliacao).
 var IS_ADMIN=false;
-var CONC_PAINEIS={'book':'conciliacao/book.html','imobilizado':'conciliacao/imobilizado.html','tributos':'conciliacao/tributos.html','dctfweb':'conciliacao/dctfweb.html','provisoes':'conciliacao/provisoes.html','folha':'conciliacao/folha.html','pis-cofins':'conciliacao/pis-cofins.html','icms':'conciliacao/icms.html','subvencao':'conciliacao/subvencao.html','bancos':'conciliacao/bancos.html','sankhya':'conciliacao/sankhya.html','ctl-diferido':'conciliacao/controles.html?sec=diferido','ctl-patrimonial':'conciliacao/controles.html?sec=patrimonial','ctl-provisoes':'conciliacao/controles.html?sec=provisoes','ctl-antecipadas':'conciliacao/controles.html?sec=antecipadas','folhaldx':'conciliacao/folhaldx.html','consorcios':'conciliacao/consorcios.html','parcelamentos-federais':'conciliacao/parcelamentos-federais.html','parcelamentos-estaduais':'conciliacao/parcelamentos-estaduais.html','faturamento':'conciliacao/faturamento.html'};
+var CONC_PAINEIS={'book':'conciliacao/book.html','imobilizado':'conciliacao/imobilizado.html','tributos':'conciliacao/tributos.html','dctfweb':'conciliacao/dctfweb.html','provisoes':'conciliacao/provisoes.html','folha':'conciliacao/folha.html','pis-cofins':'conciliacao/pis-cofins.html','icms':'conciliacao/icms.html','subvencao':'conciliacao/subvencao.html','bancos':'conciliacao/bancos.html','sankhya':'conciliacao/sankhya.html','ctl-diferido':'conciliacao/controles.html?sec=diferido','ctl-patrimonial':'conciliacao/controles.html?sec=patrimonial','ctl-provisoes':'conciliacao/controles.html?sec=provisoes','ctl-antecipadas':'conciliacao/controles.html?sec=antecipadas','folhaldx':'conciliacao/folhaldx.html','consorcios':'conciliacao/consorcios.html','parcelamentos-federais':'conciliacao/parcelamentos-federais.html','parcelamentos-estaduais':'conciliacao/parcelamentos-estaduais.html','faturamento':'conciliacao/faturamento.html','inventario':'conciliacao/inventario.html'};
 // valida o token do portal do Book: precisa de escrita no repositório privado da conciliação
 var PORTAL_REPO_BOOK='clecioferreiracontador-byte/nhdfoods-conciliacao';
 async function adminCheckToken(token){
