@@ -55,6 +55,9 @@ No Hub são quatro abas (`ctl-diferido`, `ctl-patrimonial`, `ctl-provisoes`, `ct
 - Nova conta financeira ↔ conta contábil: preferir escrever "Fin. N" na observação do Book; senão `FIN_PADRAO`.
 - Novo relatório: entrada em `TIPOS` + ramo em `lerRelatorio` + bloco em `calcular` + aba em `render`.
 
+## conciliacao/icms.html (ICMS — NHD)
+Aba ICMS normal: `calcNormal` monta `C.linhas` (guias × relatório do fiscal por filial e UF: `fis` vem da relação de saídas `icms-saidas:aaaa-mm`, `doo` das guias Dootax com período no mês, `somaG` das guias geradas `icms-guias`); `renderNormal` desenha em `#spedBody`. Desde 2026-12-04 o SPED não é mais importado; os `icms-sped:*` já gravados só servem para `carregarIdent` reconhecer a filial das guias.
+
 ## conciliacao/book.html (Book de conciliação) — trechos já mapeados
 | Onde | O que faz |
 |---|---|
