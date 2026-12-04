@@ -82,12 +82,20 @@ function ler(wb){
     }
     const H = rows[hi].map(norm), col = n => H.findIndex(h => h === n || h.indexOf(n) === 0);
     const cC = col('CONTA'), cD = col('DATA'), cL = col('LOTE'), cH = col('HISTORICO'), cP = col('C/PARTIDA'), cF = col('FILIAL'), cDb = col('DEBITO'), cCr = col('CREDITO');
+    // centro de custo/resultado e projeto (qualquer sistema): código e, se houver, a coluna de descrição ao lado
+    const acha = (re, nao) => H.findIndex(h => re.test(h) && !(nao && nao.test(h)));
+    const DESC = /DESC|NOME|TITULO/;
+    const cCC = acha(/CENTRO ?(DE )?(CUSTO|RESULTADO)|^C\.? ?(CUSTO|RESULT)|^CCUSTO|^C\.?C\.?$|^C\.?R\.?$/, DESC);
+    const cCCd = acha(/(DESC|NOME|TITULO).*(CUSTO|RESULT)|(CUSTO|RESULT).*(DESC|NOME|TITULO)/);
+    const cPJ = acha(/PROJETO|ITEM CONT|^ITEM$/, DESC);
+    const cPJd = acha(/(DESC|NOME|TITULO).*(PROJETO|ITEM)|(PROJETO|ITEM).*(DESC|NOME|TITULO)/);
+    const dim = (c, d, r) => { const v = c >= 0 ? String(r[c] ?? '').trim() : '', t = d >= 0 ? String(r[d] ?? '').trim() : ''; return v && t && t !== v ? v + ' - ' + t : (v || t); };
     for (let i = hi + 1; i < rows.length; i++){
       const r = rows[i]; if (!r || r[cC] === null) continue;
       const conta = fmtConta(r[cC]); if (!/^\d(\.\d+)+$/.test(conta)) continue;
       const data = isoData(r[cD]); if (!data) continue;
       const deb = num(r[cDb]) || 0, cred = num(r[cCr]) || 0;
-      linhas.push({ conta, mes: data.slice(0, 7), data, hist: String(r[cH] ?? '').trim(), doc: cL >= 0 ? String(r[cL] ?? '') : '', cp: cP >= 0 ? String(r[cP] ?? '').trim() : '', fil: cF >= 0 ? String(r[cF] ?? '') : '', deb: r2(deb), cred: r2(cred) });
+      linhas.push({ conta, mes: data.slice(0, 7), data, hist: String(r[cH] ?? '').trim(), doc: cL >= 0 ? String(r[cL] ?? '') : '', cp: cP >= 0 ? String(r[cP] ?? '').trim() : '', fil: cF >= 0 ? String(r[cF] ?? '') : '', cc: dim(cCC, cCCd, r), pj: dim(cPJ, cPJd, r), deb: r2(deb), cred: r2(cred) });
     }
   });
   return { linhas, desc, saTot };

@@ -1,4 +1,4 @@
-/* Comparar anos: indicadores principais de vários exercícios lado a lado.
+/* Comparativo (de anos): indicadores principais de vários exercícios lado a lado.
    Os anos anteriores vêm de balancetes importados em Área técnica › Importações › "Anos anteriores" (mensais,
    uma aba por mês "MM.AAAA", acumulados ou o balancete do ano inteiro); o ano atual vem da própria base (D e BALHIST).
    Cada período importado vira um resumo pequeno (ANOS_HIST[ano].meses[m]) que vai junto com a base publicada.
@@ -37,7 +37,7 @@ function guardar(ano,mes,cm,acum,origem){
 /* ---------- importação (Importações › Anos anteriores) ---------- */
 async function importar(files){
   var st=$('anosStatus');if(!files||!files.length||!st)return;
-  var anoSel=$('anosAno').value,perSel=$('anosPer').value,feitos=[],falhas=[];
+  var anoSel=$('anosAno')?$('anosAno').value:'auto',perSel=$('anosPer')?$('anosPer').value:'auto',feitos=[],falhas=[];
   st.textContent='Lendo '+files.length+' arquivo(s)...';st.style.color='var(--gray)';
   for(var q=0;q<files.length;q++){
     var f=files[q];
@@ -84,7 +84,7 @@ function listar(){
     :'Nenhum ano anterior importado ainda.';
 }
 function remover(a){
-  if(!confirm('Remover os balancetes de '+a+' da comparação?'))return;
+  if(!confirm('Remover os balancetes de '+a+' do Comparativo?'))return;
   delete ANOS_HIST[a];listar();if($('page-anos')&&$('page-anos').classList.contains('active'))render();
   try{localStorage.setItem('nhdDashBase',JSON.stringify(buildBaseState()));}catch(e){}
   var st=$('anosStatus');if(st&&typeof basePosImport==='function'){st.textContent=a+' removido.';st.style.color='var(--gray)';basePosImport(st);}
@@ -167,12 +167,12 @@ function montar(){
   var dre=document.querySelector('.nav-item[onclick*="setPage(\'dre\'"]');
   if(!dre||$('page-anos'))return;
   var nav=document.createElement('div');nav.className='nav-item';nav.setAttribute('onclick',"setPage('anos',this)");
-  nav.innerHTML='<svg class="niv" viewBox="0 0 16 16" fill="none"><path d="M2 13.5h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M3.5 13V8M6.5 13V5M9.5 13V7M12.5 13V3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Comparar anos';
+  nav.innerHTML='<svg class="niv" viewBox="0 0 16 16" fill="none"><path d="M2 13.5h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M3.5 13V8M6.5 13V5M9.5 13V7M12.5 13V3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Comparativo';
   dre.parentNode.insertBefore(nav,dre.nextSibling);
   var sec=document.createElement('section');sec.id='page-anos';sec.className='page';
   sec.innerHTML='<div class="fbar"><span class="fl">Mês:</span><select class="fs" id="anosMes" onchange="CompAnos.mes(+this.value)"></select>'+
     '<span class="ca-seg"><button type="button" data-m="periodo" onclick="CompAnos.modo(\'periodo\')">Mesmo período (jan–mês)</button><button type="button" data-m="ano" onclick="CompAnos.modo(\'ano\')">Ano fechado</button></span></div>'+
-    '<div style="margin:18px 0 12px"><div class="ptitle">Comparar anos</div><div class="psub" id="anosSub"></div></div><div id="anosBox"></div>';
+    '<div style="margin:18px 0 12px"><div class="ptitle">Comparativo</div><div class="psub" id="anosSub"></div></div><div id="anosBox"></div>';
   var ref=$('page-dre');ref.parentNode.insertBefore(sec,ref.nextSibling);
 }
 function render(){
@@ -182,7 +182,7 @@ function render(){
   document.querySelectorAll('#page-anos .ca-seg button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-m')===CA.modo);});
   $('anosSub').textContent=CA.modo==='periodo'?'Mesmo período: todos os anos de janeiro a '+MF[CA.mes].toLowerCase()+', para uma comparação justa. Saldos do balanço no fim de '+MF[CA.mes].toLowerCase()+'.':'Ano fechado: todos os meses importados de cada ano; o ano em andamento vai até o último mês importado.';
   if(ok.length<2){
-    box.innerHTML='<div class="cc"><div class="cdesc" style="font-size:14px">Para comparar, importe os balancetes dos anos anteriores em <b>Área técnica › Importações › Anos anteriores</b> (um arquivo por mês, uma aba por mês ou o balancete do ano inteiro).'+
+    box.innerHTML='<div class="cc"><div class="cdesc" style="font-size:14px">Para comparar, importe os balancetes dos anos anteriores em <b>Área técnica › Importações</b>: um arquivo por mês (com o mês no nome), uma aba por mês ou o balancete do ano inteiro (só o ano no nome).'+
       (C.some(function(c){return c.falta;})?' Sem dados para o período escolhido em: '+C.filter(function(c){return c.falta;}).map(function(c){return c.ano;}).join(', ')+'.':'')+'</div></div>';
     return;
   }
@@ -218,5 +218,5 @@ function render(){
 function modo(m){CA.modo=m;render();}
 function mes(m){CA.mes=m;render();}
 montar();
-window.CompAnos={importar:importar,listar:listar,remover:remover,render:render,modo:modo,mes:mes};
+window.CompAnos={periodoDoNome:periodoDoNome,importar:importar,listar:listar,remover:remover,render:render,modo:modo,mes:mes};
 })();

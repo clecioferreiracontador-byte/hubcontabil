@@ -308,6 +308,6 @@ function carregar(){
 }
 if(typeof window.adminApply==='function'){var aa=window.adminApply;window.adminApply=function(){var r=aa.apply(this,arguments);try{if(publicado){fonte();if(ativo())render();}}catch(e){}return r;};}
 
-window.Mapa={render:render,set:set,sel:sel,tip:tip,importar:importar,publicar:publicar,descartar:descartar};
+window.Mapa={pendente:function(){return !!dirty;},render:render,set:set,sel:sel,tip:tip,importar:importar,publicar:publicar,descartar:descartar};
 if(CFG.vendas&&CFG.ibge){publicado=clone(CFG.vendas);V=clone(CFG.vendas);}else carregar();
 })();
