@@ -613,20 +613,21 @@ body.rel-open{overflow:hidden}
 .ov-ano,.ov-dica{display:none}
 @media(max-width:860px){
   .sidebar .ssec{display:none!important}            /* sem os títulos (Análise, Área técnica, Exibição...) na barra do celular */
-  .ov-ano{display:block;margin:0 0 14px}
-  .ov-ano-t{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gray);margin-bottom:6px}
-  .ov-ano-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .ov-ano .kcard{padding:9px 11px}
-  .ov-ano .kval{font-size:17px;margin:2px 0 3px}
-  .ov-ano .ksub{font-size:11px}
-  .ov-dica{display:block;font-size:11px;color:var(--gray);margin:0 0 6px}
-  #ovKPIs{gap:8px}
-  #ovKPIs .kcard{cursor:pointer;padding:9px 11px;display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
-  #ovKPIs .klbl{margin-bottom:3px}
-  #ovKPIs .kmeta{order:1;flex-direction:column;align-items:flex-start;gap:0}
-  #ovKPIs .kpct{font-size:21px;line-height:1.1}
-  #ovKPIs .ksub{font-size:10.5px}
-  #ovKPIs .kval{display:none;order:2;font-size:15px;margin:5px 0 0;padding-top:5px;border-top:1px solid var(--bdr)}
+  .ov-ano{display:block;margin:0 0 12px}
+  .ov-ano-t{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gray);margin-bottom:5px}
+  .ov-ano-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .ov-ano .kcard{padding:7px 10px 6px;border-radius:8px}
+  .ov-ano .klbl{font-size:9px;margin-bottom:2px;letter-spacing:.05em}
+  .ov-ano .kval{font-size:15px;margin:0 0 1px}
+  .ov-ano .ksub{font-size:10px}
+  .ov-dica{display:block;font-size:10px;color:var(--gray);margin:0 0 5px}
+  #ovKPIs{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
+  #ovKPIs .kcard{cursor:pointer;padding:7px 6px 6px;border-radius:8px;display:flex;flex-direction:column;text-align:center;-webkit-tap-highlight-color:transparent}
+  #ovKPIs .klbl{font-size:8px;line-height:1.15;letter-spacing:.03em;margin-bottom:3px;min-height:18px;display:flex;align-items:center;justify-content:center}
+  #ovKPIs .kmeta{order:1;flex-direction:column;align-items:center;gap:0}
+  #ovKPIs .kpct{font-size:14.5px;line-height:1.1}
+  #ovKPIs .ksub{display:none}
+  #ovKPIs .kval{display:none;order:2;font-size:11px;margin:4px 0 0;padding-top:3px;border-top:1px solid var(--bdr);white-space:nowrap}
   #ovKPIs .kcard.k-ab .kval{display:block}
 }
 .tb-logo.emp-logo-troca{cursor:pointer}
