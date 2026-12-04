@@ -71,7 +71,12 @@ html,body{height:100%;background:var(--navy);color:var(--white);font-family:Cali
 .finfo{font-size:12px;color:var(--amber);margin-left:auto;font-style:italic}
 .page{display:none;padding:22px 22px 40px}
 .page.active{display:block}
-.conc-tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.conc-tabs{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;margin-bottom:10px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 6px;scrollbar-width:thin;scroll-behavior:smooth;cursor:grab;-webkit-overflow-scrolling:touch;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.conc-tabs.fim{-webkit-mask-image:none;mask-image:none}
+.conc-tabs.arrasta{cursor:grabbing;scroll-behavior:auto;user-select:none}
+.conc-tabs .conc-tab{flex:0 0 auto;white-space:nowrap}
+.conc-tabs .conc-tab[data-p="book"]{position:sticky;left:0;z-index:1}
 .conc-tab{opacity:.65}
 .conc-tab.active{opacity:1;border-color:var(--gold);color:var(--g2);background:rgba(201,168,76,.13)}
 /* Book de conciliação = painel principal: cores invertidas (fundo dourado, texto azul) */
@@ -4154,6 +4159,7 @@ function updSkpi(){
 function concTab(p){
   if(!IS_ADMIN)return;
   document.querySelectorAll('.conc-tab').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-p')===p);});
+  var at=document.querySelector('#concTabs .conc-tab.active');if(at&&at.scrollIntoView)at.scrollIntoView({block:'nearest',inline:'nearest'});
   var box=document.getElementById('concFrames');
   var f=document.getElementById('concFrame-'+p);
   if(!f){
@@ -5230,6 +5236,20 @@ window.HubAuthPronto.then(async function(){
 <div id="lancModal" onclick="if(event.target===this)fecharLancDRE()"></div>
 <div id="drePainel" aria-hidden="true"></div>
 <script src="empresas/cadastro.js?v=6"></script>
+<script>
+/* abas da Conciliação numa faixa só: arrasta para o lado (mouse ou dedo), roda do mouse também anda para o lado */
+(function(){
+  var el=document.getElementById('concTabs');if(!el)return;
+  var x0=0,s0=0,ativo=false,moveu=false;
+  function fim(){el.classList.toggle('fim',el.scrollLeft+el.clientWidth>=el.scrollWidth-4);}
+  el.addEventListener('scroll',fim);window.addEventListener('resize',fim);setTimeout(fim,300);
+  el.addEventListener('mousedown',function(e){if(e.button!==0)return;ativo=true;moveu=false;x0=e.pageX;s0=el.scrollLeft;});
+  window.addEventListener('mousemove',function(e){if(!ativo)return;var d=e.pageX-x0;if(!moveu&&Math.abs(d)>5){moveu=true;el.classList.add('arrasta');}if(moveu){el.scrollLeft=s0-d;e.preventDefault();}});
+  window.addEventListener('mouseup',function(){if(!ativo)return;ativo=false;setTimeout(function(){el.classList.remove('arrasta');},0);});
+  el.addEventListener('click',function(e){if(moveu){e.stopPropagation();e.preventDefault();moveu=false;}},true);
+  el.addEventListener('wheel',function(e){if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&el.scrollWidth>el.clientWidth){el.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
+})();
+</script>
 <div id="admModal" onclick="if(event.target===this)fecharAcessos()"></div>
 <div id="cadModal"></div>
 <style>
