@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Belive · Hub Contábil</title>
 <style>body.hub-locked>*:not(#hubLogin):not(#hubTrans){display:none!important}body.hub-locked{background:#0B1626}</style>
-<script src="empresa.js?v=5"></script>
+<script src="empresa.js?v=6"></script>
 <script>try{if(localStorage.getItem('hubTema')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
-<script>if(window.HubEmpresa&&HubEmpresa.id!=='nhd')document.write('<script src="empresas/'+HubEmpresa.id+'.js?v=28"><\/script>');</script>
+<script>if(window.HubEmpresa&&HubEmpresa.id!=='nhd'&&!(HubEmpresa.info&&HubEmpresa.info.dinamica))document.write('<script src="empresas/'+HubEmpresa.id+'.js?v=28"><\/script>');</script>
+<!-- empresas cadastradas pelo Hub (Área técnica › Nova empresa): configuração montada a partir do cadastro -->
+<script src="empresas/generica.js?v=1"></script>
 <script>/* o painel só carrega os dados depois do login (auth/hub-auth.js resolve esta promessa) */
 window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
-<script type="module" src="auth/hub-auth.js?v=10"></script>
+<script type="module" src="auth/hub-auth.js?v=12"></script>
 <link rel="icon" type="image/png" href="data:image/png;base64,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"><script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="conciliacao/hub-db.js?v=4"></script>
@@ -565,6 +567,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       <div class="nav-item" id="concNavItem" onclick="setPage('conc',this)"><svg class="niv" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3 3 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="1.5" y="1.5" width="13" height="13" rx="2.5" stroke="currentColor" stroke-width="1.2" opacity=".6"/></svg>Conciliação</div>
       <div class="nav-item" id="verCliNav" onclick="verComoCliente(true)" title="Mostra o dash exatamente como o cliente vê, sem as áreas e recursos de admin"><svg class="niv" viewBox="0 0 16 16" fill="none"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.4"/></svg>Ver como cliente</div>
       <div class="nav-item" id="impNav" onclick="setPage('imp',this)" title="Importação do balancete do mês, salvar e publicar a base"><svg class="niv" viewBox="0 0 16 16" fill="none"><path d="M8 2v8M5 7l3 3 3-3M2.5 10.5v3h11v-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Importações</div>
+      <div class="nav-item" id="cadNav" onclick="abrirCadastro()" title="Cadastra uma empresa nova no Hub a partir do plano de contas / balancete e da logo"><svg class="niv" viewBox="0 0 16 16" fill="none"><path d="M2.5 14V4.5l5-2.5v12M7.5 14V6.5h6V14M1.5 14h13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 7h1M4.5 9.5h1M9.5 9h2M9.5 11.5h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>Nova empresa</div>
     </div>
     <hr class="sdiv">
     <div class="ssec sb-tog" data-sec="exib" role="button" tabindex="0" aria-expanded="true" onclick="sbToggle(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sbToggle(this);}"><span>Exibição e Exportação</span><svg class="sb-chev" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -3810,12 +3813,13 @@ function abrirAcessos(){
   var tk='';try{tk=localStorage.getItem('nhdGhToken')||'';}catch(e){}
   m.innerHTML='<div class="adm-box" role="dialog" aria-modal="true" aria-labelledby="admTit"><div class="adm-top"><h3 id="admTit">Usuários e acessos</h3><button class="fs" onclick="fecharAcessos()">✕ Fechar</button></div>'+
     '<p class="adm-note">Só entra no Hub quem está nesta lista. Depois de liberar, avise a pessoa para abrir o painel, clicar em <b>Primeiro acesso</b>, criar a senha e confirmar o e-mail.</p>'+
-    '<div class="adm-scroll"><table class="adm-t"><thead><tr><th>E-mail</th><th>Nome</th><th>Papel</th><th>Empresas</th><th title="Ver o Book de conciliação (só leitura)">Book</th><th></th></tr></thead><tbody id="admLista"><tr><td colspan="6">Carregando…</td></tr></tbody></table></div>'+
+    '<div class="adm-scroll"><table class="adm-t"><thead><tr><th>E-mail</th><th>Nome</th><th>Papel</th><th>Empresas</th><th title="Telas do Hub que o cliente vê">Telas</th><th title="Ver o Book de conciliação (só leitura)">Book</th><th></th></tr></thead><tbody id="admLista"><tr><td colspan="7">Carregando…</td></tr></tbody></table></div>'+
     '<form class="adm-add" onsubmit="admLiberar(event)"><input class="fs" id="admEmail" type="email" placeholder="e-mail" required aria-label="E-mail"><input class="fs" id="admNome" placeholder="nome" aria-label="Nome">'+
     '<select class="fs" id="admPapel" aria-label="Papel"><option value="cliente">Cliente</option><option value="admin">Admin (Audicon)</option></select>'+
     '<span class="adm-ck" id="admEmps">'+admEmpChecks('novo',[HubEmpresa.id])+'</span>'+
-    '<label class="adm-ck"><input type="checkbox" id="admBook"> Book: visualizar</label><button class="fs adm-pri">Liberar acesso</button></form>'+
-    '<p class="adm-note">As caixas de empresa dizem quais empresas o cliente vê no seletor do topo. Admins veem todas. “Book: visualizar” deixa a pessoa abrir o Book de conciliação dos meses salvos, sem poder alterar nada. Admins já têm o Book completo.</p>'+
+    '<label class="adm-ck"><input type="checkbox" id="admBook"> Book: visualizar</label><button class="fs adm-pri">Liberar acesso</button>'+
+    '<details class="adm-telas" style="flex-basis:100%"><summary class="adm-note" style="cursor:pointer">Telas liberadas para o cliente (padrão: todas)</summary><div id="admTelasNovo" style="margin-top:4px;font-size:13px;color:var(--gray2)">'+checksTelas(null)+'</div></details></form>'+
+    '<p class="adm-note">As caixas de empresa dizem quais empresas o cliente vê no seletor do topo. Admins veem todas. “Book: visualizar” deixa a pessoa abrir o Book de conciliação dos meses salvos, sem poder alterar nada. Admins já têm o Book completo. Em <b>Telas</b> você escolhe quais telas o cliente vê (valem em todas as empresas dele); Conciliação e Importações são sempre só do admin.</p>'+
     '<div id="admMsgU" class="adm-note"></div>'+
     '<h4>Token do GitHub (portal do Book)</h4><p class="adm-note">Usado só para salvar e carregar os meses fechados no repositório privado da conciliação. Fica guardado apenas neste navegador.</p>'+
     '<div class="adm-add"><input class="fs" id="admTk" type="password" placeholder="cole o token" value="'+admEsc(tk)+'" aria-label="Token do GitHub"><button class="fs adm-pri" onclick="admSalvarToken()">Salvar token</button><button class="fs" onclick="admEsquecerToken()">Esquecer</button></div>'+
@@ -3831,15 +3835,16 @@ async function admListar(){
     tb.innerHTML=l.length?l.map(function(a){var eu=a.email===HubAuth.email,adm=a.papel==='admin';
       return '<tr><td>'+admEsc(a.email)+(eu?' <span class="adm-eu">você</span>':'')+'</td><td>'+admEsc(a.nome)+'</td><td>'+(adm?'Admin':'Cliente')+'</td>'+
         '<td>'+(adm?'<span class="muted">todas</span>':admEmpChecks(a.email,HubAuth.empresasDe(a)))+'</td>'+
+        '<td>'+(adm?'<span class="muted">todas</span>':'<button class="fs adm-telas-btn" type="button" aria-expanded="false" data-email="'+admEsc(a.email)+'" onclick="admTelasAbrir(this)" title="Escolher as telas de '+admEsc(a.email)+'">'+rotTelas(Array.isArray(a.telas)?a.telas:null)+'</button>')+'</td>'+
         '<td>'+(adm?'<span title="Admins já têm o Book completo">✓</span>':'<input type="checkbox" aria-label="Book: visualizar para '+admEsc(a.email)+'" data-email="'+admEsc(a.email)+'"'+(a.book?' checked':'')+' onchange="admBook(this)">')+'</td><td>'+
-        (eu?'':'<button class="fs adm-del" data-email="'+admEsc(a.email)+'" onclick="admRemover(this.dataset.email)">Remover</button>')+'</td></tr>';}).join(''):'<tr><td colspan="6">Nenhum acesso.</td></tr>';
-  }catch(e){tb.innerHTML='<tr><td colspan="6">Não foi possível carregar: '+admEsc(e.message)+'</td></tr>';}
+        (eu?'':'<button class="fs adm-del" data-email="'+admEsc(a.email)+'" onclick="admRemover(this.dataset.email)">Remover</button>')+'</td></tr>';}).join(''):'<tr><td colspan="7">Nenhum acesso.</td></tr>';
+  }catch(e){tb.innerHTML='<tr><td colspan="7">Não foi possível carregar: '+admEsc(e.message)+'</td></tr>';}
 }
 async function admLiberar(ev){
   ev.preventDefault();
   var email=document.getElementById('admEmail').value,nome=document.getElementById('admNome').value,papel=document.getElementById('admPapel').value,book=document.getElementById('admBook').checked;
   var emps=[].slice.call(document.querySelectorAll('#admEmps input:checked')).map(function(x){return x.value;});
-  try{await HubAuth.salvarAcesso(email,papel,nome,book,emps);document.getElementById('admBook').checked=false;admMsg('admMsgU','✓ Acesso liberado para '+email.trim().toLowerCase()+'.','ok');document.getElementById('admEmail').value='';document.getElementById('admNome').value='';admListar();}
+  try{await HubAuth.salvarAcesso(email,papel,nome,book,emps,papel==='admin'?null:telasDoForm());document.getElementById('admBook').checked=false;admMsg('admMsgU','✓ Acesso liberado para '+email.trim().toLowerCase()+'.','ok');document.getElementById('admEmail').value='';document.getElementById('admNome').value='';admListar();}
   catch(e){admMsg('admMsgU','⚠︎ '+(e.code==='permission-denied'?'o seu acesso não permite liberar usuários':e.message),'err');}
 }
 // liga/desliga o "Book: visualizar" de um usuário já liberado (mantém papel e nome)
@@ -4943,6 +4948,9 @@ window.HubAuthPronto.then(async function(){
     await loadRemoteBase();
     if(await completarAberturaBal())buildBal();
     updSkpi();
+    // telas liberadas por cliente (Usuários e acessos › Telas) e balancete que veio no cadastro de empresa nova
+    if(window.aplicarTelas){protegerNavegacao();aplicarTelas();}
+    if(window.importarPendente)importarPendente();
   }finally{
     /* tira a tela de transição (o A da Audicon) quando o painel terminou de carregar */
     if(window.HubTransicao)HubTransicao.esconder();
@@ -4951,9 +4959,15 @@ window.HubAuthPronto.then(async function(){
 });
 </script>
 <div id="lancModal" onclick="if(event.target===this)fecharLancDRE()"></div>
+<script src="empresas/cadastro.js?v=1"></script>
 <div id="admModal" onclick="if(event.target===this)fecharAcessos()"></div>
+<div id="cadModal"></div>
 <style>
-#admModal{position:fixed;inset:0;z-index:9999;background:rgba(5,10,20,.72);display:none;align-items:center;justify-content:center;padding:16px}
+#admModal,#cadModal{position:fixed;inset:0;z-index:9999;background:rgba(5,10,20,.72);display:none;align-items:center;justify-content:center;padding:16px}
+.cad-box{width:min(980px,100%)}.cad-box select.fs{max-width:260px}
+.cad-logo{display:inline-flex;align-items:center;gap:8px}.cad-logo img{max-height:46px;max-width:200px;background:rgba(255,255,255,.06);border-radius:6px;padding:4px}
+.nav-item.tela-bloq{display:none!important}
+.adm-telas-btn{cursor:pointer;padding:2px 9px!important;white-space:nowrap}
 .adm-box{background:var(--n3);border:1px solid rgba(201,168,76,.35);border-radius:12px;padding:18px 20px;width:min(760px,100%);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
 .adm-top{display:flex;justify-content:space-between;align-items:center;gap:10px}.adm-top h3{margin:0;font-size:19px;color:var(--g2)}
 .adm-box h4{margin:10px 0 0;font-size:14px;color:var(--g2);letter-spacing:.03em}

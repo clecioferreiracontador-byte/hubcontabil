@@ -10,7 +10,16 @@
     landix: { id: 'landix', nome: 'Landix Sistemas',  curto: 'Landix', sub: 'Landix Sistemas S/A' },
     centerfrio: { id: 'centerfrio', nome: 'Centerfrio', curto: 'Centerfrio', sub: 'Centerfrio Distribuição e Logística' }
   };
-  var K_ABA = 'hubEmpresa', K_ULT = 'hubEmpresaUlt';
+  var K_ABA = 'hubEmpresa', K_ULT = 'hubEmpresaUlt', K_CAD = 'hubEmpresasCad';
+  var FIXAS = Object.keys(EMPRESAS);
+  /* Empresas cadastradas pelo próprio Hub (Admin › Nova empresa): ficam no Firebase e, neste navegador, na
+     chave global "hubEmpresasCad" ({id: {id, nome, curto, sub}}). A configuração (DRE, balanço, logo) de cada
+     uma é montada por empresas/generica.js. O hub-auth.js atualiza esta lista depois do login. */
+  var get00 = window.Storage && Storage.prototype.getItem;
+  function cadastradas(){ try { return JSON.parse(get00.call(window.localStorage, K_CAD) || '{}') || {}; } catch (e) { return {}; } }
+  (function(){ var c = cadastradas(); Object.keys(c).forEach(function(id){ var e = c[id];
+    if (!e || FIXAS.indexOf(id) >= 0 || !/^[a-z0-9-]{2,30}$/.test(id)) return;
+    EMPRESAS[id] = { id: id, nome: e.nome || id, curto: e.curto || e.nome || id, sub: e.sub || '', dinamica: true }; }); })();
   /* Demonstração comercial (?demo no endereço): empresa fictícia, dados fictícios de demo/dados e nada no
      Firebase. Fica isolada das empresas reais: chaves "emp:demo:..." e banco local próprio, e não muda a
      última empresa usada no navegador. */
@@ -65,6 +74,19 @@
       var top = window.top || window;
       top.location.reload();
     },
+    fixas: FIXAS,
+    /* lista das empresas cadastradas pelo Hub: grava no navegador e diz se mudou (aí a página recarrega) */
+    registrar: function(cad){
+      var novo = {}; Object.keys(cad || {}).forEach(function(id){ var e = cad[id]; if (!e || FIXAS.indexOf(id) >= 0 || !/^[a-z0-9-]{2,30}$/.test(id)) return;
+        novo[id] = { id: id, nome: e.nome || id, curto: e.curto || e.nome || id, sub: e.sub || '' }; });
+      if (!DEMO) Object.keys(novo).forEach(function(id){ EMPRESAS[id] = Object.assign({ dinamica: true }, novo[id]); });
+      var antes = JSON.stringify(cadastradas()), depois = JSON.stringify(novo);
+      if (antes === depois) return false;
+      try { if (ls) set0.call(ls, K_CAD, depois); } catch (e) {}
+      return true;
+    },
+    /* grava uma chave do localStorage já no espaço de outra empresa (ex.: a empresa acabada de cadastrar) */
+    gravarEm: function(id, key, v){ if (!ls) return; set0.call(ls, id === 'nhd' ? key : 'emp:' + id + ':' + key, v); },
     /* apaga estas chaves em todas as empresas (ao sair do Hub) */
     apagarTodas: function(chaves){
       if (!ls) return;

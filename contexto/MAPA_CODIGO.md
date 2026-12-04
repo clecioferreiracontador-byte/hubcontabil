@@ -10,13 +10,17 @@ Busque pelo nome da função ou pelo marcador; não use número de linha.
 | importação do balancete | lê o balancete, calcula DRE e balanço do mês | `buildCodeMap`, `conferirSaldos`, `doImport`, `computeBALFromBalancete` |
 | base publicada | lê/grava `dados/base` no Firebase | `loadRemoteBase`, `publishBaseToGitHub`, `buildBaseState`, `applyBaseState` |
 | Conciliação (admin) | iframes dos painéis | `CONC_PAINEIS`, `concTab(p)`, `#concTabs`, `precarregarBook`, `precarregarPaineis` |
-| usuários | lista de acessos | `abrirAcessos`, `admListar`, `admLiberar` |
+| usuários | lista de acessos; coluna Telas | `abrirAcessos`, `admListar`, `admLiberar`; `admTelasAbrir`, `admTelasMudou`, `telasDoForm` (empresas/cadastro.js) |
+| telas por cliente | esconde do menu (`.nav-item.tela-bloq`) e trava `setPage`/`openRelatorio` | `HUB_TELAS`, `aplicarTelas`, `protegerNavegacao` (empresas/cadastro.js); `HubAuth.telas` |
+| empresa nova (admin) | assistente: logo, plano/balancete, classificação, cadastro; importa o balancete ao abrir | `abrirCadastro`, `cadPlano`, `cadSugerir`, `renderClass`, `cadSalvar`, `importarPendente` (empresas/cadastro.js) |
 
 ### Para mudar...
 - Novo painel de conciliação: arquivo em `conciliacao/`, entrada em `CONC_PAINEIS`, botão em `#concTabs`; se for só de uma empresa, incluir no array de `aplicarCfgEmpresa` (painéis exclusivos) e em `paineis` do `empresas/<id>.js`.
 - Telas ocultas por empresa: `ocultarPaginas` no `EMP_CFG`.
 
 Balancete para a Conciliação: `doImport` põe na fila `BOOK_FILA` a `balanceteParaBook(mIdx, codeMap, soMovimento)`, que grava `balancete:aaaa-mm` no HubDB (`{mes, contas:{conta:{desc,sa,d,c,sf}}, book, red, origem:'Importações do Hub'}`), mantendo `book`/`red` do Book já importado; conta de 8 dígitos vira 1.1.01.1001 (`contaDoBook`); balancete só de movimento parte do `sf` do mês anterior no Book.
+
+Empresas cadastradas pelo Hub: `empresa.js` lê a lista global `hubEmpresasCad` e marca `dinamica:true` (sem `empresas/<id>.js`); `empresas/generica.js` monta o `EMP_CFG` com `HubEmpresaGenerica.montar(cfg)` a partir de `hubEmpCfg` (chave da empresa; `sugerir(contas, nivel)` dá a classificação inicial; categorias em `CATS`, grupos em `GRUPOS`, linhas do balanço em `LINHAS`). `hub-auth.js`: `cadastrarEmpresa`, `listarEmpresasCad`, `lerConfigEmpresa`, `sincronizarEmpresas` (depois do login; recarrega a página se a configuração mudou, no máximo 2 vezes por `hubSyncRecarga`), `salvarAcesso(..., telas)` (array grava, null apaga, ausente mantém).
 
 ## conciliacao/sankhya.html (Relatórios Sankhya — Landix)
 | Marcador | O que faz | Funções / IDs principais |

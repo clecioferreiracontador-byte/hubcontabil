@@ -1,0 +1,181 @@
+/* Empresas cadastradas pelo próprio Hub (Área técnica › Nova empresa).
+   A configuração salva no cadastro (nome, logo e a classificação dos grupos do plano de contas) vira aqui o
+   window.EMP_CFG no mesmo formato das empresas feitas à mão (empresas/landix.js, centerfrio.js):
+   DRE com as linhas-chave da NHD (6 receita bruta, 14 receita líquida, 85 resultado antes do IR, 89 lucro
+   líquido...) e cada grupo do plano como linha dentro dela; balanço pelos grupos patrimoniais.
+   LALUR, mercado, mapa e as conciliações específicas ficam para a personalização da empresa.
+   Configuração salva ({id, titulo, curto, sub, logo, logoSeloClaro, nivel, dre, grupos, linhas, savedAt}):
+     dre:    [{c: conta, d: descrição, k: categoria da DRE (CATS) ou ''}]
+     grupos: [{c, d, k: 'ac' | 'anc' | 'pc' | 'pnc' | 'pl' | ''}]
+     linhas: [{c, d, k: linha do balanço (LINHAS) ou ''}]
+   Fica no Firebase (empresas/<id>/dados/config) e, neste navegador, na chave "hubEmpCfg" da empresa. */
+(function(){
+  var CATS = [
+    ['rb', 'Receita bruta', 6, 'CD'], ['ded', '( - ) Deduções da receita', 7, 'DC'], ['custo', '( - ) Custos', 15, 'DC'],
+    ['dcom', 'Despesas comerciais', 62, 'DC'], ['dop', 'Despesas operacionais / administrativas', 69, 'DC'],
+    ['depr', 'Depreciação e amortização', 59, 'DC'], ['out', 'Outras receitas e despesas', 79, 'DC'],
+    ['rfin', 'Receitas financeiras', 83, 'DC'], ['dfin', 'Despesas financeiras', 84, 'DC'],
+    ['ir', 'IRPJ', 87, 'DC'], ['cs', 'CSLL', 88, 'DC']
+  ];
+  var GRUPOS = [['ac', 'Ativo circulante'], ['anc', 'Ativo não circulante'], ['pc', 'Passivo circulante'], ['pnc', 'Passivo não circulante'], ['pl', 'Patrimônio líquido']];
+  var LINHAS = [
+    ['caixa', 'Caixa e equivalentes', 'ac', 1], ['cred', 'Clientes e outros créditos', 'ac', 1], ['trib', 'Tributos a recuperar', 'ac', 1], ['est', 'Estoques', 'ac', 1],
+    ['rlp', 'Realizável a longo prazo', 'anc', 1], ['inv', 'Investimentos', 'anc', 1], ['imo', 'Imobilizado', 'anc', 1], ['intang', 'Intangível', 'anc', 1],
+    ['forn', 'Fornecedores', 'pc', -1], ['empCP', 'Empréstimos e financiamentos (CP)', 'pc', -1], ['obrT', 'Obrigações trabalhistas', 'pc', -1],
+    ['obrTrib', 'Obrigações tributárias', 'pc', -1], ['outrosPC', 'Outras contas a pagar', 'pc', -1],
+    ['empLP', 'Empréstimos e financiamentos (LP)', 'pnc', -1], ['tribFed', 'Tributos e parcelamentos (LP)', 'pnc', -1], ['tribEst', 'Outros tributos (LP)', 'pnc', -1],
+    ['capSoc', 'Capital social', 'pl', -1], ['resLucros', 'Reservas de lucros', 'pl', -1], ['ajusteAval', 'Ajuste de avaliação patrimonial', 'pl', -1],
+    ['lucrosAcum', 'Lucros / prejuízos acumulados', 'pl', -1], ['resExerc', 'Resultado do exercício', 'pl', -1]
+  ];
+  var norm = function(s){ return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim(); };
+  var segs = function(c){ return String(c).split('.').length; };
+  var paiDe = function(c){ var p = String(c).split('.'); p.pop(); return p.join('.'); };
+
+  // ---------- sugestão automática (pelo nome da conta e dos grupos acima dela) ----------
+  var REGRAS_DRE = [
+    [/DEDU|DEVOLU|CANCELAMENT|ABATIMENT|(IMPOSTOS?|TRIBUTOS?) (S\/|SOBRE|INCIDENTES)/, 'ded'],
+    [/IMPOSTO DE RENDA|\bIRPJ\b|PROVISAO (PARA )?(O )?(IR|IMPOSTO)\b/, 'ir'],
+    [/CONTRIBUICAO SOCIAL|\bCSLL\b/, 'cs'],
+    [/RECEITAS? FINANCEIR|RENDIMENTOS? (DE |SOBRE )?APLICA|JUROS ATIVOS|DESCONTOS OBTIDOS|VARIACA[OE]S? CAMBIA(L|IS) ATIVA/, 'rfin'],
+    [/FINANCEIR|JUROS PASSIVOS|TARIFAS BANC|\bIOF\b/, 'dfin'],
+    [/DEPRECIA|AMORTIZA|EXAUSTA/, 'depr'],
+    [/CUSTO|\bCMV\b|\bCPV\b|\bCSP\b/, 'custo'],
+    [/OUTRAS RECEITAS|OUTRAS DESPESAS|NAO OPERACION|ALIENACAO|EQUIVALENCIA|DESCONTINUAD/, 'out'],
+    [/DESPESAS? (COM |DE )?(VENDAS?|COMERCI|MARKETING)|COMERCIAIS|PUBLICIDADE|PROPAGANDA|COMISSO/, 'dcom'],
+    [/RECEITA|FATURAMENTO|VENDAS? DE/, 'rb'],
+    [/DESPESA|GASTO|ADMINISTRATIV|PESSOAL|GERAIS/, 'dop']
+  ];
+  function catDe(nomes){ for (var i = 0; i < nomes.length; i++){ var n = norm(nomes[i]); for (var j = 0; j < REGRAS_DRE.length; j++) if (REGRAS_DRE[j][0].test(n)) return REGRAS_DRE[j][1]; } return ''; }
+  function grupoDe(c, d){
+    var n = norm(d), a = c.charAt(0);
+    if (a === '1') return /NAO CIRCULANTE|LONGO PRAZO|PERMANENTE/.test(n) ? 'anc' : /CIRCULANTE/.test(n) ? 'ac' : (c === '1.1' ? 'ac' : 'anc');
+    if (/PATRIMONIO|CAPITAL SOCIAL/.test(n)) return 'pl';
+    if (/NAO CIRCULANTE|LONGO PRAZO|EXIGIVEL A LONGO/.test(n)) return 'pnc';
+    if (/CIRCULANTE/.test(n)) return 'pc';
+    return c === '2.1' ? 'pc' : '';
+  }
+  function linhaDe(g, d){
+    var n = norm(d), R = {
+      ac: [[/CAIXA|BANCO|DISPONI|APLICAC|EQUIVALENTE/, 'caixa'], [/ESTOQUE/, 'est'], [/TRIBUT|IMPOSTO|RECUPERAR|COMPENSAR/, 'trib'], [/CLIENTE|RECEBER|DUPLICATA|CREDITO/, 'cred']],
+      anc: [[/REALIZAVEL|LONGO PRAZO/, 'rlp'], [/INVESTIMENTO/, 'inv'], [/IMOBILIZ/, 'imo'], [/INTANGIVE|DIFERIDO/, 'intang']],
+      pc: [[/FORNECED/, 'forn'], [/EMPRESTIM|FINANCIAMENT/, 'empCP'], [/TRABALH|SALARIO|PESSOAL|SOCIAIS|PREVIDENC|FOLHA/, 'obrT'], [/TRIBUT|FISCA|IMPOSTO/, 'obrTrib']],
+      pnc: [[/EMPRESTIM|FINANCIAMENT/, 'empLP'], [/TRIBUT|PARCELAMENT|FISCA/, 'tribFed']],
+      pl: [[/CAPITAL/, 'capSoc'], [/RESERVA/, 'resLucros'], [/AJUSTE/, 'ajusteAval'], [/LUCRO|PREJUIZO/, 'lucrosAcum']]
+    }[g] || [];
+    for (var i = 0; i < R.length; i++) if (R[i][0].test(n)) return R[i][1];
+    return '';
+  }
+  /* contas: {conta: descrição} do plano/balancete; nivel = quantos segmentos têm os grupos da DRE e das linhas do balanço */
+  function sugerir(contas, nivel){
+    nivel = nivel || 3;
+    var cods = Object.keys(contas).filter(function(c){ return /^\d+(\.\d+)*$/.test(c); }).sort(function(a, b){ return a.localeCompare(b, 'en', { numeric: true }); });
+    var tem = {}; cods.forEach(function(c){ tem[c] = 1; });
+    var filhos = function(c){ return cods.some(function(o){ return o !== c && o.indexOf(c + '.') === 0; }); };
+    var ancestrais = function(c){ var o = []; var p = paiDe(c); while (p){ if (contas[p]) o.push(contas[p]); p = paiDe(p); } return o; };
+    // grupos do 1º nível que não entram em nada (apuração do resultado, compensação)
+    var fora = function(c){ var t = contas[c.split('.')[0]]; return /APURACAO|ENCERRAMENTO|COMPENSACA|TRANSITORIA/.test(norm(t)); };
+    var dre = [], grupos = [], linhas = [];
+    cods.forEach(function(c){
+      var a = c.charAt(0), s = segs(c);
+      if (a === '1' || a === '2'){
+        if (s === 2) grupos.push({ c: c, d: contas[c], k: grupoDe(c, contas[c]) });
+        return;
+      }
+      if (fora(c)) return;
+      // grupo da DRE: conta no nível escolhido, ou conta sem filhos acima dele
+      if (s === nivel || (s < nivel && s > 1 && !filhos(c))) dre.push({ c: c, d: contas[c], k: catDe([contas[c]].concat(ancestrais(c))) });
+    });
+    var gMap = {}; grupos.forEach(function(g){ gMap[g.c] = g.k; });
+    cods.forEach(function(c){
+      var a = c.charAt(0), s = segs(c); if ((a !== '1' && a !== '2') || s !== nivel) return;
+      var g = gMap[c.split('.').slice(0, 2).join('.')] || ''; if (!g) return;
+      linhas.push({ c: c, d: contas[c], k: linhaDe(g, contas[c]) });
+    });
+    return { nivel: nivel, dre: dre, grupos: grupos, linhas: linhas };
+  }
+
+  // ---------- montagem da configuração ----------
+  var esc = function(s){ return String(s).replace(/[&<>"]/g, function(x){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]; }); };
+  function logoTexto(nome){
+    var t = String(nome || '').slice(0, 26), w = Math.max(220, 34 * t.length);
+    return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' 90"><text x="4" y="62" font-family="Segoe UI,Calibri,Arial,sans-serif" font-size="56" font-weight="700" fill="#FFFFFF">' + esc(t) + '</text></svg>');
+  }
+  function rotulo(d, c){
+    var n = String(d || c).toLowerCase().replace(/\s+/g, ' ').trim(), i = 0, MIN = ['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o', 'para', 'com', 'sem', 'na', 'no', 's/'];
+    return n.replace(/[a-zà-ú0-9\/]+/g, function(w){ var p = i++; if (/^(pis|cofins|icms|ipi|iss|inss|fgts|irpj|csll|cmv|cpv|ir|cs)$/.test(w)) return w.toUpperCase(); if (p > 0 && MIN.indexOf(w) >= 0) return w; return w.charAt(0).toUpperCase() + w.slice(1); });
+  }
+  function montar(sv){
+    sv = sv || {};
+    var REC = {}, prox = 1001;
+    var no = function(r, l, t, rec, filhos){ var o = { r: r, l: l, t: t, v: [0, 0, 0, 0, 0, 0, 0] }; if (rec) REC[r] = rec; if (filhos && filhos.length) o.c = filhos; return o; };
+    var L = function(x){ return { t: 'L', x: x || [] }; }, C = function(){ return { t: 'C', x: [].slice.call(arguments) }; };
+    var porCat = {}; CATS.forEach(function(k){ porCat[k[0]] = []; });
+    (sv.dre || []).forEach(function(g){ if (g && g.k && porCat[g.k]) porCat[g.k].push(g); });
+    var op = {}; CATS.forEach(function(k){ op[k[0]] = k[3]; });
+    var termos = function(cat){ return porCat[cat].map(function(g){ return [g.c, 1, op[cat]]; }); };
+    var filhos = function(cat){ return porCat[cat].map(function(g){ return no(prox++, rotulo(g.d, g.c), 'rs', L([[g.c, 1, op[cat]]])); }); };
+    var DTREE = [
+      no(6, 'RECEITA BRUTA', 'rt', L(termos('rb')), filhos('rb')),
+      no(7, '( - ) Deduções', 'rst', L(termos('ded')), filhos('ded')),
+      no(14, 'RECEITA LÍQUIDA', 'rt', C([6, 1], [7, -1])),
+      no(15, '( - ) Custos', 'rst', L(termos('custo')), filhos('custo')),
+      no(60, '≈ MARGEM BRUTA', 'rst', C([14, 1], [15, -1])),
+      no(61, 'DESPESAS TOTAIS', 'rt', C([62, 1], [69, 1])),
+      no(62, 'Desp. Comerciais', 'rst', L(termos('dcom')), filhos('dcom')),
+      no(69, 'Desp. Operacionais', 'rst', L(termos('dop').concat(termos('depr'))), filhos('dop').concat([no(59, 'Depreciações e Amortizações', 'rs', L(termos('depr')), filhos('depr'))])),
+      no(78, 'RESULTADO OPERACIONAL', 'rt', C([60, 1], [61, -1])),
+      no(79, 'OUTRAS RECEITAS E DESPESAS', 'rst', L(termos('out')), filhos('out')),
+      no(82, 'RESULTADO FINANCEIRO', 'rst', C([84, 1], [83, 1]), [
+        no(83, 'Receita Financeira', 'rs', L(termos('rfin')), filhos('rfin')),
+        no(84, 'Despesa Financeira', 'rs', L(termos('dfin')), filhos('dfin'))
+      ]),
+      no(85, 'RES. ANTES IRPJ E CSLL', 'rt', C([78, 1], [79, -1], [82, -1])),
+      no(86, 'PROVISÃO IRPJ E CSLL', 'rst', C([87, 1], [88, 1]), [
+        no(87, 'IRPJ', 'rs', L(termos('ir')), filhos('ir')),
+        no(88, 'CSLL', 'rs', L(termos('cs')), filhos('cs'))
+      ]),
+      no(89, 'LUCRO LÍQUIDO', 'rt', C([85, 1], [86, -1])),
+      no(90, 'EBITDA', 'rt', C([78, 1], [59, 1]))
+    ];
+    REC[58] = L();   // depreciação dentro dos custos (não separada)
+    // conta nova fora de todas as linhas: entra no grupo do plano mais próximo (o mais longo primeiro)
+    var pai = {}; CATS.forEach(function(k){ pai[k[0]] = k[2]; });
+    var EXTRA = [], digs = {};
+    (sv.dre || []).forEach(function(g){ if (g && g.k){ EXTRA.push([g.c, pai[g.k]]); digs[g.c.charAt(0)] = 1; } });
+    EXTRA.sort(function(a, b){ return b[0].length - a[0].length; });
+    Object.keys(digs).forEach(function(d){ EXTRA.push([d, 79]); });
+    // balanço
+    var BR = {}; LINHAS.forEach(function(l){ BR[l[0]] = [[], l[3]]; });
+    (sv.linhas || []).forEach(function(l){ if (l && l.k && BR[l.k]) BR[l.k][0].push(l.c); });
+    var BG = { ac: [], anc: [], pc: [], pnc: [], pl: [] };
+    (sv.grupos || []).forEach(function(g){ if (g && g.k && BG[g.k]) BG[g.k].push(g.c); });
+    var semLogo = !sv.logo;
+    return {
+      id: sv.id, generica: true,
+      titulo: sv.titulo || sv.id, sub: sv.sub || '', rodape: sv.titulo || sv.id,
+      logo: sv.logo || logoTexto(sv.curto || sv.titulo || sv.id), logoAltura: 40,
+      logoSeloClaro: semLogo ? true : !!sv.logoSeloClaro,
+      favicon: { x0: 0, x1: semLogo ? 0.2 : 1, bg: '#0D1B2E' },
+      // personalização posterior: LALUR, mercado/mapa de vendas e as conciliações próprias da empresa
+      ocultarPaginas: ['mercado', 'mapa', 'lalur'],
+      paineis: ['book'],
+      resultado: new RegExp('^[' + (Object.keys(digs).join('') || '3') + ']'),
+      DTREE: DTREE, DRE_RECIPE: REC,
+      DRE_ORDER: [14, 60, 61, 78, 82, 85, 86, 89, 90],
+      ROW2DKEY: { 6: 'rb', 7: 'ded', 14: 'rl', 15: 'custos', 58: 'df', 59: 'da', 60: 'mb', 61: 'dt', 62: 'dc', 69: 'dop', 78: 'ro', 82: 'rf', 84: 'dfn', 83: 'rcf', 79: 'out', 85: 'ai', 87: 'ir', 88: 'cs', 89: 'll', 90: 'eb' },
+      DRE_EXTRA_PAI: EXTRA,
+      BAL_RECIPE: BR, BAL_GRUPOS: BG, BAL_DET: {},
+      ROT: {}, DESCS: {}, guardarMov: true
+    };
+  }
+  window.HubEmpresaGenerica = { CATS: CATS, GRUPOS: GRUPOS, LINHAS: LINHAS, sugerir: sugerir, montar: montar, norm: norm };
+
+  // empresa ativa cadastrada pelo Hub: monta a configuração a partir da cópia guardada neste navegador
+  // (sem cópia ainda, só o nome: o hub-auth.js busca a configuração no Firebase depois do login e recarrega)
+  var info = window.HubEmpresa && HubEmpresa.info;
+  if (info && info.dinamica){
+    var sv = null; try { sv = JSON.parse(localStorage.getItem('hubEmpCfg') || 'null'); } catch (e) {}
+    if (!sv || sv.id !== info.id) sv = { id: info.id, titulo: info.nome, curto: info.curto, sub: info.sub };
+    window.EMP_CFG = montar(sv);
+  }
+})();

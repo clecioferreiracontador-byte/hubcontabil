@@ -7,7 +7,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp }
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp, deleteField }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -32,10 +32,66 @@ let USER = null, ACESSO = null, liberado = false;
    empresas/<id>/dados e empresas/<id>/book. O acesso de cada pessoa lista as empresas que ela vê
    (campo "empresas"; sem o campo = só NHD). Admin vê todas. */
 const EMP = (window.HubEmpresa && HubEmpresa.id) || 'nhd';
-const TODAS_EMP = Object.keys((window.HubEmpresa && HubEmpresa.lista) || { nhd: 1 });
+const todasEmp = () => Object.keys((window.HubEmpresa && HubEmpresa.lista) || { nhd: 1 });
 const col = nome => EMP === 'nhd' ? [nome] : ['empresas', EMP, nome];
-const empresasDe = a => !a ? [] : a.papel === 'admin' ? TODAS_EMP.slice()
-  : (Array.isArray(a.empresas) && a.empresas.length ? a.empresas.filter(e => TODAS_EMP.includes(e)) : ['nhd']);
+const empresasDe = a => !a ? [] : a.papel === 'admin' ? todasEmp()
+  : (Array.isArray(a.empresas) && a.empresas.length ? a.empresas.filter(e => todasEmp().includes(e)) : ['nhd']);
+/* Telas do Hub que o cliente vê (campo "telas" do acesso; sem o campo = todas). Só esconde as telas no painel:
+   a base publicada é uma só para a empresa, então isto não é uma trava do banco. */
+const telasDe = a => !a || a.papel === 'admin' || !Array.isArray(a.telas) ? null : a.telas.slice();
+
+/* ---------------- empresas cadastradas pelo Hub (Área técnica › Nova empresa) ----------------
+   empresas/_cadastro/dados/lista  → {empresas: {id: {id, nome, curto, sub, em}}}   (só admin lê e grava)
+   empresas/<id>/dados/config      → configuração da empresa (empresas/generica.js)   (quem tem a empresa lê)
+   Os dois vão no mesmo formato dos outros documentos de "dados" ({json, savedAt}) e as regras atuais do banco já
+   cobrem os dois caminhos: não é preciso mudar nada no Firebase. */
+const RESERVADAS = ['nhd', 'landix', 'centerfrio', 'demo', '_cadastro'];
+async function lerDocEmp(emp, nome){
+  const s = await getDoc(doc(db, 'empresas', emp, 'dados', nome));
+  if (!s.exists()) return null;
+  try { return JSON.parse(s.data().json); } catch (e) { return null; }
+}
+async function gravarDocEmp(emp, nome, obj){
+  if (!ACESSO || ACESSO.papel !== 'admin') throw new Error('só o administrador cadastra empresas');
+  const savedAt = (obj && obj.savedAt) || new Date().toISOString();
+  await setDoc(doc(db, 'empresas', emp, 'dados', nome), { json: JSON.stringify(obj), savedAt, por: emailDe(USER), em: serverTimestamp() });
+  return savedAt;
+}
+async function listarEmpresasCad(){ const l = await lerDocEmp('_cadastro', 'lista'); return (l && l.empresas) || {}; }
+async function lerConfigEmpresa(id){ return lerDocEmp(id, 'config'); }
+async function cadastrarEmpresa(cfg){
+  const id = String(cfg && cfg.id || '').trim();
+  if (!/^[a-z0-9-]{2,30}$/.test(id)) throw new Error('identificador inválido (use letras minúsculas, números e hífen)');
+  if (RESERVADAS.includes(id) || (window.HubEmpresa && HubEmpresa.fixas.includes(id))) throw new Error('o identificador "' + id + '" já é de outra empresa');
+  if (!cfg.titulo) throw new Error('informe o nome da empresa');
+  cfg.savedAt = new Date().toISOString();
+  const json = JSON.stringify(cfg);
+  if (json.length > 900000) throw new Error('a configuração ficou grande demais (' + Math.round(json.length / 1024) + ' KB): use um logo menor');
+  await gravarDocEmp(id, 'config', cfg);
+  const lista = await listarEmpresasCad();
+  lista[id] = { id, nome: cfg.titulo, curto: cfg.curto || cfg.titulo, sub: cfg.sub || '', em: cfg.savedAt };
+  await gravarDocEmp('_cadastro', 'lista', { empresas: lista, savedAt: cfg.savedAt });
+  if (window.HubEmpresa) HubEmpresa.registrar(lista);
+  return cfg;
+}
+/* depois do login: lista de empresas cadastradas e configuração da empresa ativa; true = recarregar a página */
+async function sincronizarEmpresas(){
+  if (!window.HubEmpresa || !HubEmpresa.registrar) return false;
+  let cad = {};
+  if (ACESSO.papel === 'admin'){ try { cad = await listarEmpresasCad(); } catch (e) { return false; } }
+  else {
+    const ids = (Array.isArray(ACESSO.empresas) ? ACESSO.empresas : []).filter(e => !HubEmpresa.fixas.includes(e) && /^[a-z0-9-]{2,30}$/.test(e));
+    for (const id of ids){ try { const c = await lerConfigEmpresa(id); if (c) cad[id] = { id, nome: c.titulo, curto: c.curto, sub: c.sub }; } catch (e) {} }
+  }
+  if (HubEmpresa.registrar(cad)) return true;
+  const info = HubEmpresa.info;
+  if (info && info.dinamica){
+    const c = await lerConfigEmpresa(info.id);
+    let local = null; try { local = JSON.parse(localStorage.getItem('hubEmpCfg') || 'null'); } catch (e) {}
+    if (c && (!local || local.savedAt !== c.savedAt)){ try { localStorage.setItem('hubEmpCfg', JSON.stringify(c)); } catch (e) {} return true; }
+  }
+  return false;
+}
 
 /* ---------------- dados ---------------- */
 const emailDe = u => String((u && u.email) || '').toLowerCase();
@@ -55,16 +111,19 @@ async function listarAcessos(){
   const q = await getDocs(collection(db, 'acessos'));
   return q.docs.map(d => Object.assign({ email: d.id }, d.data())).sort((a, b) => (a.papel === b.papel ? a.email.localeCompare(b.email) : a.papel === 'admin' ? -1 : 1));
 }
-async function salvarAcesso(email, papel, nome, book, empresas){
+async function salvarAcesso(email, papel, nome, book, empresas, telas){
   email = String(email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('e-mail inválido');
   if (papel !== 'admin' && papel !== 'cliente') throw new Error('papel inválido');
   const d = { papel, nome: String(nome || '').trim(), book: !!book, por: emailDe(USER), em: serverTimestamp() };
   if (Array.isArray(empresas)){
-    empresas = empresas.filter(e => TODAS_EMP.includes(e));
+    empresas = empresas.filter(e => todasEmp().includes(e));
     if (papel !== 'admin' && !empresas.length) throw new Error('marque pelo menos uma empresa');
     d.empresas = empresas;
   }
+  // telas do cliente: lista = só estas; null = volta a ver todas; sem o argumento = não muda
+  if (Array.isArray(telas)) d.telas = telas.map(String);
+  else if (telas === null) d.telas = deleteField();
   await setDoc(doc(db, 'acessos', email), d, { merge: true });
 }
 
@@ -148,8 +207,10 @@ async function sair(){
   location.reload();
 }
 window.HubAuth = { lerDoc, gravarDoc, listarAcessos, salvarAcesso, removerAcesso, sair, gravarBook, lerBooks, gravarRazaoMes, lerRazaoMes,
+  cadastrarEmpresa, listarEmpresasCad, lerConfigEmpresa,
   get podeBook(){ return podeBook(); },
-  get empresa(){ return EMP; }, get empresas(){ return empresasDe(ACESSO); }, empresasDe, todasEmpresas: TODAS_EMP,
+  get telas(){ return telasDe(ACESSO); }, telasDe,
+  get empresa(){ return EMP; }, get empresas(){ return empresasDe(ACESSO); }, empresasDe, get todasEmpresas(){ return todasEmp(); },
   get email(){ return emailDe(USER); }, get papel(){ return ACESSO && ACESSO.papel; }, get nome(){ return (ACESSO && ACESSO.nome) || ''; } };
 
 /* ---------------- demonstração comercial (?demo) ----------------
@@ -179,17 +240,20 @@ if (DEMO){
     },
     gravarDoc: async (nome, obj) => { soAdmin(); const savedAt = (obj && obj.savedAt) || new Date().toISOString(); dGrava('doc:' + nome, obj); return savedAt; },
     listarAcessos: async () => dLer('acessos', DEMO_ACESSOS).slice(),
-    salvarAcesso: async (email, papel, nome, book) => {
+    salvarAcesso: async (email, papel, nome, book, empresas, telas) => {
       soAdmin(); email = String(email || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('e-mail inválido');
-      const l = dLer('acessos', DEMO_ACESSOS).filter(a => a.email !== email);
-      l.push({ email, papel, nome: String(nome || '').trim(), book: !!book }); dGrava('acessos', l);
+      const todos = dLer('acessos', DEMO_ACESSOS), ant = todos.filter(a => a.email === email)[0] || {};
+      const l = todos.filter(a => a.email !== email), n = { email, papel, nome: String(nome || '').trim(), book: !!book };
+      const t = telas === undefined ? ant.telas : telas; if (Array.isArray(t) && papel !== 'admin') n.telas = t.slice();
+      l.push(n); dGrava('acessos', l);
     },
     removerAcesso: async email => {
       soAdmin(); if (email === emailDe(USER)) throw new Error('você não pode remover o seu próprio acesso');
       dGrava('acessos', dLer('acessos', DEMO_ACESSOS).filter(a => a.email !== email));
     },
     lerBooks: async () => ({}), lerRazaoMes: async () => null, gravarBook: indisponivel, gravarRazaoMes: indisponivel,
+    cadastrarEmpresa: indisponivel, listarEmpresasCad: async () => ({}), lerConfigEmpresa: async () => null,
     sair: async () => {
       /* apaga tudo o que o visitante mudou (chaves "emp:demo:...") e volta para a tela de entrada */
       const pref = 'emp:demo:', ks = [];
@@ -466,6 +530,12 @@ async function verificar(forcar){
     const a = await getDoc(doc(db, 'acessos', emailDe(USER)));
     if (!a.exists()){ tela('semacesso'); if (forcar) msg('Ainda não foi liberado. Fale com a Audicon.', 'info'); return; }
     ACESSO = a.data();
+    // empresa nova ou configuração atualizada: recarrega (no máximo duas vezes seguidas, para nunca entrar em laço)
+    if (!liberado && await sincronizarEmpresas()){
+      let n = 0; try { n = +sessionStorage.getItem('hubSyncRecarga') || 0; sessionStorage.setItem('hubSyncRecarga', n + 1); } catch (e) {}
+      if (n < 2){ location.reload(); return; }
+    }
+    try { sessionStorage.removeItem('hubSyncRecarga'); } catch (e) {}
     const minhas = empresasDe(ACESSO);
     if (!minhas.length){ tela('semacesso'); return; }
     if (!minhas.includes(EMP)){ HubEmpresa.trocar(minhas[0]); return; }   // recarrega já na empresa liberada
