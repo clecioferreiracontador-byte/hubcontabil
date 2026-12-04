@@ -154,9 +154,16 @@ ol.steps li{margin:7px 0}
         <div class="paste-actions"><button class="primary" type="button" id="btDootax" onclick="$('inDootax').click()">Importar guias (.xlsx)</button></div>
         <div class="chips" id="chDootax"></div>
       </div>
+      <div>
+        <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3"/><path d="M10.5 10.5l1 1 2-2"/></svg>Apuração do DAPI (MG)</h3>
+        <div class="muted small">PDF “Rascunho da Apuração do DAPI” (conferência de apuração débito/crédito), um por filial e mês. Lê débitos, créditos, saldo devedor, ICMS a recolher, diferença de alíquota e ST de saídas. Aceita vários arquivos; o mesmo mês e filial de novo substitui.</div>
+        <div class="paste-actions"><button class="primary" type="button" id="btDapi" onclick="$('inDapi').click()">Importar DAPI (PDF)</button></div>
+        <div class="chips" id="chDapi"></div>
+      </div>
     </div>
     <input type="file" id="inGuiasN" accept=".pdf" multiple onchange="importarGuiasN([...this.files]);this.value=''">
     <input type="file" id="inSaidas" accept=".txt" multiple onchange="importarSaidas([...this.files]);this.value=''">
+    <input type="file" id="inDapi" accept=".pdf" multiple onchange="importarDapi([...this.files]);this.value=''">
     <input type="file" id="inDootax" accept=".xlsx,.xlsm,.xls" onchange="importarDootax(this.files[0]);this.value=''">
     <div class="muted small" style="margin-top:10px">O razão vem do <b>Book de conciliação</b> (contas 2.1.15.2001 ICMS a recolher, 2.1.15.2004 ICMS ST a pagar, 2.1.15.2006 ICMS DIFAL a recolher, 3.1.01.2008 e 3.1.01.2009). Tudo fica neste navegador, como o razão.</div>
   </div>
@@ -186,6 +193,15 @@ ol.steps li{margin:7px 0}
       <tbody id="spedBody"></tbody>
     </table></div>
     <div class="muted small" id="spedInfo" style="margin-top:8px"></div>
+  </div>
+  <div class="box">
+    <h2>Apuração do DAPI × guias geradas (MG) <span class="muted small" id="titDapi"></span></h2>
+    <div class="muted small" style="margin-bottom:10px">O que a DAPI da filial manda recolher no mês (ICMS próprio, diferença de alíquota e ST das saídas internas) contra as guias geradas da competência. O ST da DAPI também é comparado com o ST das notas para MG no relatório do fiscal.</div>
+    <div class="tscroll" style="max-height:none"><table>
+      <thead><tr><th>Filial</th><th class="left">Item</th><th>DAPI</th><th>Guias geradas</th><th>Diferença</th><th>Relatório do fiscal</th><th class="left">Conferência</th></tr></thead>
+      <tbody id="dapiBody"></tbody>
+    </table></div>
+    <div class="muted small" id="dapiInfo" style="margin-top:8px"></div>
   </div>
   <div class="box">
     <h2>Saldo final da 2.1.15.2001 · ICMS a recolher <span class="muted small" id="titSaldoN"></span></h2>
@@ -289,6 +305,7 @@ ol.steps li{margin:7px 0}
   <div class="box"><h2>Regras</h2><table class="regras"><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
     <tr><td>N1</td><td><b>ICMS normal</b>: o ST e o DIFAL + FCP das notas do mês no relatório do fiscal (relação de saídas), por filial e UF de destino, são conferidos com as guias geradas da competência somadas às guias por nota da Dootax das notas do mês. O ICMS próprio, o TTD e o uso/consumo não estão no relatório de saídas: entram só com o valor das guias.</td></tr>
     <tr><td>N2</td><td>Guia em PDF: tipo, UF e filial pelo nome do arquivo e pelo texto (código de receita, inscrição estadual, CNPJ); valor = maior valor da guia (total a recolher); vencimento = data mais adiante na guia; competência pelo nome (“08.2026”) ou pelo texto. Tipo e filial podem ser corrigidos na tela.</td></tr>
+    <tr><td>N5</td><td><b>DAPI (MG)</b>: do “Rascunho da Apuração do DAPI” saem, por filial e mês, o ICMS a recolher no período (ICMS próprio), a diferença de alíquota e a substituição tributária das saídas. Cada um é conferido com as guias geradas da competência da filial: ICMS próprio × guias de ICMS próprio + TTD; diferença de alíquota × guias de dif. alíquota uso/consumo; ST × guias de ST para MG (e o ST retido com o ST + FCP ST das notas para MG no relatório do fiscal). A DAPI também é conferida por dentro: débitos − créditos = saldo devedor. Filial pelo CNPJ (“0002” = Filial 2) ou pelo nome do arquivo; competência pelo período do relatório.</td></tr>
     <tr><td>N3</td><td>Pagamento da guia = débito da 2.1.15.2001 contra o banco (1.1.01.x) com o mesmo valor, a partir da competência (DEB-DAE, DEB-NF…); os DEB-TX da Dootax ficam de fora.</td></tr>
     <tr><td>N4</td><td><b>Saldo final esperado da 2.1.15.2001</b> = guias geradas da competência e de meses anteriores que não estavam pagas no último dia do mês. Vai ao Book como suporte da conta.</td></tr>
     <tr><td>R1</td><td>Relatório de saídas: colunas ICMS ST, FCP ST, DIFAL (DIFAL DES) e FCP DIFAL somadas por nota (a nota tem uma linha por produto).</td></tr>
@@ -584,7 +601,7 @@ const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR R
 const TIPO_G = { proprio: 'ICMS próprio', ttd: 'ICMS TTD (subvenção)', st: 'ICMS ST', dif: 'DIFAL não contribuinte', da: 'Dif. alíquota uso/consumo', dast: 'ST uso/consumo', outro: 'Outro' };
 const nz = v => { const n = num(v); return isNaN(n) ? 0 : n; };
 const mesIni = m => m + '-01';
-let GUIAS = [], RAZ_REC = [], PAGTO = new Map(), CN = null, IDENT = {};
+let GUIAS = [], DAPI = [], RAZ_REC = [], PAGTO = new Map(), CN = null, IDENT = {};
 async function mesesSped(){ try { return (await HubDB.metaKeys()).filter(k => String(k).indexOf('icms-sped:') === 0).map(k => k.slice(10)).sort(); } catch(e){ return []; } }
 
 // ---- guias em PDF (pdf.js) ----
@@ -602,6 +619,7 @@ async function textoPdf(f){
 async function carregarIdent(){
   IDENT = {};
   for (const m of await mesesSped()){ const o = await getMeta('icms-sped:' + m); Object.keys((o && o.fil) || {}).forEach(f => { const x = o.fil[f]; if (x.ie) IDENT[x.ie] = f; if (x.cnpj) IDENT[x.cnpj] = f; }); }
+  ((await getMeta('icms-dapi')) || { lista: [] }).lista.forEach(d => { if (d.fil === '?') return; if (d.ie) IDENT[d.ie] = d.fil; if (d.cnpj) IDENT[d.cnpj] = d.fil; });
 }
 function lerGuia(t, nome){
   const N = norm(String(nome).replace(/\.pdf$/i, '').replace(/[_]/g, ' ')), T = String(t), TN = norm(T);
@@ -686,6 +704,68 @@ async function setGuiaN(id, k, v){
   g[k] = v; g.manual = true; await setMeta('icms-guias', o); await render();
 }
 
+// ---- apuração do DAPI (MG) em PDF ----
+// 'icms-dapi' -> { lista: [{ id, arquivo, em, fil, comp, cnpj, ie, sec: { QUADRO: { RÓTULO: valor } }, v: { proprio, da, st, total, deb, cred, sdev, scred, stRet, stDev, outDeb, outros } }] }
+const SEC_DAPI = 'OUTROS DEBITOS|OUTROS CREDITOS|ESTORNO DE DEBITOS|ESTORNO DE CREDITOS|DEDUCOES|ICMS-ST POR SAIDAS|ICMS-ST POR ENTRADAS|APURACAO - CREDITOS|APURACAO - DEBITOS|ICMS A RECOLHER';
+function lerDapi(t, nome){
+  const T = norm(t);
+  if (!/APURACAO DO DAPI/.test(T)) throw new Error('não parece o rascunho da apuração do DAPI');
+  let m = T.match(/PERIODO\s*:\s*\d{1,2}\s*A\s*\d{1,2}\s*\/\s*(\d{2})\s*\/\s*(20\d{2})/);
+  let comp = m ? m[2] + '-' + m[1] : '';
+  if (!comp){ m = norm(nome).match(/(?:^|\D)(\d{2})[.\-\/](20\d{2})(?!\d)/); if (m) comp = m[2] + '-' + m[1]; }
+  if (!comp) throw new Error('não achei o período');
+  const cnpj = (T.match(/CNPJ\s*:\s*(\d{14})/) || [])[1] || '', ie = (T.match(/INSCRICAO ESTADUAL\s*:\s*(\d{6,14})/) || [])[1] || '';
+  let fil = cnpj ? String(+cnpj.slice(8, 12)) : '';
+  m = T.match(/FILIAL\s*0*(\d{1,4})-\d{2}/); if (!fil && m) fil = String(+m[1]);
+  if (!fil){ m = norm(nome).match(/\b(?:FL|FILIAL)\s*0?(\d{1,2})\b/); if (m) fil = String(+m[1]); }
+  if (!fil && (IDENT[cnpj] || IDENT[ie])) fil = IDENT[cnpj] || IDENT[ie];
+  // quadros de apuração: “Rótulo........ valor”, agrupados pelo título do quadro em que aparecem
+  // (os títulos viram marcas “§…§” e as linhas de traços viram quebra, para o rótulo não emendar no cabeçalho da página)
+  const T2 = T.replace(/-{3,}/g, '\n').replace(new RegExp('(' + SEC_DAPI + ')(?! ?(?:NO PERIODO|\\.))', 'g'), '\n§$1§\n');
+  const sec = {}; let atual = '';
+  const re = /§([^§]+)§|([A-Z][A-Z0-9 \-\/()]*?) *\.{3,}\s*(-?[\d.]*\d,\d{2})/g;
+  let x; while ((x = re.exec(T2))){
+    if (x[1]){ atual = x[1]; continue; }
+    if (!atual) continue;
+    const r = x[2].trim(); (sec[atual] = sec[atual] || {})[r] = r2((sec[atual][r] || 0) + num(x[3]));
+  }
+  const S = k => sec[k] || {}, pega = (o, re) => { const k = Object.keys(o).find(r => re.test(r)); return k ? o[k] : 0; };
+  const rec = S('ICMS A RECOLHER'), deb = S('APURACAO - DEBITOS'), cre = S('APURACAO - CREDITOS'), sts = S('ICMS-ST POR SAIDAS');
+  const v = {
+    proprio: pega(rec, /^ICMS A RECOLHER NO PERIODO/), da: pega(rec, /^DIFERENCA DE ALIQUOTA/),
+    st: pega(rec, /^SUBSTITUICAO TRIBUTARIA/) || pega(sts, /^ICMS ST A RECOLHER/), total: pega(rec, /^TOTAL/),
+    deb: pega(deb, /^TOTAL/), cred: pega(cre, /^TOTAL/), sdev: pega(deb, /SALDO DEVEDOR/) || pega(cre, /SALDO DEVEDOR/),
+    scred: pega(deb, /SALDO CREDOR/) || pega(cre, /SALDO CREDOR/), stRet: pega(sts, /VALOR RETIDO/), stDev: pega(sts, /^DEVOLUC/), outDeb: pega(S('OUTROS DEBITOS'), /^TOTAL/)
+  };
+  if (!v.total && !v.deb && !v.cred) throw new Error('não achei os quadros da apuração (débitos, créditos, ICMS a recolher)');
+  v.outros = r2(v.total - v.proprio - v.da - v.st);
+  return { fil: fil || '?', comp, cnpj, ie, sec, v };
+}
+async function importarDapi(files){
+  if (!files.length) return;
+  if (!window.pdfjsLib){ msg('Leitor de PDF não carregou.', 'err'); return; }
+  $('btDapi').disabled = true; await carregarIdent();
+  const o = (await getMeta('icms-dapi')) || { lista: [] }, feitas = [], ruins = [];
+  for (const f of files){
+    try {
+      const d = lerDapi(await textoPdf(f), f.name);
+      o.lista = o.lista.filter(x => x.arquivo !== f.name && !(x.fil === d.fil && x.comp === d.comp));
+      o.lista.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), arquivo: f.name, em: new Date().toISOString() }, d));
+      feitas.push(d); if (!mesAtual) mesAtual = d.comp;
+    } catch(e){ ruins.push('“' + esc(f.name) + '”: ' + esc(e.message)); }
+  }
+  if (feitas.length) await setMeta('icms-dapi', o);
+  if (feitas.length) msg(`${feitas.length} DAPI importada(s): ` + feitas.map(d => filLbl(d.fil) + ' ' + mesLbl(d.comp) + ' (a recolher ' + fmt(d.v.total) + ')').join('; ') + '.' + (feitas.some(d => d.fil === '?') ? ' <b>Há DAPI sem filial identificada.</b>' : ''), feitas.some(d => d.fil === '?') ? 'warn' : 'ok');
+  if (ruins.length) msg('Não importadas: ' + ruins.join(' · '), 'err');
+  $('btDapi').disabled = false;
+  await render();
+}
+async function tirarDapi(id){
+  const o = await getMeta('icms-dapi'); if (!o) return; const d = o.lista.find(x => x.id === id);
+  if (!d || !confirm('Remover a DAPI “' + d.arquivo + '”?')) return;
+  o.lista = o.lista.filter(x => x.id !== id); await setMeta('icms-dapi', o); await render();
+}
+
 // ---- pagamentos: débitos da 2.1.15.2001 contra o banco (DEB-DAE, DEB-NF, DEB-DAR…), menos as guias por nota da Dootax (DEB-TX)
 async function carregarRazaoRec(){
   RAZ_REC = []; if (!window.HubDB) return;
@@ -738,6 +818,21 @@ function calcNormal(m){
     if (gO) C.linhas.push({ f, item: 'Uso/consumo e outras guias', fis: NaN, g: gO, doo: 0, info: true });
   });
   C.linhas.forEach(l => { l.dif = isNaN(l.fis) ? NaN : r2(l.fis - l.g - l.doo); });
+  // DAPI (MG) × guias geradas da competência, por filial
+  C.dapi = []; C.dapiFil = {};
+  DAPI.filter(d => d.comp === m).sort((a, b) => a.fil - b.fil).forEach(d => {
+    const f = d.fil, v = d.v; C.dapiFil[f] = d;
+    const L = (item, dv, g, extra) => C.dapi.push(Object.assign({ f, item, dapi: r2(dv), g: r2(g), dif: r2(dv - g) }, extra || {}));
+    const gP = somaG(f, ['proprio', 'ttd']), gD = somaG(f, ['da']), gS = somaG(f, ['st'], 'MG');
+    if (v.proprio || gP) L('ICMS próprio' + (somaG(f, ['ttd']) ? ' · guia normal + TTD' : ''), v.proprio, gP, { tipo: 'proprio' });
+    if (v.da || gD) L('Diferença de alíquota (uso/consumo)', v.da, gD, { tipo: 'da' });
+    if (v.st || gS || fis[f + '|st|MG']) L('ICMS ST saídas internas (MG)', v.st, gS, { tipo: 'st', fis: temFis(f) ? r2(fis[f + '|st|MG'] || 0) : NaN, ret: v.stRet, dev: v.stDev });
+    if (Math.abs(v.outros) >= 0.01) L('Outros itens a recolher na DAPI', v.outros, 0, { tipo: 'outros' });
+    L('<b>Total a recolher</b>', v.total, r2(gP + gD + gS), { tipo: 'total' });
+    // conferência interna da apuração
+    const sd = r2(v.deb - v.cred);
+    C.dapi.push({ f, item: 'Apuração: débitos ' + fmt(v.deb) + ' − créditos ' + fmt(v.cred), dapi: sd, g: NaN, dif: r2(sd - (v.sdev || -v.scred)), tipo: 'apur', sdev: v.sdev, scred: v.scred });
+  });
   return C;
 }
 function renderNormal(){
@@ -749,6 +844,7 @@ function renderNormal(){
     card('Guias da competência', fmt(C.guias.reduce((a, g) => a + g.valor, 0)), C.guias.length ? C.guias.length + ' guia(s) de ' + mesLbl(C.m) : 'importe as guias do mês') +
     card('Pagas no razão (2.1.15.2001)', fmt(pagas.reduce((a, g) => a + g.valor, 0)), C.guias.length ? pagas.length + ' de ' + C.guias.length + ' guia(s)' : '—', C.guias.length ? (pagas.length === C.guias.length ? 'ok' : '') : '') +
     card('Guias × relatório do fiscal', SAI ? (nDifS ? nDifS + ' item(ns)' : '✓') : '—', SAI ? (nDifS ? 'com diferença' : 'ST e DIFAL batem') : 'importe a relação de saídas do mês', SAI ? (nDifS ? 'bad' : 'ok') : '') +
+    (C.dapi.length ? (n => card('Guias × DAPI (MG)', n ? n + ' item(ns)' : '✓', (n ? 'com diferença · ' : '') + Object.keys(C.dapiFil).map(filLbl).join(', '), n ? 'bad' : 'ok'))(C.dapi.filter(l => l.tipo !== 'outros' && l.tipo !== 'total' && !ok(l.dif, TOLT)).length) : '') +
     card('Saldo esperado 2.1.15.2001', fmt(C.esperado), 'guias não pagas até ' + br(fim)) +
     card('Saldo no balancete', fmt(bal), isNaN(dSal) ? (BAL ? '' : 'sem balancete do mês no Book') : ok(dSal, TOLT) ? '✓ conciliado' : 'diferença ' + fmt(dSal), isNaN(dSal) ? '' : ok(dSal, TOLT) ? 'ok' : 'bad');
   // guias
@@ -763,9 +859,20 @@ function renderNormal(){
   $('gnnFoot').innerHTML = G.length ? `<tr><td colspan="5">${G.length} guia(s) · ${Object.keys(tt).map(k => TIPO_G[k] + ' ' + fmt(tt[k])).join(' · ')}</td><td>${fmt(G.reduce((a, g) => a + g.valor, 0))}</td><td colspan="3"></td></tr>` : '';
   // guias × relatório do fiscal
   $('spedBody').innerHTML = C.linhas.length ? C.linhas.map(l => {
-    const conf = l.info ? '<span class="muted small">só guia (não está no relatório de saídas)</span>' : isNaN(l.fis) ? '<span class="muted small">sem relação de saídas da filial</span>' : (!l.fis && (l.g || l.doo)) ? '<span class="dbad">guia sem nota desta UF no relatório</span>' : (!l.g && !l.doo) ? '<span class="dbad">notas sem guia</span>' : chk(l.dif, TOLT);
+    const conf = l.info ? (C.dapiFil[l.f] && /^ICMS próprio/.test(l.item) ? '<span class="muted small">conferido com a DAPI (quadro abaixo)</span>' : '<span class="muted small">só guia (não está no relatório de saídas)</span>') : isNaN(l.fis) ? '<span class="muted small">sem relação de saídas da filial</span>' : (!l.fis && (l.g || l.doo)) ? '<span class="dbad">guia sem nota desta UF no relatório</span>' : (!l.g && !l.doo) ? '<span class="dbad">notas sem guia</span>' : chk(l.dif, TOLT);
     return `<tr><td>${filLbl(l.f)}</td><td class="left">${l.item}</td><td>${fmt(l.fis)}</td><td>${l.g ? fmt(l.g) : ''}</td><td>${l.doo ? fmt(l.doo) : ''}</td><td class="${isNaN(l.dif) || ok(l.dif, TOLT) ? '' : 'dbad'}">${fmt(l.dif)}</td><td class="ex">${conf}</td></tr>`; }).join('')
     : `<tr><td colspan="7" class="empty">Importe a relação de saídas, as guias geradas e as guias da Dootax de ${mesLbl(C.m)}.</td></tr>`;
+  // DAPI × guias
+  const difDapi = l => l.tipo !== 'outros' && l.tipo !== 'total' && !ok(l.dif, TOLT);
+  $('dapiBody').innerHTML = C.dapi.length ? C.dapi.map(l => {
+    let conf, extra = '';
+    if (l.tipo === 'apur') conf = ok(l.dif, TOLT) ? '<span class="dok">✓ saldo ' + (l.scred && !l.sdev ? 'credor ' + fmt(l.scred) : 'devedor ' + fmt(l.sdev)) + ' confere</span>' : '<span class="dbad">saldo na DAPI ' + fmt(l.sdev || -l.scred) + ': dif. ' + fmt(l.dif) + '</span>';
+    else if (l.tipo === 'outros') conf = '<span class="muted small">item da DAPI sem tipo de guia correspondente: confira à mão</span>';
+    else conf = !l.g && l.dapi ? '<span class="dbad">sem guia gerada</span>' : !l.dapi && l.g ? '<span class="dbad">guia sem valor na DAPI</span>' : chk(l.dif, TOLT);
+    if (l.tipo === 'st' && !isNaN(l.fis)){ const d2 = r2((l.ret || l.dapi + (l.dev || 0)) - l.fis); extra = ' · <span class="' + (ok(d2, 1) ? 'dok' : 'dbad') + '" title="ST retido nas saídas internas na DAPI (antes das devoluções) − ST + FCP ST das notas para MG no relatório do fiscal">' + (ok(d2, 1) ? '✓ ST retido = notas' : 'ST retido ' + fmt(l.ret) + ' − notas: ' + fmt(d2)) + '</span>'; }
+    return `<tr class="${l.tipo === 'total' ? 'res' : l.tipo === 'apur' ? 'sub' : ''}"><td>${filLbl(l.f)}</td><td class="left">${l.item}</td><td>${fmt(l.dapi)}</td><td>${isNaN(l.g) ? '' : fmt(l.g)}</td><td class="${difDapi(l) && l.tipo !== 'apur' ? 'dbad' : ''}">${l.tipo === 'apur' ? '' : fmt(l.dif)}</td><td>${l.tipo === 'st' ? fmt(l.fis) : ''}</td><td class="ex">${conf}${extra}</td></tr>`; }).join('')
+    : `<tr><td colspan="7" class="empty">Sem DAPI de ${mesLbl(C.m)}. Importe o PDF “Rascunho da Apuração do DAPI” de cada filial de MG no topo.</td></tr>`;
+  $('dapiInfo').innerHTML = 'Diferença = DAPI − guias geradas da competência da filial. No ST, a DAPI manda recolher o valor retido nas saídas internas menos as devoluções; a comparação com o relatório do fiscal usa o valor retido (antes das devoluções) contra o ST + FCP ST das notas para MG.';
   $('spedInfo').innerHTML = 'Diferença = relatório do fiscal − guias geradas − guias Dootax. No relatório do fiscal entram o ST + FCP ST e o DIFAL + FCP de cada nota de saída do mês, pela UF de destino; nas guias Dootax, as guias por nota com período no mês.';
   // saldo esperado
   const L = (i, v, ex, cls) => `<tr class="${cls || ''}"><td>${i}</td><td>${v}</td><td class="ex">${ex || ''}</td></tr>`;
@@ -790,6 +897,7 @@ function publicarSuporteN(v){
 }
 async function renderChipsN(){
   const pc = {}; GUIAS.forEach(g => { const o = pc[g.comp] = pc[g.comp] || { n: 0, v: 0 }; o.n++; o.v += g.valor; });
+  $('chDapi').innerHTML = DAPI.slice().sort((a, b) => (b.comp + a.fil).localeCompare(a.comp + b.fil)).map(d => `<span class="chip" title="${esc(d.arquivo)}">${mesLbl(d.comp)} · ${filLbl(d.fil)} · ${fmt(d.v.total)}<button type="button" onclick="tirarDapi('${d.id}')" aria-label="Remover">×</button></span>`).join('') || '<span class="muted small">Nenhuma DAPI importada.</span>';
   $('chGuiasN').innerHTML = Object.keys(pc).sort().reverse().map(m => `<span class="chip">${mesLbl(m)} · ${pc[m].n} guia(s) · ${fmt(pc[m].v)}<button type="button" onclick="tirarGuiasMes('${m}')" aria-label="Remover">×</button></span>`).join('') || '<span class="muted small">Nenhuma guia importada.</span>';
 }
 
@@ -797,7 +905,7 @@ async function renderChipsN(){
 async function carregarMeses(){
   const ms = await mesesSaidas(); let raz = [];
   const info = await getMeta('razao'); if (info && info.agg) raz = Object.keys(info.agg);
-  const outros = ((await getMeta('icms-guias')) || { lista: [] }).lista.map(g => g.comp);
+  const outros = ((await getMeta('icms-guias')) || { lista: [] }).lista.map(g => g.comp).concat(((await getMeta('icms-dapi')) || { lista: [] }).lista.map(d => d.comp));
   const todos = [...new Set(ms.concat(raz, outros))].sort();
   const mHub = window.mesDoHub ? mesDoHub() : '';
   if (!mesAtual) mesAtual = (mHub && todos.includes(mHub)) ? mHub : (ms[ms.length - 1] || mHub || todos[todos.length - 1] || new Date().toISOString().slice(0, 7));
@@ -812,13 +920,14 @@ async function render(){
   DOO = await getMeta('icms-dootax');
   BAL = await getMeta('balancete:' + mesAtual);
   GUIAS = ((await getMeta('icms-guias')) || { lista: [] }).lista;
+  DAPI = ((await getMeta('icms-dapi')) || { lista: [] }).lista;
   await carregarRazao(mesAtual); await carregarRazaoRec(); await carregarIdent();
   CALC = calcular(mesAtual);
   CN = calcNormal(mesAtual);
   const fs = SAI ? Object.keys(SAI.fil).sort() : [];
   $('stTopo').textContent = (fs.length ? 'Saídas de ' + mesLbl(mesAtual) + ': ' + fs.map(filLbl).join(', ') : 'Sem relação de saídas de ' + mesLbl(mesAtual)) + ' · ' + (RAZ.__ok ? 'razão do mês carregado do Book' : 'sem razão do mês no Book') + ' · ' + (DOO ? DOO.guias.length.toLocaleString('pt-BR') + ' guias Dootax' : 'sem guias Dootax') + '.';
   await renderChips(ms); await renderChipsN();
-  ['titGuiasN', 'titSpedG', 'titSaldoN', 'titSaldo', 'titST', 'titDif', 'titPg', 'titStN', 'titPgN', 'titGn', 'titUf'].forEach(id => $(id).textContent = '· ' + mesLbl(mesAtual));
+  ['titGuiasN', 'titSpedG', 'titDapi', 'titSaldoN', 'titSaldo', 'titST', 'titDif', 'titPg', 'titStN', 'titPgN', 'titGn', 'titUf'].forEach(id => $(id).textContent = '· ' + mesLbl(mesAtual));
   renderNormal(); renderKpis(); renderSaldo(); renderST(); renderDif(); renderPg(); renderStNotas(); renderPgNotas(); renderGuiaNota(); renderUf();
 }
 async function renderChips(ms){
@@ -983,6 +1092,7 @@ function baixarXlsx(){
   add('Notas DIFAL sem guia', [['Filial', 'Nota', 'Data', 'UF', 'CFOP', 'DIFAL', 'FCP DIFAL']].concat(C.semGuia.map(x => [x.f, x.nf, br(x.data), x.uf, x.cfop, r2(x.di), r2(x.fd)])), [7, 10, 11, 5, 7, 12, 12]);
   const U = C.uf;
   add('DIFAL por UF', [['UF', 'Notas com DIFAL', 'DIFAL', 'FCP', 'Total', 'Notas com guia', 'Guias DIFAL+FCP', 'Notas sem guia', 'Valor sem guia', 'Guia - nota']].concat(Object.keys(U).sort().map(k => { const u = U[k]; return [k, u.n, r2(u.di), r2(u.fd), r2(u.di + u.fd), u.nG, r2(u.g), u.nS, r2(u.s), r2(u.gd)]; })), [5, 14, 12, 10, 12, 14, 15, 14, 14, 12]);
+  if (CN && CN.dapi.length) add('DAPI x guias', [['Filial', 'Item', 'DAPI', 'Guias geradas', 'Diferença', 'Relatório do fiscal']].concat(CN.dapi.map(l => [l.f, l.item.replace(/<[^>]+>/g, ''), l.dapi, isNaN(l.g) ? '' : l.g, l.tipo === 'apur' ? '' : l.dif, l.tipo === 'st' && !isNaN(l.fis) ? l.fis : ''])), [7, 48, 14, 14, 12, 16]);
   XLSX.writeFile(wb, 'icms-difal-st-' + mesAtual + '.xlsx');
 }
 
