@@ -54,14 +54,22 @@ service cloud.firestore {
       allow write: if admin();
     }
 
-    // Fale conosco: quem tem acesso envia com o próprio e-mail; só o admin lê, marca como lida e apaga
+    // Fale conosco (bate-papo): o cliente lê e escreve só na conversa dele (conversa = o e-mail dele)
+    // e só marca como lidas as respostas da Audicon; o admin lê todas, responde e apaga.
     match /mensagens/{id} {
+      allow read: if admin() || (liberado() && resource.data.conversa == request.auth.token.email.lower());
       allow create: if liberado()
         && request.resource.data.email == request.auth.token.email.lower()
         && request.resource.data.texto is string
         && request.resource.data.texto.size() <= 4000
-        && request.resource.data.lida == false;
-      allow read, update, delete: if admin();
+        && request.resource.data.lida == false
+        && ((request.resource.data.de == 'cliente' && request.resource.data.conversa == request.auth.token.email.lower())
+            || (request.resource.data.de == 'audicon' && admin()));
+      allow update: if admin() || (liberado()
+        && resource.data.conversa == request.auth.token.email.lower()
+        && resource.data.de == 'audicon'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lida']));
+      allow delete: if admin();
     }
 
     // Qualquer outra coisa continua fechada

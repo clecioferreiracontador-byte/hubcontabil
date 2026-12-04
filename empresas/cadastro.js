@@ -152,11 +152,7 @@
     if (tb) EMP_TAB = tb;
     document.querySelectorAll('#page-emp .emp-seg button').forEach(function(b){ var on = b.getAttribute('data-t') === EMP_TAB; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     var sub = $('empSub');
-    if (EMP_TAB === 'msg'){
-      if (sub) sub.textContent = 'O que os clientes escreveram pelo botão “?” (Fale conosco) no canto inferior direito.';
-      if (window.FaleConosco) FaleConosco.renderAdmin($('empBox'));
-      return;
-    }
+    if (EMP_TAB === 'msg') EMP_TAB = 'emp';
     if (EMP_TAB === 'usu'){
       if (sub) sub.textContent = 'Quem entra no Hub, quais empresas e telas cada cliente vê e quem pode ver o Book.';
       if (window.abrirAcessos) abrirAcessos();

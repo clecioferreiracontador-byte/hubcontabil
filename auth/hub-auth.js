@@ -7,7 +7,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp, deleteField }
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp, deleteField, query, where, onSnapshot }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -198,30 +198,34 @@ async function removerAcesso(email){
   if (email === emailDe(USER)) throw new Error('você não pode remover o seu próprio acesso');
   await deleteDoc(doc(db, 'acessos', email));
 }
-/* ---------------- Fale conosco ----------------
-   Quem tem acesso manda uma mensagem (coleção "mensagens", um documento por mensagem); só o admin lê,
-   marca como lida e apaga. As regras do Firestore conferem que o e-mail é o de quem está logado. */
+/* ---------------- Fale conosco (bate-papo) ----------------
+   Coleção "mensagens", um documento por mensagem: {conversa: e-mail do cliente, de: 'cliente'|'audicon',
+   email/nome de quem escreveu, empresa, pagina, texto, enviadaEm, lida}. O cliente lê e escreve só na
+   conversa dele; o admin vê todas e responde. As regras do Firestore conferem isso no servidor. */
+const ehAdm = () => !!(ACESSO && ACESSO.papel === 'admin');
+function normMsg(id, x){ return { id, conversa: x.conversa || x.email || '', de: x.de || 'cliente', email: x.email || '', nome: x.nome || '', empresa: x.empresa || '',
+  pagina: x.pagina || '', assunto: x.assunto || '', texto: x.texto || '', enviadaEm: x.enviadaEm || '', lida: !!x.lida }; }
+/* comoAdmin: true = caixa de todas as conversas (admin); false = só a conversa de quem está logado */
+function ouvirMensagens(comoAdmin, cb){
+  if (!USER || !ACESSO) return () => {};
+  const q = comoAdmin && ehAdm() ? collection(db, 'mensagens') : query(collection(db, 'mensagens'), where('conversa', '==', emailDe(USER)));
+  return onSnapshot(q, s => cb(s.docs.map(d => normMsg(d.id, d.data()))), e => cb(null, e));
+}
 async function enviarMensagem(m){
   if (!USER || !ACESSO) throw new Error('entre no Hub para enviar a mensagem');
   const texto = String((m && m.texto) || '').trim().slice(0, 4000);
   if (!texto) throw new Error('escreva a mensagem');
+  const audicon = !!(m.comoAdmin && ehAdm()), conversa = audicon ? String(m.conversa || '').toLowerCase() : emailDe(USER);
+  if (!conversa) throw new Error('conversa não informada');
   const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  await setDoc(doc(db, 'mensagens', id), { email: emailDe(USER), nome: String(ACESSO.nome || '').slice(0, 120), empresa: String(m.empresa || '').slice(0, 120),
-    assunto: String(m.assunto || '').slice(0, 60), texto, pagina: String(m.pagina || '').slice(0, 60), enviadaEm: new Date().toISOString(), em: serverTimestamp(), lida: false });
+  await setDoc(doc(db, 'mensagens', id), { conversa, de: audicon ? 'audicon' : 'cliente', email: emailDe(USER), nome: String(ACESSO.nome || '').slice(0, 120),
+    empresa: String(m.empresa || '').slice(0, 120), pagina: String(m.pagina || '').slice(0, 60), texto, enviadaEm: new Date().toISOString(), em: serverTimestamp(), lida: false });
 }
-async function listarMensagens(){
-  if (!ACESSO || ACESSO.papel !== 'admin') throw new Error('só o administrador lê as mensagens');
-  const q = await getDocs(collection(db, 'mensagens'));
-  return q.docs.map(d => { const x = d.data(); return { id: d.id, email: x.email, nome: x.nome, empresa: x.empresa, assunto: x.assunto, texto: x.texto, pagina: x.pagina, enviadaEm: x.enviadaEm, lida: !!x.lida }; })
-    .sort((a, b) => String(b.enviadaEm).localeCompare(String(a.enviadaEm)));
-}
-async function marcarMensagem(id, lida){
-  if (!ACESSO || ACESSO.papel !== 'admin') throw new Error('só o administrador');
-  await setDoc(doc(db, 'mensagens', id), { lida: !!lida }, { merge: true });
-}
-async function apagarMensagem(id){
-  if (!ACESSO || ACESSO.papel !== 'admin') throw new Error('só o administrador');
-  await deleteDoc(doc(db, 'mensagens', id));
+async function marcarLidas(ids){ for (const id of ids || []) await setDoc(doc(db, 'mensagens', id), { lida: true }, { merge: true }); }
+async function apagarConversa(conversa){
+  if (!ehAdm()) throw new Error('só o administrador');
+  const s = await getDocs(query(collection(db, 'mensagens'), where('conversa', '==', conversa)));
+  for (const d of s.docs) await deleteDoc(d.ref);
 }
 async function sair(){
   LS_DADOS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
@@ -232,7 +236,7 @@ async function sair(){
   location.reload();
 }
 window.HubAuth = { lerDoc, gravarDoc, listarAcessos, salvarAcesso, removerAcesso, sair, gravarBook, lerBooks, gravarRazaoMes, lerRazaoMes,
-  cadastrarEmpresa, listarEmpresasCad, lerConfigEmpresa, enviarMensagem, listarMensagens, marcarMensagem, apagarMensagem,
+  cadastrarEmpresa, listarEmpresasCad, lerConfigEmpresa, enviarMensagem, ouvirMensagens, marcarLidas, apagarConversa,
   get podeBook(){ return podeBook(); },
   get telas(){ return telasDe(ACESSO); }, telasDe,
   get empresa(){ return EMP; }, get empresas(){ return empresasDe(ACESSO); }, empresasDe, get todasEmpresas(){ return todasEmp(); },
@@ -254,6 +258,7 @@ const DEMO_ACESSOS = [
 ];
 const dLer = (k, d) => { try { const v = localStorage.getItem('demoHub:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const dGrava = (k, v) => { try { localStorage.setItem('demoHub:' + k, JSON.stringify(v)); } catch (e) {} };
+const DEMO_OUV = [];   // quem está ouvindo as mensagens na demonstração
 if (DEMO){
   const soAdmin = () => { if (!ACESSO || ACESSO.papel !== 'admin') throw new Error('só o administrador publica'); };
   const indisponivel = async () => { throw new Error('não disponível na demonstração'); };
@@ -280,11 +285,17 @@ if (DEMO){
     lerBooks: async () => ({}), lerRazaoMes: async () => null, gravarBook: indisponivel, gravarRazaoMes: indisponivel,
     cadastrarEmpresa: indisponivel, listarEmpresasCad: async () => ({}), lerConfigEmpresa: async () => null,
     /* Fale conosco na demonstração: as mensagens ficam só neste navegador */
+    ouvirMensagens: (comoAdmin, cb) => {
+      const f = () => { const l = dLer('msgs', []), eu = emailDe(USER); cb(comoAdmin && ehAdm() ? l : l.filter(x => x.conversa === eu)); };
+      DEMO_OUV.push(f); f(); return () => { const i = DEMO_OUV.indexOf(f); if (i >= 0) DEMO_OUV.splice(i, 1); };
+    },
     enviarMensagem: async m => { const texto = String((m && m.texto) || '').trim(); if (!texto) throw new Error('escreva a mensagem');
-      const l = dLer('msgs', []); l.unshift({ id: Date.now().toString(36), email: emailDe(USER), nome: (ACESSO && ACESSO.nome) || '', empresa: m.empresa || '', assunto: m.assunto || '', texto, pagina: m.pagina || '', enviadaEm: new Date().toISOString(), lida: false }); dGrava('msgs', l); },
-    listarMensagens: async () => { soAdmin(); return dLer('msgs', []); },
-    marcarMensagem: async (id, lida) => { soAdmin(); dGrava('msgs', dLer('msgs', []).map(x => x.id === id ? Object.assign(x, { lida: !!lida }) : x)); },
-    apagarMensagem: async id => { soAdmin(); dGrava('msgs', dLer('msgs', []).filter(x => x.id !== id)); },
+      const audicon = !!(m.comoAdmin && ehAdm()), l = dLer('msgs', []);
+      l.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), conversa: audicon ? m.conversa : emailDe(USER), de: audicon ? 'audicon' : 'cliente', email: emailDe(USER), nome: (ACESSO && ACESSO.nome) || '',
+        empresa: m.empresa || '', pagina: m.pagina || '', texto, enviadaEm: new Date().toISOString(), lida: false });
+      dGrava('msgs', l); DEMO_OUV.forEach(f => f()); },
+    marcarLidas: async ids => { dGrava('msgs', dLer('msgs', []).map(x => ids.indexOf(x.id) >= 0 ? Object.assign(x, { lida: true }) : x)); DEMO_OUV.forEach(f => f()); },
+    apagarConversa: async c => { soAdmin(); dGrava('msgs', dLer('msgs', []).filter(x => x.conversa !== c)); DEMO_OUV.forEach(f => f()); },
     sair: async () => {
       /* apaga tudo o que o visitante mudou (chaves "emp:demo:...") e volta para a tela de entrada */
       const pref = 'emp:demo:', ks = [];
