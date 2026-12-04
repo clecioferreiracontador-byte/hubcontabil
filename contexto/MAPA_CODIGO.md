@@ -75,4 +75,6 @@ DAPI (MG): `lerDapi(texto, nome)` lê o “Rascunho da Apuração do DAPI” (qu
 ## Dados persistidos
 - localStorage (com prefixo `emp:<id>:` fora da NHD): `aud-sankhya-v1` (relatórios por mês), `aud-controles-book-v1` (abas de controle do Book), `aud-folha-landix-v1` (Book e TXT da folha da Landix), `aud-hub-suportes` / `aud-hub-suportes-hist` (suportes para o Book), `aud-hub-mes` (mês do Book), `nhdDashBase` (base local do admin).
 - IndexedDB `HubDB`: `balancete:aaaa-mm` → `{contas:{conta:{desc,sa,d,c,sf}}, book:{conta:{obs,...}}, red}`; `razao`.
+- `HubDB.completarComRazao(meses, info?)` (hub-db.js): cria no `balancete:aaaa-mm` as contas que só estão no razão do mês (`auto:'razao'`, lista em `contasNovas`), com as contas-mãe somadas. É chamada por `gravarRazao` (que devolve `novas`), `removerRazaoMeses` e `limparRazao` (que desfazem), `importarBalancete` (book.html) e `balanceteParaBook` (index.html). No Book, `msgContasNovas(nv)` avisa e `descConta` mostra a etiqueta `.tag-nova`.
+- Contas novas por painel: bancos `razaoDoBook` (completa o razão em cache do mesmo mês), tributos `incluirContasNovas` (2.1.15.xxxx; `dados.ignoradas`), folhaldx `calcular` e controles `calcular` (filtro por prefixo aceita movimento com saldo zero).
 - Firestore: `acessos/<email>`, `dados/{base,agenda,vendas}` (NHD), `empresas/<id>/dados/*`, `book/*`.

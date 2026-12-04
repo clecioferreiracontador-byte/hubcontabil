@@ -220,6 +220,7 @@ a.lnk-conc{color:var(--aud-primary);font-weight:700;text-decoration:underline do
 a.lnk-conc:hover{color:var(--aud-secondary)}
 a.lnk-lanc{color:inherit;text-decoration:none;cursor:pointer}
 a.lnk-lanc:hover{color:var(--aud-primary);text-decoration:underline}
+.tag-nova{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid var(--aud-primary);border-radius:8px;font-size:10px;color:var(--aud-primary);white-space:nowrap}
 tr.grp0 td{background:#0C182B;color:#fff;font-weight:700}
 tr.grp0 td .dsc{color:#CD9A56}
 /* diferença zerada: bolinha verde com check, como no Book original */
@@ -285,7 +286,7 @@ table.bk td.mes-res{font-size:.62rem}
 .auto{font-size:.72rem;color:var(--aud-gray-500)}
 </style>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
-<script src="hub-db.js?v=4"></script>
+<script src="hub-db.js?v=5"></script>
 <script src="recolher.js?v=1"></script>
 <script src="mes-hub.js?v=3"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
@@ -490,8 +491,11 @@ async function importarBalancete(f){
     res.origem = f.name;
     if (res.red && Object.keys(res.red).length) lsSet('aud-book-red', res.red);
     await HubDB.setMeta('balancete:' + res.mes, res);
+    // contas que só estão no razão do mês (criadas depois deste balancete) voltam a entrar
+    const nv = await HubDB.completarComRazao([res.mes]);
     mesAtual = res.mes; salvarPref();
     msg(`“${esc(f.name)}”: ${Object.keys(res.contas).length} contas de ${mesLbl(res.mes)}${res.book ? ', com as observações do Book' : ''}${res.saldosDe ? ' (saldos da ' + res.saldosDe + ')' : ''}.`, 'ok');
+    msgContasNovas(nv);
     await atualizarListas(); await carregarMes();
   } catch(e){ msg('Erro ao importar “' + esc(f.name) + '”: ' + esc(e.message), 'err'); }
 }
@@ -624,12 +628,17 @@ async function importarRazao(files){
       const primeiro = linhas.map(l => l.mes).sort()[0];
       const r = await HubDB.gravarRazao(linhas, { [primeiro]: saTot }, desc, f.name);
       msg(`Razão “${esc(f.name)}”: ${r.linhas.toLocaleString('pt-BR')} lançamentos de ${r.contas} conta(s) em ${r.meses.map(mesLbl).join(', ')}.`, 'ok');
+      msgContasNovas(r.novas);
     } catch(e){ msg('Erro ao importar o razão “' + esc(f.name) + '”: ' + esc(e.message), 'err'); }
     aviso.remove();
   }
   await atualizarListas(); await carregarMes();
 }
 
+// contas do razão que não existiam no balancete do mês: o HubDB já as criou no balancete (todos os painéis leem dele)
+function msgContasNovas(nv){
+  Object.keys(nv || {}).sort().forEach(m => msg(`<b>${nv[m].length} conta(s) nova(s)</b> em ${mesLbl(m)}, criada(s) a partir do razão com o saldo atualizado: ${nv[m].map(esc).join(', ')}. Elas já aparecem no Book e nos painéis.`, 'ok'));
+}
 // ===================== dados do mês =====================
 function suportes(){ return lsGet(LS_SUP, {}); }
 // suporte de um painel para a data-base do mês: o publicado agora ou o do histórico por mês (mes-hub.js), assim a
@@ -939,7 +948,7 @@ function abrirPainelConta(c){
 }
 // nome da conta: clicar abre os lançamentos do razão (no modo só visualização fica só o texto)
 function descConta(l){
-  return `<a href="#" class="lnk-lanc" title="Ver os lançamentos do razão desta conta" onclick="verLanc('${l.conta}');return false">${esc(l.c.desc)}</a>`;
+  return `<a href="#" class="lnk-lanc" title="Ver os lançamentos do razão desta conta" onclick="verLanc('${l.conta}');return false">${esc(l.c.desc)}</a>` + (l.c.auto === 'razao' ? ' <span class="tag-nova" title="Conta que não estava no balancete importado: criada a partir do razão (saldo anterior do mês anterior + movimento do razão)">nova · do razão</span>' : '');
 }
 function celConta(c){
   const p = LEITURA ? '' : painelDaConta(c);

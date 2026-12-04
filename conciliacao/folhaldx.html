@@ -113,7 +113,7 @@ tr.det>td{background:#FBFBFC;padding:10px 12px}
 td.cas{color:var(--aud-gray-500)}
 </style>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
-<script src="hub-db.js?v=4"></script>
+<script src="hub-db.js?v=5"></script>
 <script src="recolher.js?v=1"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-folha-landix-v1">
 </script>
@@ -423,7 +423,7 @@ async function calcular(){
   for (const tipo of ['pessoal', 'prev', 'trib']){
     const por = {};
     D.book.secoes.filter(s => s.aba === tipo).forEach(s => { const p = por[s.conta] = por[s.conta] || { titulos: [], origem: s.origem, linhas: [] }; p.titulos.push(s.titulo); p.linhas = p.linhas.concat(s.linhas); });
-    if (BAL) Object.keys(BAL).filter(c => naGrupo(c, tipo) && c.split('.').length >= 5 && !por[c] && Math.abs(BAL[c].sf) >= 0.005).forEach(c => { por[c] = { titulos: [], linhas: [], semBloco: true }; });
+    if (BAL) Object.keys(BAL).filter(c => naGrupo(c, tipo) && c.split('.').length >= 5 && !por[c] && (Math.abs(BAL[c].sf) >= 0.005 || Math.abs(BAL[c].d || 0) >= 0.005 || Math.abs(BAL[c].c || 0) >= 0.005)).forEach(c => { por[c] = { titulos: [], linhas: [], semBloco: true }; });
     for (const c of Object.keys(por).sort()){
       if (FORA.includes(c)) continue;
       const p = por[c], L = p.linhas.filter(l => l.data <= fim);
@@ -436,7 +436,7 @@ async function calcular(){
   // provisões de férias e 13º
   const P = D.book.prov, porP = {};
   if (P) P.linhas.forEach(l => { const p = porP[l.conta] = porP[l.conta] || { descs: [], linhas: [] }; p.descs.push(l.desc); p.linhas.push(l); });
-  if (BAL) Object.keys(BAL).filter(c => naGrupo(c, 'prov') && c.split('.').length >= 5 && !porP[c] && Math.abs(BAL[c].sf) >= 0.005).forEach(c => { porP[c] = { descs: [], linhas: [], semBloco: true }; });
+  if (BAL) Object.keys(BAL).filter(c => naGrupo(c, 'prov') && c.split('.').length >= 5 && !porP[c] && (Math.abs(BAL[c].sf) >= 0.005 || Math.abs(BAL[c].d || 0) >= 0.005 || Math.abs(BAL[c].c || 0) >= 0.005)).forEach(c => { porP[c] = { descs: [], linhas: [], semBloco: true }; });
   const ant = mesAnt(mes);
   for (const c of Object.keys(porP).sort()){
     const p = porP[c];

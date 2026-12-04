@@ -180,7 +180,7 @@ tr.clickable{cursor:pointer}
 </style>
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
-<script src="hub-db.js?v=4"></script>
+<script src="hub-db.js?v=5"></script>
 <script src="recolher.js?v=1"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-bancos-dados-v1,aud-bancos-revisao-v1,aud-bancos-mapa-v1,aud-bancos-cfg-v1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
@@ -406,22 +406,34 @@ async function saldosDoBook(){
   const faltam = Object.values(razao).filter(C => C.semSaldo && C.linhas.length).map(C => C.conta);
   if (faltam.length) msg('Sem saldo anterior para ' + faltam.join(', ') + ': importe o balancete do mês no Book de conciliação.', 'warn');
 }
-// sem razão neste painel: usa o razão e o balancete importados no Book de conciliação (contas de caixa, bancos e aplicações)
+// sem razão neste painel: usa o razão e o balancete importados no Book de conciliação (contas de caixa, bancos e aplicações).
+// Com o razão já carregado (do mesmo mês), as contas que aparecem no Book e ainda não estão aqui (conta nova, criada
+// depois do fechamento anterior) entram sozinhas, com o saldo anterior do balancete e os lançamentos do razão.
 async function razaoDoBook(){
-  if (Object.keys(razao).length || !window.HubDB) return false;
+  if (!window.HubDB) return false;
   let info = null; try { info = await HubDB.getMeta('razao'); } catch(e){}
-  if (!info || !info.agg) return false;
-  const meses = Object.keys(info.agg).sort(); if (!meses.length) return false;
-  const mHub = window.mesDoHub ? mesDoHub() : '', m = meses.includes(mHub) ? mHub : meses[meses.length - 1];
-  const contas = Object.keys(info.agg[m] || {}).filter(ehContaBanco); if (!contas.length) return false;
+  const mHub = window.mesDoHub ? mesDoHub() : '';
+  const meses = info && info.agg ? Object.keys(info.agg).sort() : [];
+  const m = meses.includes(mHub) ? mHub : (meses[meses.length - 1] || mHub); if (!m) return false;
+  const vazio = !Object.keys(razao).length;
+  if (!vazio){
+    // só completa se o razão daqui é do mesmo mês
+    const mesesAqui = [...new Set(Object.values(razao).flatMap(C => (C.linhas || []).map(l => String(l.data).slice(0, 7))))];
+    if (mesesAqui.length && !mesesAqui.includes(m)) return false;
+  }
   let b = null; try { b = await HubDB.getMeta('balancete:' + m); } catch(e){}
+  const B = b && b.contas ? b.contas : {}, temFilha = c => Object.keys(B).some(o => o.indexOf(c + '.') === 0);
+  const doBal = Object.keys(B).filter(c => ehContaBanco(c) && c.split('.').length >= 4 && !temFilha(c) && [B[c].sa, B[c].d, B[c].c, B[c].sf].some(v => Math.abs(+v || 0) >= 0.005));
+  const contas = [...new Set(Object.keys((info && info.agg && info.agg[m]) || {}).filter(ehContaBanco).concat(doBal))].filter(c => vazio || !razao[c]).sort();
+  if (!contas.length) return false;
   for (const c of contas){
     let L = []; try { L = await HubDB.lancamentosConta(c, [m]); } catch(e){}
-    const sa = b && b.contas && b.contas[c] ? b.contas[c].sa : ((info.saldoAnt || {})[m] || {})[c];
-    razao[c] = { conta: c, desc: ((info.desc || {})[c]) || (b && b.contas && b.contas[c] ? b.contas[c].desc : ''), saldoAnt: isNaN(sa) || sa === undefined ? 0 : r2(sa), semSaldo: isNaN(sa) || sa === undefined, arquivo: 'Book de conciliação (' + m.slice(5) + '/' + m.slice(0, 4) + ')', doBook: true,
+    const sa = B[c] ? B[c].sa : (((info && info.saldoAnt) || {})[m] || {})[c];
+    razao[c] = { conta: c, desc: ((info && info.desc) || {})[c] || (B[c] ? B[c].desc : ''), saldoAnt: isNaN(sa) || sa === undefined ? 0 : r2(sa), semSaldo: isNaN(sa) || sa === undefined, arquivo: 'Book de conciliação (' + m.slice(5) + '/' + m.slice(0, 4) + ')', doBook: true,
       linhas: L.map(l => ({ id: uid('r'), data: l.data, hist: l.hist, doc: l.doc || '', cp: l.cp || '', deb: l.deb || 0, cred: l.cred || 0, valor: r2((l.deb || 0) - (l.cred || 0)) })) };
   }
-  msg('Razão de ' + m.slice(5) + '/' + m.slice(0, 4) + ' carregado do Book de conciliação: ' + contas.length + ' conta(s) de caixa, bancos e aplicações.', 'ok');
+  msg(vazio ? 'Razão de ' + m.slice(5) + '/' + m.slice(0, 4) + ' carregado do Book de conciliação: ' + contas.length + ' conta(s) de caixa, bancos e aplicações.'
+    : contas.length + ' conta(s) nova(s) de caixa, bancos e aplicações vinda(s) do Book de ' + m.slice(5) + '/' + m.slice(0, 4) + ': ' + contas.join(', ') + '.', 'ok');
   return true;
 }
 

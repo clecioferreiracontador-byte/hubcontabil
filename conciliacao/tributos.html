@@ -233,7 +233,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 .auto{font-size:.72rem;color:var(--aud-gray-500)}
 </style>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
-<script src="hub-db.js?v=4"></script>
+<script src="hub-db.js?v=5"></script>
 <style>
 tr.depois td{opacity:.5}
 #lancBody tr.baixado td{background:#E6F4EA}
@@ -626,6 +626,7 @@ function renderMensal(){
 async function render(){
   await sincronizarRazao();
   await carregarMeses(); await carregarBal(mesAtual);
+  if (incluirContasNovas()){ await sincronizarRazao(); }
   const fim = fimMes(mesAtual), ini = mesAtual + '-01', cb = c => balMes && balMes.contas ? balMes.contas[c] : null;
   const sup = {}, T = { ctl: 0, cont: 0 }; let nOk = 0, nDiv = 0;
   $('confBody').innerHTML = dados.contas.map(ct => {
@@ -655,6 +656,24 @@ async function render(){
     .map(([t, v]) => `<div class="kpi"><div class="t">${t}</div><div class="v">${v}</div></div>`).join('');
   const s = lsGet(LS_SUP, {}); Object.keys(s).forEach(k => { if (s[k].fonte === FONTE) delete s[k]; }); Object.assign(s, sup); lsSet(LS_SUP, s);
   renderContas(); renderLanc(); renderMensal();
+}
+// conta de tributos (2.1.15.xxxx) que aparece no balancete do mês e não está no controle (criada depois do
+// fechamento anterior): entra sozinha, com o nome do balancete; o razão do Book traz os lançamentos dela.
+// Contas removidas à mão (Remover) não voltam.
+function incluirContasNovas(){
+  if (!balMes || !balMes.contas) return 0;
+  const tem = new Set(dados.contas.map(c => c.conta)), ign = new Set(dados.ignoradas || []), B = balMes.contas;
+  const novas = Object.keys(B).filter(c => /^2\.1\.15\.\d{4}$/.test(c) && !tem.has(c) && !ign.has(c) && !FORA_PIS_COFINS.includes(c)
+    && [B[c].sa, B[c].d, B[c].c, B[c].sf].some(v => Math.abs(+v || 0) >= 0.005));
+  if (!novas.length) return 0;
+  // saldo anterior do balancete vira o lançamento de abertura (no último dia do mês anterior)
+  const [y, mm] = mesAtual.split('-').map(Number), dAnt = new Date(y, mm - 1, 0), fimAnt = dAnt.getFullYear() + '-' + String(dAnt.getMonth() + 1).padStart(2, '0') + '-' + String(dAnt.getDate()).padStart(2, '0');
+  novas.forEach(c => dados.contas.push({ conta: c, nome: (B[c].desc || c).trim(), auto: true,
+    itens: Math.abs(+B[c].sa || 0) >= 0.005 ? [{ id: uid(), data: fimAnt, desc: 'Saldo anterior (balancete de ' + mesLbl(mesAtual) + ')', valor: r2(B[c].sa), status: '', origem: 'saldo' }] : [] }));
+  dados.contas.sort((a, b) => a.conta.localeCompare(b.conta, 'pt', { numeric: true }));
+  salvar();
+  msg('Conta(s) nova(s) de tributos incluída(s) a partir do balancete de ' + mesLbl(mesAtual) + ': ' + novas.map(c => esc(c + ' ' + (B[c].desc || ''))).join(' · ') + '. O saldo anterior veio do balancete e os lançamentos vêm do razão do Book.', 'ok');
+  return novas.length;
 }
 function verConta(c){ $('fConta').value = c; window.abrirEtapa && abrirEtapa('lanc'); renderLanc(); }
 
@@ -755,9 +774,11 @@ function setConta(i, k, v){ const c = dados.contas[i]; if (!c) return; v = v.tri
 function novaConta(){ const c = (prompt('Conta contábil (ex.: 2.1.15.1010)') || '').trim(); if (!/^\d\.\d\.\d{2}\.\d{4}$/.test(c) || contaDe(c)) return;
   if (FORA_PIS_COFINS.includes(c)){ alert('A conta ' + c + ' é conciliada em outro painel (' + PAINEL_FORA(c) + ').'); return; }
   const b = balMes && balMes.contas && balMes.contas[c]; const n = (prompt('Nome do tributo', b ? b.desc : '') || '').trim() || c;
+  dados.ignoradas = (dados.ignoradas || []).filter(x => x !== c);
   dados.contas.push({ conta: c, nome: n, itens: [] }); salvar(); render(); }
 function tirarConta(i){ const c = dados.contas[i]; if (!c) return;
   if (!confirm('Remover a conta ' + c.conta + (c.itens.length ? ' e os ' + c.itens.length + ' lançamentos dela' : '') + '?')) return;
+  dados.ignoradas = [...new Set((dados.ignoradas || []).concat(c.conta))];   // não volta sozinha pelo balancete
   dados.contas.splice(i, 1); salvar(); render(); }
 
 window.focoConta = function(c){ if (c && contaDe(c)) verConta(c); else window.abrirEtapa && abrirEtapa('conferencia'); };

@@ -114,7 +114,7 @@ tr.det>td{background:#FBFBFC;padding:10px 12px}
 td.cas{color:var(--aud-gray-500)}
 </style>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
-<script src="hub-db.js?v=4"></script>
+<script src="hub-db.js?v=5"></script>
 <script src="recolher.js?v=1"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-controles-book-v1">
 </script>
@@ -405,7 +405,7 @@ async function calcular(){
   for (const tipo of ['prov', 'antec']){
     const por = {};
     D.secoes.filter(s => s.aba === tipo).forEach(s => { const p = por[s.conta] = por[s.conta] || { titulos: [], linhas: [] }; p.titulos.push(s.titulo); p.linhas = p.linhas.concat(s.linhas); });
-    if (tipo === 'antec' && BAL) Object.keys(BAL).filter(c => c.indexOf(PREF_ANTEC) === 0 && c.split('.').length >= 5 && !por[c] && Math.abs(BAL[c].sf) >= 0.005).forEach(c => { por[c] = { titulos: [], linhas: [], semBloco: true }; });
+    if (tipo === 'antec' && BAL) Object.keys(BAL).filter(c => c.indexOf(PREF_ANTEC) === 0 && c.split('.').length >= 5 && !por[c] && (Math.abs(BAL[c].sf) >= 0.005 || Math.abs(BAL[c].d || 0) >= 0.005 || Math.abs(BAL[c].c || 0) >= 0.005)).forEach(c => { por[c] = { titulos: [], linhas: [], semBloco: true }; });
     for (const c of Object.keys(por).sort()){
       const p = por[c], L = p.linhas.filter(l => l.data <= fim);
       out[tipo === 'prov' ? 'provisoes' : 'antecipadas'].push(await linhaConta({ aba: tipo, contas: c, nome: p.titulos[0] ? p.titulos[0].replace(/^\d+\s*-\s*/, '') : descConta(c),

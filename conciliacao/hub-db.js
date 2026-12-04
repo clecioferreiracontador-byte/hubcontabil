@@ -45,7 +45,40 @@
     Object.assign(info.desc, desc || {});
     info.arquivos = info.arquivos.filter(a => a.nome !== arquivo).concat([{ nome: arquivo, meses, contas: contas.size, linhas: linhas.length, em: new Date().toISOString() }]);
     await setMeta('razao', info);
-    return { meses, contas: contas.size, linhas: linhas.length };
+    const novas = await completarComRazao(meses, info);
+    return { meses, contas: contas.size, linhas: linhas.length, novas };
+  }
+  // Conta que aparece no razão do mês mas não existe no balancete guardado do mesmo mês (conta criada depois
+  // do fechamento anterior): entra no balancete com saldo anterior = saldo final do mês anterior (ou o "Saldo
+  // anterior" do razão), débito/crédito do razão e saldo final calculado. As contas-mãe que já estão no
+  // balancete recebem o mesmo valor, para os totais baterem. As contas criadas assim ficam marcadas
+  // (auto: 'razao') e são refeitas a cada importação; um balancete importado depois substitui tudo.
+  const r2 = v => Math.round((+v || 0) * 100) / 100;
+  const mesAnt = m => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const ehFolha = c => /^\d(\.\d+){3,}$/.test(c);
+  async function completarComRazao(meses, info){
+    info = info || await getMeta('razao');
+    const novas = {};
+    if (!info || !info.agg) return novas;
+    for (const m of meses || Object.keys(info.agg)){
+      const agg = info.agg[m] || {};
+      const bal = await getMeta('balancete:' + m); if (!bal || !bal.contas) continue;
+      const C = bal.contas, maes = c => Object.keys(C).filter(k => !C[k].auto && c.indexOf(k + '.') === 0);
+      const mexe = (c, x, s) => maes(c).forEach(k => { ['sa', 'd', 'c', 'sf'].forEach(f => { C[k][f] = r2((+C[k][f] || 0) + s * x[f]); }); });
+      // desfaz as contas criadas numa importação anterior do razão
+      const tinha = Object.keys(C).filter(c => C[c].auto === 'razao');
+      tinha.forEach(c => { mexe(c, C[c], -1); delete C[c]; });
+      const ant = await getMeta('balancete:' + mesAnt(m)), sa0 = (info.saldoAnt && info.saldoAnt[m]) || {};
+      const lista = Object.keys(agg).filter(c => ehFolha(c) && !C[c] && !Object.keys(C).some(k => k.indexOf(c + '.') === 0));
+      lista.forEach(c => {
+        const a = agg[c], sa = ant && ant.contas && ant.contas[c] ? +ant.contas[c].sf || 0 : (+sa0[c] || 0);
+        const x = { desc: (info.desc && info.desc[c]) || (ant && ant.contas && ant.contas[c] && ant.contas[c].desc) || '', sa: r2(sa), d: r2(a.d), c: r2(a.c), sf: r2(sa + a.d - a.c), auto: 'razao' };
+        C[c] = x; mexe(c, x, 1);
+      });
+      if (lista.length) novas[m] = lista;
+      if (lista.length || tinha.length){ if (lista.length) bal.contasNovas = lista; else delete bal.contasNovas; await setMeta('balancete:' + m, bal); }
+    }
+    return novas;
   }
   async function lancamentos(meses, filtro){
     const d = await db(); const ix = d.transaction('lanc').objectStore('lanc').index('mes'); const out = [];
@@ -66,7 +99,8 @@
     meses.forEach(m => { delete info.agg[m]; delete info.saldoAnt[m]; });
     info.arquivos = (info.arquivos || []).map(a => Object.assign({}, a, { meses: (a.meses || []).filter(m => !meses.includes(m)) })).filter(a => a.meses.length);
     if (!Object.keys(info.agg).length) await delMeta('razao'); else await setMeta('razao', info);
+    await completarComRazao(meses, info);   // tira dos balancetes as contas que só existiam nesse razão
   }
-  async function limparRazao(){ const d = await db(); const t = d.transaction('lanc', 'readwrite'); t.objectStore('lanc').clear(); await fim(t); await delMeta('razao'); }
-  window.HubDB = { getMeta, setMeta, delMeta, metaKeys, gravarRazao, lancamentos, lancamentosConta, limparRazao, removerRazaoMeses };
+  async function limparRazao(){ const d = await db(); const t = d.transaction('lanc', 'readwrite'); t.objectStore('lanc').clear(); await fim(t); const info = await getMeta('razao'); await delMeta('razao'); if (info) await completarComRazao(Object.keys(info.agg || {}), { agg: {} }); }
+  window.HubDB = { getMeta, setMeta, delMeta, metaKeys, gravarRazao, completarComRazao, lancamentos, lancamentosConta, limparRazao, removerRazaoMeses };
 })();
