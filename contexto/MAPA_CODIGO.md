@@ -2,6 +2,8 @@
 
 Busque pelo nome da função ou pelo marcador; não use número de linha.
 
+
+Menu lateral recolhido (index.html): `sbMini(forcar)` alterna `body.sb-mini` (CSS só acima de 860px) e põe o nome da tela no `title` dos itens que não têm um (`data-sbt`). Lido no início, logo depois de `initSbSecoes()`, pela chave `hubSbMini`.
 ## index.html (painel)
 | Onde | O que faz | Funções / IDs |
 |---|---|---|
