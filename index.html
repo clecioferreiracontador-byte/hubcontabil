@@ -622,13 +622,12 @@ body.rel-open{overflow:hidden}
   .ov-ano .ksub{font-size:10px}
   .ov-dica{display:block;font-size:10px;color:var(--gray);margin:0 0 5px}
   #ovKPIs{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
-  #ovKPIs .kcard{cursor:pointer;padding:7px 6px 6px;border-radius:8px;display:flex;flex-direction:column;text-align:center;-webkit-tap-highlight-color:transparent}
+  #ovKPIs .kcard{padding:7px 6px 6px;border-radius:8px;display:flex;flex-direction:column;text-align:center}
   #ovKPIs .klbl{font-size:8px;line-height:1.15;letter-spacing:.03em;margin-bottom:3px;min-height:18px;display:flex;align-items:center;justify-content:center}
   #ovKPIs .kmeta{order:1;flex-direction:column;align-items:center;gap:0}
   #ovKPIs .kpct{font-size:14.5px;line-height:1.1}
   #ovKPIs .ksub{display:none}
-  #ovKPIs .kval{display:none;order:2;font-size:11px;margin:4px 0 0;padding-top:3px;border-top:1px solid var(--bdr);white-space:nowrap}
-  #ovKPIs .kcard.k-ab .kval{display:block}
+  #ovKPIs .kval{order:2;font-size:11px;margin:4px 0 0;padding-top:3px;border-top:1px solid var(--bdr);white-space:nowrap}
 }
 .tb-logo.emp-logo-troca{cursor:pointer}
 /* celular: topo só com as logos (o nome e o CNPJ saem; a troca de empresa fica na logo) */
@@ -752,7 +751,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <div class="psub" id="ovSub">Resumo executivo · Jan–Jul 2026 · s/ Rec. Líquida</div>
   </div>
   <div class="ov-ano" id="ovAno"></div>
-  <div class="ov-dica">Resumo do período · toque no card para ver o valor</div>
+  <div class="ov-dica">Resumo do período</div>
   <div class="krow" id="ovKPIs"></div>
   <div class="crow two">
     <div class="cc">
@@ -4135,8 +4134,6 @@ async function admSalvarToken(){
 }
 function admEsquecerToken(){try{localStorage.removeItem('nhdGhToken');}catch(e){}document.getElementById('admTk').value='';admMsg('admMsgT','Token esquecido neste navegador.','ok');}
 // KPIs da barra lateral calculados da base carregada (acumulado do ano)
-/* celular: o card do resumo mostra só a % e abre o valor ao tocar */
-document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('#ovKPIs .kcard');if(c&&window.innerWidth<=860)c.classList.toggle('k-ab');});
 function updSkpi(){
   var n=numMeses||0,sm=function(k){var t=0;for(var i=0;i<n;i++)t+=(D[k]&&D[k][i])||0;return t;};
   var rb=sm('rb'),rl=sm('rl'),ll=sm('ll'),eb=sm('eb'),mb=sm('mb'),pc=function(a,b){return b?(a/b*100).toFixed(1).replace('.',',')+'%':'—';};
