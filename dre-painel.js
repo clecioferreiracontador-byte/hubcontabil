@@ -158,11 +158,6 @@ function renderRaz(){
     '<div class="dp-fil">'+
       '<select id="dpFConta" onchange="DrePainel.f(\'conta\',this.value)"><option value="">Todas as contas ('+cs.length+')</option>'+cs.map(function(c){return '<option value="'+c+'"'+(F.conta===c?' selected':'')+'>'+esc(c+' '+(P.desc[c]||CONTA_NOMES[c]||''))+' ('+porC[c]+')</option>';}).join('')+'</select>'+
       '<input type="search" placeholder="Filtrar histórico, lote, conta ou valor" value="'+esc(F.txt)+'" oninput="DrePainel.f(\'txt\',this.value)">'+
-    '</div><div class="dp-fil">'+
-      '<label>De <input type="date" value="'+F.de+'" onchange="DrePainel.f(\'de\',this.value)"></label>'+
-      '<label>Até <input type="date" value="'+F.ate+'" onchange="DrePainel.f(\'ate\',this.value)"></label>'+
-      '<label>Valor de <input type="text" inputmode="decimal" placeholder="0,00" value="'+esc(F.vmin)+'" oninput="DrePainel.f(\'vmin\',this.value)"></label>'+
-      '<label>até <input type="text" inputmode="decimal" placeholder="0,00" value="'+esc(F.vmax)+'" oninput="DrePainel.f(\'vmax\',this.value)"></label>'+
     '</div><div class="dp-fil dp-fil2"><span class="dp-seg"><button type="button" class="'+(F.ord==='data'?'on':'')+'" onclick="DrePainel.f(\'ord\',\'data\')">Por data</button><button type="button" class="'+(F.ord==='valor'?'on':'')+'" onclick="DrePainel.f(\'ord\',\'valor\')">Maiores valores</button></span>'+
       '<button type="button" class="dp-bt" onclick="DrePainel.limpar()">Limpar filtros</button><button type="button" class="dp-bt" onclick="DrePainel.excel()">Excel</button></div>'+
     '<div id="dpResumo"></div><div class="dp-tab" id="dpTab"></div>';
