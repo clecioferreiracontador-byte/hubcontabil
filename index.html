@@ -609,6 +609,26 @@ body.rel-open{overflow:hidden}
   canvas{max-width:100%}
 }
 @media(max-width:360px){.krow,.avc,.idx-grid{grid-template-columns:minmax(0,1fr)}}
+/* Visão Geral: KPIs do ano e dica só no celular */
+.ov-ano,.ov-dica{display:none}
+@media(max-width:860px){
+  .sidebar .ssec{display:none!important}            /* sem os títulos (Análise, Área técnica, Exibição...) na barra do celular */
+  .ov-ano{display:block;margin:0 0 14px}
+  .ov-ano-t{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gray);margin-bottom:6px}
+  .ov-ano-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ov-ano .kcard{padding:9px 11px}
+  .ov-ano .kval{font-size:17px;margin:2px 0 3px}
+  .ov-ano .ksub{font-size:11px}
+  .ov-dica{display:block;font-size:11px;color:var(--gray);margin:0 0 6px}
+  #ovKPIs{gap:8px}
+  #ovKPIs .kcard{cursor:pointer;padding:9px 11px;display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
+  #ovKPIs .klbl{margin-bottom:3px}
+  #ovKPIs .kmeta{order:1;flex-direction:column;align-items:flex-start;gap:0}
+  #ovKPIs .kpct{font-size:21px;line-height:1.1}
+  #ovKPIs .ksub{font-size:10.5px}
+  #ovKPIs .kval{display:none;order:2;font-size:15px;margin:5px 0 0;padding-top:5px;border-top:1px solid var(--bdr)}
+  #ovKPIs .kcard.k-ab .kval{display:block}
+}
 .tb-logo.emp-logo-troca{cursor:pointer}
 /* celular: topo só com as logos (o nome e o CNPJ saem; a troca de empresa fica na logo) */
 @media(max-width:860px){#tbTitle,#tbSub,.topbar>.tb-div{display:none!important}.tb-logo{height:22px!important;max-width:110px}.tb-aud-logo{height:24px}}
@@ -730,6 +750,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <div class="ptitle">Visão Geral</div>
     <div class="psub" id="ovSub">Resumo executivo · Jan–Jul 2026 · s/ Rec. Líquida</div>
   </div>
+  <div class="ov-ano" id="ovAno"></div>
+  <div class="ov-dica">Resumo do período · toque no card para ver o valor</div>
   <div class="krow" id="ovKPIs"></div>
   <div class="crow two">
     <div class="cc">
@@ -4112,9 +4134,15 @@ async function admSalvarToken(){
 }
 function admEsquecerToken(){try{localStorage.removeItem('nhdGhToken');}catch(e){}document.getElementById('admTk').value='';admMsg('admMsgT','Token esquecido neste navegador.','ok');}
 // KPIs da barra lateral calculados da base carregada (acumulado do ano)
+/* celular: o card do resumo mostra só a % e abre o valor ao tocar */
+document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('#ovKPIs .kcard');if(c&&window.innerWidth<=860)c.classList.toggle('k-ab');});
 function updSkpi(){
   var n=numMeses||0,sm=function(k){var t=0;for(var i=0;i<n;i++)t+=(D[k]&&D[k][i])||0;return t;};
   var rb=sm('rb'),rl=sm('rl'),ll=sm('ll'),eb=sm('eb'),mb=sm('mb'),pc=function(a,b){return b?(a/b*100).toFixed(1).replace('.',',')+'%':'—';};
+  var oa=document.getElementById('ovAno');
+  if(oa){var k=function(l,val,sub,cl){return '<div class="kcard '+cl+'"><div class="klbl">'+l+'</div><div class="kval">'+val+'</div><div class="ksub">'+sub+'</div></div>';};
+    oa.innerHTML='<div class="ov-ano-t">KPIs do ano</div><div class="ov-ano-g">'+k('Receita Líquida',fmt(rl),pc(rl,rb)+' s/ Rec. Bruta','bl')+k('Lucro Líquido',fmt(ll),pc(ll,rl)+' s/ Rec. Líq.',ll<0?'rd':'gr')+
+      k('EBITDA',fmt(eb),pc(eb,rl)+' s/ Rec. Líq.','am')+k('Margem Bruta',pc(mb,rl),'s/ Rec. Líquida','gr')+'</div>';}
   var v=document.querySelectorAll('#skpiList .skpi');if(v.length<4)return;
   var put=function(el,val,sub){el.querySelector('.skpi-v').textContent=val;el.querySelector('.skpi-p').textContent=sub;};
   put(v[0],fmt(rl),pc(rl,rb)+' s/ Rec. Bruta');put(v[1],fmt(ll),pc(ll,rl)+' s/ Rec. Líquida');put(v[2],fmt(eb),pc(eb,rl)+' s/ Rec. Líquida');put(v[3],pc(mb,rl),'s/ Rec. Líquida');
