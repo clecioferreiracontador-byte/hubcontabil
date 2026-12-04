@@ -59,6 +59,9 @@ async function gravarDocEmp(emp, nome, obj){
 }
 async function listarEmpresasCad(){ const l = await lerDocEmp('_cadastro', 'lista'); return (l && l.empresas) || {}; }
 async function lerConfigEmpresa(id){ return lerDocEmp(id, 'config'); }
+/* dados cadastrais editáveis de qualquer empresa (inclusive as personalizadas): razão social, fantasia, CNPJ, regime, cidade */
+async function lerCadastroEmp(id){ return lerDocEmp(id, 'cadastro'); }
+async function gravarCadastroEmp(id, d){ return gravarDocEmp(id, 'cadastro', d); }
 async function cadastrarEmpresa(cfg){
   const id = String(cfg && cfg.id || '').trim();
   if (!/^[a-z0-9-]{2,30}$/.test(id)) throw new Error('identificador inválido (use letras minúsculas, números e hífen)');
@@ -69,7 +72,7 @@ async function cadastrarEmpresa(cfg){
   if (json.length > 900000) throw new Error('a configuração ficou grande demais (' + Math.round(json.length / 1024) + ' KB): use um logo menor');
   await gravarDocEmp(id, 'config', cfg);
   const lista = await listarEmpresasCad();
-  lista[id] = { id, nome: cfg.titulo, curto: cfg.curto || cfg.titulo, sub: cfg.sub || '', fantasia: cfg.fantasia || '', cnpj: cfg.cnpj || '', regime: cfg.regime || '', em: cfg.savedAt };
+  lista[id] = { id, nome: cfg.titulo, curto: cfg.curto || cfg.titulo, sub: cfg.sub || '', fantasia: cfg.fantasia || '', cnpj: cfg.cnpj || '', regime: cfg.regime || '', cidade: cfg.cidade || '', em: cfg.savedAt };
   await gravarDocEmp('_cadastro', 'lista', { empresas: lista, savedAt: cfg.savedAt });
   if (window.HubEmpresa) HubEmpresa.registrar(lista);
   return cfg;
@@ -236,7 +239,7 @@ async function sair(){
   location.reload();
 }
 window.HubAuth = { lerDoc, gravarDoc, listarAcessos, salvarAcesso, removerAcesso, sair, gravarBook, lerBooks, gravarRazaoMes, lerRazaoMes,
-  cadastrarEmpresa, listarEmpresasCad, lerConfigEmpresa, enviarMensagem, ouvirMensagens, marcarLidas, apagarConversa,
+  cadastrarEmpresa, listarEmpresasCad, lerConfigEmpresa, lerCadastroEmp, gravarCadastroEmp, enviarMensagem, ouvirMensagens, marcarLidas, apagarConversa,
   get podeBook(){ return podeBook(); },
   get telas(){ return telasDe(ACESSO); }, telasDe,
   get empresa(){ return EMP; }, get empresas(){ return empresasDe(ACESSO); }, empresasDe, get todasEmpresas(){ return todasEmp(); },
@@ -284,6 +287,7 @@ if (DEMO){
     },
     lerBooks: async () => ({}), lerRazaoMes: async () => null, gravarBook: indisponivel, gravarRazaoMes: indisponivel,
     cadastrarEmpresa: indisponivel, listarEmpresasCad: async () => ({}), lerConfigEmpresa: async () => null,
+    lerCadastroEmp: async id => dLer('cad:' + id, null), gravarCadastroEmp: async (id, d) => { soAdmin(); dGrava('cad:' + id, d); return d.savedAt; },
     /* Fale conosco na demonstração: as mensagens ficam só neste navegador */
     ouvirMensagens: (comoAdmin, cb) => {
       const f = () => { const l = dLer('msgs', []), eu = emailDe(USER); cb(comoAdmin && ehAdm() ? l : l.filter(x => x.conversa === eu)); };

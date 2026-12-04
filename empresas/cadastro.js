@@ -106,11 +106,7 @@
       '<div class="adm-top"><h3 id="cadTit">' + (editId ? 'Editar empresa' : 'Cadastrar empresa') + '</h3><button class="fs" onclick="fecharCadastro()">' + (pg ? '← Voltar às empresas' : '✕ Fechar') + '</button></div>' +
       '<p class="adm-note">Cadastre a empresa com o plano de contas ou o balancete do mês: o Hub sugere a classificação dos grupos para montar a DRE e o balanço, e o Book de conciliação já sai pronto. LALUR, mercado e as conciliações próprias ficam para a personalização.</p>' +
       '<h4>1 · Dados da empresa</h4><div class="adm-add">' +
-      '<label class="cad-c cad-l2">Razão social<input class="fs" id="cadNome" placeholder="ex.: Alfa Comércio de Alimentos Ltda" oninput="cadIdAuto()"></label>' +
-      '<label class="cad-c">Nome fantasia<input class="fs" id="cadFant" placeholder="ex.: Alfa Alimentos" oninput="cadIdAuto()"></label>' +
-      '<label class="cad-c">CNPJ<input class="fs" id="cadCnpj" placeholder="00.000.000/0000-00" inputmode="text" maxlength="18" oninput="cadCnpjMasc(this)"></label>' +
-      '<label class="cad-c">Regime tributário<select class="fs" id="cadRegime"><option value="">Selecione…</option>' + REGIMES.map(function(r){ return '<option>' + r + '</option>'; }).join('') + '</select></label>' +
-      '<label class="cad-c">Cidade / UF<input class="fs" id="cadSub" placeholder="ex.: Uberlândia MG"></label>' +
+      camposDados({}, true) +
       '<label class="cad-c">Nome curto no Hub<input class="fs" id="cadCurto" placeholder="ex.: Alfa" oninput="cadIdAuto()"></label>' +
       '<label class="cad-c">Identificador<input class="fs" id="cadId" placeholder="ex.: alfa"' + (editId ? ' disabled' : '') + '></label></div>' +
       '<h4>2 · Logo</h4><div class="adm-add"><input type="file" id="cadLogoIn" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display:none" onchange="cadLogo(this.files[0]);this.value=\'\'">' +
@@ -152,12 +148,67 @@
     try { l = await HubAuth.listarEmpresasCad(); } catch (e){ el.innerHTML = '<p class="adm-note">Não foi possível ler as empresas cadastradas: ' + esc(e.message) + '</p>'; }
     var L = HubEmpresa.lista || {}, ids = Object.keys(L).concat(Object.keys(l).filter(function(id){ return !L[id]; }));
     ids.sort(function(a, b){ return String((L[a] || l[a]).nome).localeCompare(String((L[b] || l[b]).nome), 'pt-BR'); });
-    el.innerHTML = '<div class="adm-scroll emp-lista"><table class="adm-t"><thead><tr><th>Empresa</th><th>CNPJ · cidade</th><th>Regime</th><th>Identificador</th><th>Origem</th><th>Cadastrada em</th><th></th></tr></thead><tbody>' +
-      ids.map(function(id){ var e = L[id] || l[id], cad = l[id], fixa = !cad && !(L[id] && L[id].dinamica);
-        return '<tr><td><b>' + esc(e.nome) + '</b>' + (cad && cad.fantasia && cad.fantasia !== e.nome ? '<br><span class="emp-fant">' + esc(cad.fantasia) + '</span>' : '') + '</td><td>' + esc(e.sub || (cad && cad.sub) || '') + '</td><td>' + esc((cad && cad.regime) || (e.regime) || '–') + '</td><td>' + esc(id) + '</td><td>' + (fixa ? 'Personalizada' : 'Cadastro do Hub') + '</td><td>' + (cad && cad.em ? new Date(cad.em).toLocaleDateString('pt-BR') : '–') + '</td><td style="white-space:nowrap;text-align:right">' +
-          (fixa ? '' : '<button class="fs" type="button" onclick="abrirCadastro(\'' + id + '\')">Editar</button> ') +
+    var D = {};
+    await Promise.all(ids.map(async function(id){ try { D[id] = await HubAuth.lerCadastroEmp(id); } catch (e) {} }));
+    EMP_DADOS = {};
+    el.innerHTML = '<div class="adm-scroll emp-lista"><table class="adm-t"><thead><tr><th>Empresa (razão social)</th><th>Nome fantasia</th><th>CNPJ</th><th>Cidade / UF</th><th>Regime</th><th>Origem</th><th>Cadastrada em</th><th></th></tr></thead><tbody>' +
+      ids.map(function(id){ var e = L[id] || l[id], cad = l[id], fixa = !cad && !(L[id] && L[id].dinamica), d = dadosDe(id, e, cad, D[id]);
+        EMP_DADOS[id] = d;
+        return '<tr><td><b>' + esc(d.razao) + '</b><br><span class="emp-fant">' + esc(id) + '</span></td><td>' + esc(d.fantasia || '–') + '</td><td style="white-space:nowrap">' + esc(d.cnpj || '–') + '</td><td>' + esc(d.cidade || '–') + '</td><td>' + esc(d.regime || '–') + '</td><td>' + (fixa ? 'Personalizada' : 'Cadastro do Hub') + '</td><td>' + (cad && cad.em ? new Date(cad.em).toLocaleDateString('pt-BR') : '–') + '</td><td style="white-space:nowrap;text-align:right">' +
+          '<button class="fs" type="button" onclick="' + (fixa ? 'abrirDados' : 'abrirCadastro') + '(\'' + id + '\')">Editar</button> ' +
           (HubEmpresa.id === id ? '<span class="emp-aberta">aberta</span>' : '<button class="fs" type="button" onclick="HubEmpresa.trocar(\'' + id + '\')">Abrir</button>') + '</td></tr>'; }).join('') +
       '</tbody></table></div>';
+  }
+  /* dados cadastrais de uma empresa: o que foi salvo em "cadastro" vale; senão o cadastro do Hub; senão o subtítulo ("CNPJ: x · cidade") */
+  var EMP_DADOS = {};
+  function dadosDe(id, e, cad, salvo){
+    var sub = (cad && cad.sub) || (window.HubEmpresa && HubEmpresa.id === id && window.CFG ? CFG.sub : '') || (e && e.sub) || '';
+    var m = /CNPJ:?\s*([0-9A-Za-z.\/-]{14,18})\s*(?:·\s*(.*))?/.exec(sub);
+    var d = { razao: (e && e.nome) || id, fantasia: (cad && cad.fantasia) || '', cnpj: (cad && cad.cnpj) || (m ? m[1] : ''), regime: (cad && cad.regime) || '',
+      cidade: (cad && cad.cidade) || (m ? (m[2] || '') : '') };
+    if (salvo) Object.keys(d).forEach(function(k){ if (salvo[k] !== undefined) d[k] = salvo[k]; });
+    return d;
+  }
+  /* empresa personalizada (NHD, Landix, Centerfrio...): edita só os dados cadastrais; o resto da configuração fica no código */
+  function abrirDados(id){
+    if (!window.IS_ADMIN || !$('empBox')) return;
+    if (!$('page-emp').classList.contains('active') && window.setPage) setPage('emp', $('cadNav'));
+    CAD = null;
+    var d = EMP_DADOS[id] || dadosDe(id, (HubEmpresa.lista || {})[id], null, null);
+    $('empBox').innerHTML = '<div class="adm-box cad-box emp-in"><div class="adm-top"><h3>Editar dados · ' + esc(d.razao) + '</h3><button class="fs" type="button" onclick="fecharCadastro()">← Voltar às empresas</button></div>' +
+      '<p class="adm-note">Empresa personalizada: aqui mudam só os dados cadastrais. Ao salvar, o CNPJ e a cidade passam a aparecer no topo do Hub dessa empresa.</p>' +
+      '<div class="adm-add">' + camposDados(d) + '</div>' +
+      '<div id="cadMsg" class="adm-note"></div><div class="adm-add"><button class="fs adm-pri" type="button" id="cadSalvar" onclick="salvarDados(\'' + id + '\')">Salvar alterações</button></div></div>';
+    window.scrollTo(0, 0);
+  }
+  function camposDados(d, comIdAuto){
+    var oi = comIdAuto ? ' oninput="cadIdAuto()"' : '';
+    return '<label class="cad-c cad-l2">Razão social<input class="fs" id="cadNome" placeholder="ex.: Alfa Comércio de Alimentos Ltda" value="' + esc(d.razao || '') + '"' + oi + '></label>' +
+      '<label class="cad-c">Nome fantasia<input class="fs" id="cadFant" placeholder="ex.: Alfa Alimentos" value="' + esc(d.fantasia || '') + '"' + oi + '></label>' +
+      '<label class="cad-c">CNPJ<input class="fs" id="cadCnpj" placeholder="00.000.000/0000-00" maxlength="18" value="' + esc(d.cnpj || '') + '" oninput="cadCnpjMasc(this)"></label>' +
+      '<label class="cad-c">Cidade / UF<input class="fs" id="cadSub" placeholder="ex.: Uberlândia MG" value="' + esc(d.cidade || '') + '"></label>' +
+      '<label class="cad-c">Regime tributário<select class="fs" id="cadRegime"><option value="">Selecione…</option>' + REGIMES.map(function(r){ return '<option' + (r === d.regime ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></label>';
+  }
+  async function salvarDados(id){
+    var d = { razao: $('cadNome').value.trim(), fantasia: $('cadFant').value.trim(), cnpj: $('cadCnpj').value.trim(), cidade: $('cadSub').value.trim(), regime: $('cadRegime').value, savedAt: new Date().toISOString() };
+    if (!d.razao){ cadMsg('Informe a razão social.', 'err'); return; }
+    if (d.cnpj && !cnpjValido(d.cnpj)){ cadMsg('CNPJ inválido: confira os números.', 'err'); $('cadCnpj').focus(); return; }
+    var b = $('cadSalvar'); b.disabled = true; cadMsg('Salvando…');
+    try {
+      await HubAuth.gravarCadastroEmp(id, d);
+      if (HubEmpresa.id === id) aplicarDados(d);
+      $('cadMsg').innerHTML = '✓ Dados de ' + esc(d.razao) + ' salvos.'; $('cadMsg').style.color = 'var(--green2)';
+    } catch (e){ cadMsg('⚠︎ ' + (e.code === 'permission-denied' ? 'o seu acesso não permite alterar empresas' : e.message), 'err'); }
+    b.disabled = false;
+  }
+  /* topo do Hub com o CNPJ e a cidade salvos (chamado ao abrir a empresa) */
+  function aplicarDados(d){
+    if (!d || !window.CFG) return;
+    var sub = [d.cnpj ? 'CNPJ: ' + d.cnpj : '', d.cidade].filter(Boolean).join(' · ');
+    if (sub){ CFG.sub = sub; var s = $('tbSub'); if (s) s.textContent = sub; }
+  }
+  async function carregarDadosEmp(){
+    try { if (window.HubAuth && HubAuth.lerCadastroEmp && window.HubEmpresa) aplicarDados(await HubAuth.lerCadastroEmp(HubEmpresa.id)); } catch (e) {}
   }
   /* ======================= página "Empresas" (empresas + usuários e acessos) ======================= */
   var EMP_TAB = 'emp';
@@ -324,6 +375,6 @@
   Object.assign(window, { HUB_TELAS: TELAS, aplicarTelas: aplicarTelas, protegerNavegacao: protegerNavegacao, checksTelas: checksTelas, rotTelas: rotTelas,
     admTelasAbrir: admTelasAbrir, admTelasMudou: admTelasMudou, telasDoForm: telasDoForm,
     empTab: empTab, abrirCadastro: abrirCadastro, fecharCadastro: fecharCadastro, cadIdAuto: cadIdAuto, cadCnpjMasc: cadCnpjMasc, cadLogo: cadLogo, mostrarLogo: mostrarLogo,
-    cadPlano: cadPlano, cadSugerir: cadSugerir, cadClassif: cadClassif, cadSalvar: cadSalvar, importarPendente: importarPendente });
+    abrirDados: abrirDados, salvarDados: salvarDados, carregarDadosEmp: carregarDadosEmp, cadPlano: cadPlano, cadSugerir: cadSugerir, cadClassif: cadClassif, cadSalvar: cadSalvar, importarPendente: importarPendente });
   Object.defineProperty(window, 'CAD', { get: function(){ return CAD; }, configurable: true });
 })();
