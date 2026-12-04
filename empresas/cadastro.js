@@ -52,7 +52,7 @@
     if (prox && prox.classList.contains('adm-telas-row')){ prox.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
     var a = (window.ADM_LISTA || []).filter(function(x){ return x.email === btn.dataset.email; })[0]; if (!a) return;
     var n = document.createElement('tr'); n.className = 'adm-telas-row';
-    n.innerHTML = '<td colspan="7" style="background:rgba(201,168,76,.05)"><div class="adm-note" style="margin-bottom:4px">Telas que <b>' + esc(a.email) + '</b> vê no Hub (vale para todas as empresas dela):</div>' +
+    n.innerHTML = '<td colspan="7" style="background:rgba(255,255,255,.03)"><div class="adm-note" style="margin-bottom:4px">Telas que <b>' + esc(a.email) + '</b> vê no Hub (vale para todas as empresas dela):</div>' +
       checksTelas(Array.isArray(a.telas) ? a.telas : null, ' data-email="' + esc(a.email) + '" onchange="admTelasMudou(this)"') + '</td>';
     tr.parentNode.insertBefore(n, tr.nextSibling); btn.setAttribute('aria-expanded', 'true');
   }
@@ -98,11 +98,12 @@
   }
   function abrirCadastro(editId){
     if (!window.IS_ADMIN) return;
+    if ($('empBox') && !$('page-emp').classList.contains('active') && window.setPage) setPage('emp', $('cadNav'));
     CAD = { contas: {}, cm: null, sug: null, logo: '', logoSeloClaro: false, editando: editId || '' };
-    var m = $('cadModal');
+    var pg = $('empBox'), m = pg || $('cadModal');
     var meses = (typeof MF !== 'undefined' ? MF : []).map(function(n, i){ return '<option value="' + i + '"' + (i === Math.max(0, new Date().getMonth() - 1) ? ' selected' : '') + '>' + n + '/' + window.DRE_ANO + '</option>'; }).join('');
-    m.innerHTML = '<div class="adm-box cad-box" role="dialog" aria-modal="true" aria-labelledby="cadTit">' +
-      '<div class="adm-top"><h3 id="cadTit">' + (editId ? 'Editar empresa' : 'Nova empresa') + '</h3><button class="fs" onclick="fecharCadastro()">✕ Fechar</button></div>' +
+    m.innerHTML = '<div class="adm-box cad-box' + (pg ? ' emp-in' : '') + '"' + (pg ? '' : ' role="dialog" aria-modal="true"') + ' aria-labelledby="cadTit">' +
+      '<div class="adm-top"><h3 id="cadTit">' + (editId ? 'Editar empresa' : 'Cadastrar empresa') + '</h3><button class="fs" onclick="fecharCadastro()">' + (pg ? '← Voltar às empresas' : '✕ Fechar') + '</button></div>' +
       '<p class="adm-note">Cadastre a empresa com o plano de contas ou o balancete do mês: o Hub sugere a classificação dos grupos para montar a DRE e o balanço, e o Book de conciliação já sai pronto. LALUR, mercado e as conciliações próprias ficam para a personalização.</p>' +
       '<h4>1 · Dados da empresa</h4><div class="adm-add">' +
       '<input class="fs" id="cadNome" placeholder="Nome (ex.: Alfa Comércio Ltda)" aria-label="Nome da empresa" oninput="cadIdAuto()">' +
@@ -121,25 +122,50 @@
       '<div id="cadClass"></div>' +
       '<div id="cadMsg" class="adm-note"></div>' +
       '<div class="adm-add"><button class="fs adm-pri" type="button" id="cadSalvar" onclick="cadSalvar()">' + (editId ? 'Salvar alterações' : 'Cadastrar empresa') + '</button></div>' +
-      '<h4>Empresas cadastradas pelo Hub</h4><div id="cadLista" class="adm-note">Carregando…</div></div>';
-    m.style.display = 'flex';
+      (pg ? '' : '<h4>Empresas cadastradas pelo Hub</h4><div id="cadLista" class="adm-note">Carregando…</div>') + '</div>';
+    if (!pg) m.style.display = 'flex';
     cadListar();
+    if (pg) window.scrollTo(0, 0);
     if (editId) cadCarregar(editId);
   }
-  function fecharCadastro(){ var m = $('cadModal'); m.style.display = 'none'; m.innerHTML = ''; CAD = null; }
+  function fecharCadastro(){ CAD = null; if ($('empBox')){ empTab('emp'); return; } var m = $('cadModal'); m.style.display = 'none'; m.innerHTML = ''; }
   function cadMsg(t, tipo){ if (window.admMsg) admMsg('cadMsg', t, tipo); }
   function slug(s){ return G().norm(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30); }
   function cadIdAuto(){ var i = $('cadId'); if (!i || i.disabled || i.dataset.mexido) return; i.value = slug($('cadCurto').value || $('cadNome').value); }
   async function cadListar(){
     var el = $('cadLista'); if (!el) return;
-    try {
-      var l = await HubAuth.listarEmpresasCad(), ids = Object.keys(l).sort();
-      el.innerHTML = ids.length ? '<table class="adm-t"><thead><tr><th>Empresa</th><th>Identificador</th><th>Cadastrada em</th><th></th></tr></thead><tbody>' + ids.map(function(id){ var e = l[id];
-        return '<tr><td>' + esc(e.nome) + '</td><td>' + esc(id) + '</td><td>' + (e.em ? new Date(e.em).toLocaleDateString('pt-BR') : '') + '</td><td style="white-space:nowrap">' +
-          '<button class="fs" type="button" onclick="abrirCadastro(\'' + id + '\')">Editar</button> ' +
-          (HubEmpresa.id === id ? '<span class="muted">aberta</span>' : '<button class="fs" type="button" onclick="HubEmpresa.trocar(\'' + id + '\')">Abrir</button>') + '</td></tr>'; }).join('') + '</tbody></table>'
-        : 'Nenhuma ainda.';
-    } catch (e){ el.textContent = 'Não foi possível listar: ' + e.message; }
+    var l = {};
+    try { l = await HubAuth.listarEmpresasCad(); } catch (e){ el.innerHTML = '<p class="adm-note">Não foi possível ler as empresas cadastradas: ' + esc(e.message) + '</p>'; }
+    var L = HubEmpresa.lista || {}, ids = Object.keys(L).concat(Object.keys(l).filter(function(id){ return !L[id]; }));
+    ids.sort(function(a, b){ return String((L[a] || l[a]).nome).localeCompare(String((L[b] || l[b]).nome), 'pt-BR'); });
+    el.innerHTML = '<div class="adm-scroll emp-lista"><table class="adm-t"><thead><tr><th>Empresa</th><th>Razão social / CNPJ</th><th>Identificador</th><th>Origem</th><th>Cadastrada em</th><th></th></tr></thead><tbody>' +
+      ids.map(function(id){ var e = L[id] || l[id], cad = l[id], fixa = !cad && !(L[id] && L[id].dinamica);
+        return '<tr><td><b>' + esc(e.nome) + '</b></td><td>' + esc(e.sub || (cad && cad.sub) || '') + '</td><td>' + esc(id) + '</td><td>' + (fixa ? 'Personalizada' : 'Cadastro do Hub') + '</td><td>' + (cad && cad.em ? new Date(cad.em).toLocaleDateString('pt-BR') : '–') + '</td><td style="white-space:nowrap;text-align:right">' +
+          (fixa ? '' : '<button class="fs" type="button" onclick="abrirCadastro(\'' + id + '\')">Editar</button> ') +
+          (HubEmpresa.id === id ? '<span class="emp-aberta">aberta</span>' : '<button class="fs" type="button" onclick="HubEmpresa.trocar(\'' + id + '\')">Abrir</button>') + '</td></tr>'; }).join('') +
+      '</tbody></table></div>';
+  }
+  /* ======================= página "Empresas" (empresas + usuários e acessos) ======================= */
+  var EMP_TAB = 'emp';
+  function empTab(tb){
+    if (!window.IS_ADMIN || !$('empBox')) return;
+    if (tb) EMP_TAB = tb;
+    document.querySelectorAll('#page-emp .emp-seg button').forEach(function(b){ var on = b.getAttribute('data-t') === EMP_TAB; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    var sub = $('empSub');
+    if (EMP_TAB === 'msg'){
+      if (sub) sub.textContent = 'O que os clientes escreveram pelo botão “?” (Fale conosco) no canto inferior direito.';
+      if (window.FaleConosco) FaleConosco.renderAdmin($('empBox'));
+      return;
+    }
+    if (EMP_TAB === 'usu'){
+      if (sub) sub.textContent = 'Quem entra no Hub, quais empresas e telas cada cliente vê e quem pode ver o Book.';
+      if (window.abrirAcessos) abrirAcessos();
+      return;
+    }
+    CAD = null;
+    if (sub) sub.textContent = 'Empresas do Hub. Cadastre uma nova a partir do plano de contas ou do balancete, ou abra uma para trabalhar nela.';
+    $('empBox').innerHTML = '<div class="adm-box emp-in"><div class="adm-top"><h3>Empresas no Hub</h3><button class="fs adm-pri" type="button" onclick="abrirCadastro()">+ Cadastrar empresa</button></div><div id="cadLista" class="adm-note">Carregando…</div></div>';
+    cadListar();
   }
   async function cadCarregar(id){
     try {
@@ -254,7 +280,7 @@
       HubEmpresa.gravarEm(id, 'hubEmpCfg', JSON.stringify(cfg));
       var pend = '';
       if (CAD.cm){ HubEmpresa.gravarEm(id, 'hubImportPendente', JSON.stringify({ mes: +$('cadMes').value, cm: CAD.cm, arquivo: CAD.cmArq })); pend = ' O balancete de ' + MF[+$('cadMes').value] + ' será importado ao abrir a empresa.'; }
-      $('cadMsg').innerHTML = '✓ ' + esc(titulo) + (CAD.editando ? ' atualizada.' : ' cadastrada.') + pend + ' Para liberar a empresa a um cliente, marque-a em Usuários e acessos. ' +
+      $('cadMsg').innerHTML = '✓ ' + esc(titulo) + (CAD.editando ? ' atualizada.' : ' cadastrada.') + pend + ' Para liberar a empresa a um cliente, marque-a em Empresas › Usuários e acessos. ' +
         (HubEmpresa.id === id ? '<button class="fs adm-pri" type="button" onclick="location.reload()">Recarregar</button>' : '<button class="fs adm-pri" type="button" onclick="HubEmpresa.trocar(\'' + id + '\')">Abrir a empresa agora</button>');
       $('cadMsg').style.color = 'var(--green2)';
       CAD.editando = id; $('cadId').disabled = true; cadListar();
@@ -282,7 +308,7 @@
 
   Object.assign(window, { HUB_TELAS: TELAS, aplicarTelas: aplicarTelas, protegerNavegacao: protegerNavegacao, checksTelas: checksTelas, rotTelas: rotTelas,
     admTelasAbrir: admTelasAbrir, admTelasMudou: admTelasMudou, telasDoForm: telasDoForm,
-    abrirCadastro: abrirCadastro, fecharCadastro: fecharCadastro, cadIdAuto: cadIdAuto, cadLogo: cadLogo, mostrarLogo: mostrarLogo,
+    empTab: empTab, abrirCadastro: abrirCadastro, fecharCadastro: fecharCadastro, cadIdAuto: cadIdAuto, cadLogo: cadLogo, mostrarLogo: mostrarLogo,
     cadPlano: cadPlano, cadSugerir: cadSugerir, cadClassif: cadClassif, cadSalvar: cadSalvar, importarPendente: importarPendente });
   Object.defineProperty(window, 'CAD', { get: function(){ return CAD; }, configurable: true });
 })();

@@ -54,6 +54,16 @@ service cloud.firestore {
       allow write: if admin();
     }
 
+    // Fale conosco: quem tem acesso envia com o próprio e-mail; só o admin lê, marca como lida e apaga
+    match /mensagens/{id} {
+      allow create: if liberado()
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.texto is string
+        && request.resource.data.texto.size() <= 4000
+        && request.resource.data.lida == false;
+      allow read, update, delete: if admin();
+    }
+
     // Qualquer outra coisa continua fechada
     match /{document=**} {
       allow read, write: if false;

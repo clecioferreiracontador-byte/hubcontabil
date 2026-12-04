@@ -198,6 +198,31 @@ async function removerAcesso(email){
   if (email === emailDe(USER)) throw new Error('você não pode remover o seu próprio acesso');
   await deleteDoc(doc(db, 'acessos', email));
 }
+/* ---------------- Fale conosco ----------------
+   Quem tem acesso manda uma mensagem (coleção "mensagens", um documento por mensagem); só o admin lê,
+   marca como lida e apaga. As regras do Firestore conferem que o e-mail é o de quem está logado. */
+async function enviarMensagem(m){
+  if (!USER || !ACESSO) throw new Error('entre no Hub para enviar a mensagem');
+  const texto = String((m && m.texto) || '').trim().slice(0, 4000);
+  if (!texto) throw new Error('escreva a mensagem');
+  const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  await setDoc(doc(db, 'mensagens', id), { email: emailDe(USER), nome: String(ACESSO.nome || '').slice(0, 120), empresa: String(m.empresa || '').slice(0, 120),
+    assunto: String(m.assunto || '').slice(0, 60), texto, pagina: String(m.pagina || '').slice(0, 60), enviadaEm: new Date().toISOString(), em: serverTimestamp(), lida: false });
+}
+async function listarMensagens(){
+  if (!ACESSO || ACESSO.papel !== 'admin') throw new Error('só o administrador lê as mensagens');
+  const q = await getDocs(collection(db, 'mensagens'));
+  return q.docs.map(d => { const x = d.data(); return { id: d.id, email: x.email, nome: x.nome, empresa: x.empresa, assunto: x.assunto, texto: x.texto, pagina: x.pagina, enviadaEm: x.enviadaEm, lida: !!x.lida }; })
+    .sort((a, b) => String(b.enviadaEm).localeCompare(String(a.enviadaEm)));
+}
+async function marcarMensagem(id, lida){
+  if (!ACESSO || ACESSO.papel !== 'admin') throw new Error('só o administrador');
+  await setDoc(doc(db, 'mensagens', id), { lida: !!lida }, { merge: true });
+}
+async function apagarMensagem(id){
+  if (!ACESSO || ACESSO.papel !== 'admin') throw new Error('só o administrador');
+  await deleteDoc(doc(db, 'mensagens', id));
+}
 async function sair(){
   LS_DADOS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
   /* cópias das outras empresas (chaves "emp:<id>:...") */
@@ -207,7 +232,7 @@ async function sair(){
   location.reload();
 }
 window.HubAuth = { lerDoc, gravarDoc, listarAcessos, salvarAcesso, removerAcesso, sair, gravarBook, lerBooks, gravarRazaoMes, lerRazaoMes,
-  cadastrarEmpresa, listarEmpresasCad, lerConfigEmpresa,
+  cadastrarEmpresa, listarEmpresasCad, lerConfigEmpresa, enviarMensagem, listarMensagens, marcarMensagem, apagarMensagem,
   get podeBook(){ return podeBook(); },
   get telas(){ return telasDe(ACESSO); }, telasDe,
   get empresa(){ return EMP; }, get empresas(){ return empresasDe(ACESSO); }, empresasDe, get todasEmpresas(){ return todasEmp(); },
@@ -254,6 +279,12 @@ if (DEMO){
     },
     lerBooks: async () => ({}), lerRazaoMes: async () => null, gravarBook: indisponivel, gravarRazaoMes: indisponivel,
     cadastrarEmpresa: indisponivel, listarEmpresasCad: async () => ({}), lerConfigEmpresa: async () => null,
+    /* Fale conosco na demonstração: as mensagens ficam só neste navegador */
+    enviarMensagem: async m => { const texto = String((m && m.texto) || '').trim(); if (!texto) throw new Error('escreva a mensagem');
+      const l = dLer('msgs', []); l.unshift({ id: Date.now().toString(36), email: emailDe(USER), nome: (ACESSO && ACESSO.nome) || '', empresa: m.empresa || '', assunto: m.assunto || '', texto, pagina: m.pagina || '', enviadaEm: new Date().toISOString(), lida: false }); dGrava('msgs', l); },
+    listarMensagens: async () => { soAdmin(); return dLer('msgs', []); },
+    marcarMensagem: async (id, lida) => { soAdmin(); dGrava('msgs', dLer('msgs', []).map(x => x.id === id ? Object.assign(x, { lida: !!lida }) : x)); },
+    apagarMensagem: async id => { soAdmin(); dGrava('msgs', dLer('msgs', []).filter(x => x.id !== id)); },
     sair: async () => {
       /* apaga tudo o que o visitante mudou (chaves "emp:demo:...") e volta para a tela de entrada */
       const pref = 'emp:demo:', ks = [];
