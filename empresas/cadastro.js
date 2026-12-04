@@ -13,7 +13,7 @@
   var fmt = function(v){ return (Math.round((v || 0) * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 
   /* ======================= telas por cliente ======================= */
-  var TELAS = [['ov', 'Visão geral'], ['dre', 'DRE'], ['ares', 'Análise de resultado'], ['comp', 'Comparativo'], ['av', 'Análise vertical'],
+  var TELAS = [['ov', 'Visão geral'], ['dre', 'DRE'], ['anos', 'Comparar anos'], ['ares', 'Análise de resultado'], ['comp', 'Comparativo'], ['av', 'Análise vertical'],
     ['ind', 'Indicadores'], ['fluxo', 'Fluxo de caixa e PE'], ['bal', 'Balanço'], ['lalur', 'LALUR'], ['mercado', 'Mercado'],
     ['mapa', 'Mapa de vendas'], ['agenda', 'Agenda'], ['rel', 'Relatório consolidado']];
   var IDS = TELAS.map(function(t){ return t[0]; });

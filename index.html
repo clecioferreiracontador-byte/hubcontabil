@@ -159,6 +159,25 @@ body:not(.is-admin) .adm-only{display:none!important}
 #lancModal .lm-k b{display:block;font-size:16px;color:var(--white)}
 #lancModal tr.lm-c td{cursor:pointer}
 #lancModal tr.lm-c:hover td{background:rgba(201,168,76,.08)}
+/* Comparar anos (comparar-anos.js) */
+.ca-seg{display:inline-flex;border:1px solid var(--bdr);border-radius:6px;overflow:hidden;margin-left:6px}
+.ca-seg button{background:transparent;border:0;color:var(--gray2);padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.ca-seg button+button{border-left:1px solid var(--bdr)}
+.ca-seg button.on{background:rgba(201,168,76,.16);color:var(--gold);font-weight:600}
+.ca-wrap{overflow-x:auto;border:1px solid var(--bdr);border-radius:8px;margin-bottom:18px}
+.ca-t{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.ca-t th,.ca-t td{padding:8px 14px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--bdr)}
+.ca-t th:first-child,.ca-t td:first-child{text-align:left;position:sticky;left:0;background:var(--n3)}
+.ca-t thead th{color:var(--gray2);font-weight:600;font-size:12.5px}
+.ca-t th.at,.ca-t td.at{background:rgba(201,168,76,.07)}
+.ca-t thead th.at{color:var(--gold)}
+.ca-t tr.forte td{font-weight:700;color:var(--white)}
+.ca-t td.neg{color:var(--red2)}.ca-t td.pos{color:var(--green2)}
+.ca-t tbody tr:last-child td{border-bottom:0}
+.ca-h{font-weight:600;color:var(--white);margin:6px 0 8px;font-size:15px}.ca-h small{color:var(--gray2);font-weight:400;font-size:12px;margin-left:6px}
+.ca-graf{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:860px){.ca-graf{grid-template-columns:1fr}.ca-seg{margin-left:0}}
+html[data-theme="light"] .ca-t th:first-child,html[data-theme="light"] .ca-t td:first-child{background:#FFFFFF}
 /* painel lateral da DRE (dre-painel.js) */
 #drePainel{position:fixed;inset:0;z-index:9000;pointer-events:none}
 #drePainel.on{pointer-events:auto}
@@ -899,6 +918,19 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   </div>
   <div class="cc adm-only" style="margin-top:14px">
     <div class="ctop">
+      <div><div class="ctitle">Anos anteriores (Comparar anos)</div><div class="cdesc">Balancetes de exercícios anteriores para a tela Comparar anos. Pode enviar vários de uma vez: um arquivo por mês (com o mês no nome, ex.: “Balancete 03.2024”), um arquivo com uma aba por mês (“01.2024”, “02.2024”…) ou o balancete do ano inteiro (só o ano no nome, ex.: “Balancete 2023”). Se o nome não disser o período, escolha abaixo antes de enviar.</div></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px">
+      <span class="fl">Ano:</span><select class="fs" id="anosAno"><option value="auto">pelo nome do arquivo</option></select>
+      <span class="fl">Período:</span><select class="fs" id="anosPer"><option value="auto">pelo nome do arquivo</option><option value="ano">Ano inteiro (jan–dez)</option></select>
+      <input type="file" id="anosFile" accept=".xlsx,.xls,.xlsm" multiple style="display:none" onchange="if(window.CompAnos)CompAnos.importar(this.files);this.value=''">
+      <button class="fs" style="cursor:pointer" onclick="document.getElementById('anosFile').click()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M5 7l3 3 3-3M2.5 10.5v3h11v-3"/></svg>Importar balancetes (.xlsx)</button>
+    </div>
+    <div id="anosStatus" style="font-size:13px;color:var(--gray);margin-top:10px;line-height:1.6"></div>
+    <div id="anosLista" style="font-size:13px;color:var(--gray2);margin-top:6px;line-height:1.6"></div>
+  </div>
+  <div class="cc adm-only" style="margin-top:14px">
+    <div class="ctop">
       <div><div class="ctitle">Importação do Razão</div><div class="cdesc">Envie o razão contábil do mês (Protheus "Lançamentos Contábeis" ou Sankhya Relatorio_RAZAO_PRINC, .xlsx). Ele alimenta os lançamentos do painel lateral da DRE, o Book de conciliação e os painéis da Conciliação. Contas que vierem só no razão entram sozinhas no balancete do Book.</div></div>
     </div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px">
@@ -1097,6 +1129,7 @@ function rot(t){return ROT[t]||t;}
 var CONTA_NOMES={};
 // Ano anterior para o comparativo: {ano, rv:{mês:{linha da DRE: valor}}, mov:{mês:{conta:[d,c]}}, arquivo}
 var ANT=null;
+var ANOS_HIST={}; // anos anteriores para Comparar anos (comparar-anos.js)
 // Ajustes gerenciais ("com ajuste"): {ano, mes, conta, valor (débito − crédito), desc}; recomendações do mês; meta do ICV
 var AJUSTES=[],REC_TXT={},ICV_META=null;   // conta → título, do último balancete importado (empresa com CFG.guardarMov)
 const cols=m=>m==='all'?Array.from({length:numMeses},(_,i)=>i):[parseInt(m)];
@@ -2823,7 +2856,7 @@ function saveCurrentBase(){
   }
 }
 function buildBaseState(){
-  return {numMeses:numMeses,D:D,DTREE:DTREE,dreExtra:DRE_EXTRA,BALHIST:BALHIST,balSelMes:balSelMes,nomes:CONTA_NOMES,ant:ANT,ajustes:AJUSTES,dreOf:DRE_OF,recs:REC_TXT,icvMeta:ICV_META,lalur:{v:2,adic:lalurAdic,excl:lalurExcl,prejIni:lalurPrejFiscalIni,plan:lalurPlan,at:lalurAt},savedAt:new Date().toISOString()};
+  return {numMeses:numMeses,D:D,DTREE:DTREE,dreExtra:DRE_EXTRA,BALHIST:BALHIST,balSelMes:balSelMes,nomes:CONTA_NOMES,ant:ANT,anos:ANOS_HIST,ajustes:AJUSTES,dreOf:DRE_OF,recs:REC_TXT,icvMeta:ICV_META,lalur:{v:2,adic:lalurAdic,excl:lalurExcl,prejIni:lalurPrejFiscalIni,plan:lalurPlan,at:lalurAt},savedAt:new Date().toISOString()};
 }
 // Base publicada no Firebase (dados/base). Só o admin grava; as regras do banco garantem isso.
 var BASE_REMOTA_EM=null;
@@ -2900,7 +2933,7 @@ function applyBaseState(state){
     balSelMes=(state.balSelMes!==undefined)?state.balSelMes:numMeses-1;
   }
   if(state.nomes)CONTA_NOMES=state.nomes;
-  if(state.ant)ANT=state.ant;
+  if(state.ant)ANT=state.ant;if(state.anos)ANOS_HIST=state.anos;
   if(state.ajustes)AJUSTES=state.ajustes;if(state.dreOf!==undefined)DRE_OF=state.dreOf;if(state.recs)REC_TXT=state.recs;if(state.icvMeta!==undefined)ICV_META=state.icvMeta;
 }
 async function loadRemoteBase(){
@@ -2934,7 +2967,7 @@ function loadSavedBase(){
       });
       balSelMes=(state.balSelMes!==undefined)?state.balSelMes:numMeses-1;
       if(state.nomes)CONTA_NOMES=state.nomes;
-      if(state.ant)ANT=state.ant;
+      if(state.ant)ANT=state.ant;if(state.anos)ANOS_HIST=state.anos;
       if(state.ajustes)AJUSTES=state.ajustes;if(state.dreOf!==undefined)DRE_OF=state.dreOf;if(state.recs)REC_TXT=state.recs;if(state.icvMeta!==undefined)ICV_META=state.icvMeta;
     }else if(state.BAL){
       var legacyMes=(state.BALMES!==undefined)?state.BALMES:numMeses-1;
@@ -4096,6 +4129,8 @@ function setPage(n,el){
   if(n==='mercado'&&window.Mercado)Mercado.render();
   if(n==='mapa'&&window.Mapa)Mapa.render();
   if(n==='imp'&&window.listarRazaoHub)listarRazaoHub();
+  if(n==='imp'&&window.CompAnos)CompAnos.listar();
+  if(n==='anos'&&window.CompAnos)CompAnos.render();
   if(n==='agenda'&&window.Agenda)Agenda.render();
   if(n==='conc'){var at=document.querySelector('.conc-tab.active');concTab(at?at.getAttribute('data-p'):'book');}
   if(n==='bookv'){var bx=document.getElementById('bookvBox');if(!bx.firstChild)bx.innerHTML='<iframe class="conc-frame" title="Book de conciliação" src="conciliacao/book.html?modo=leitura&v='+Date.now()+'"></iframe>';}
@@ -5112,7 +5147,7 @@ window.HubAuthPronto.then(async function(){
 </script>
 <div id="lancModal" onclick="if(event.target===this)fecharLancDRE()"></div>
 <div id="drePainel" aria-hidden="true"></div>
-<script src="empresas/cadastro.js?v=1"></script>
+<script src="empresas/cadastro.js?v=2"></script>
 <div id="admModal" onclick="if(event.target===this)fecharAcessos()"></div>
 <div id="cadModal"></div>
 <style>
@@ -5156,6 +5191,7 @@ window.HubAuthPronto.then(async function(){
 <script src="mapa/brasil-uf.js?v=1"></script>
 <script src="mapa/mapa.js?v=2"></script>
 <script src="dre-painel.js?v=2"></script>
+<script src="comparar-anos.js?v=1"></script>
 <script>
 /* os logos do topo em vetor (Audicon e, na Landix, o do cliente) são nítidos em qualquer tela (nítido em qualquer tela); para o Excel, que não aceita SVG, gera um PNG em alta */
 ['.tb-aud-logo','.tb-logo'].forEach(function(q){
