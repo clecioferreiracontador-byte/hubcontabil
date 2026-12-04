@@ -12,8 +12,8 @@
 <script src="empresas/generica.js?v=1"></script>
 <script>/* o painel só carrega os dados depois do login (auth/hub-auth.js resolve esta promessa) */
 window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
-<script type="module" src="auth/hub-auth.js?v=14"></script>
-<link rel="icon" type="image/png" href="data:image/png;base64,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"><script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script type="module" src="auth/hub-auth.js?v=15"></script>
+<link rel="icon" type="image/svg+xml" href="auth/audicon-a.svg"><script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="conciliacao/hub-db.js?v=5"></script>
 <script src="conciliacao/razao-leitor.js?v=2"></script>
@@ -2553,7 +2553,8 @@ function rebuildMonthSelectors(){
   var monthOptsAll='',monthOptsShortAll='';
   for(var j=0;j<12;j++){monthOptsAll+='<option value="'+j+'">'+MF[j]+'</option>';monthOptsShortAll+='<option value="'+j+'">'+M[j]+'</option>';}
   var ovEl=document.getElementById('ovMes');
-  if(ovEl){var cur=ovEl.value;ovEl.innerHTML='<option value="all">Anual (Jan–'+lastM+')</option><option value="range">Escolher período…</option>'+monthOpts;if(Array.from(ovEl.options).some(function(o){return o.value===cur;}))ovEl.value=cur;}
+  var cel=window.innerWidth<=860; /* celular: opções abreviadas no período da Visão Geral */
+  if(ovEl){var cur=ovEl.value;ovEl.innerHTML=cel?'<option value="all">Ano (Jan–'+lastM+')</option><option value="range">Período…</option>'+monthOptsShort:'<option value="all">Anual (Jan–'+lastM+')</option><option value="range">Escolher período…</option>'+monthOpts;if(Array.from(ovEl.options).some(function(o){return o.value===cur;}))ovEl.value=cur;}
   ['ovDe','ovAte'].forEach(function(id){
     var el=document.getElementById(id);if(!el)return;
     var cur=el.value;
@@ -5102,7 +5103,7 @@ function aplicarCfgEmpresa(){
   // painéis que só existem para quem os lista em CFG.paineis (ex.: relatórios do Sankhya, só da Landix)
   ['sankhya','ctl-diferido','ctl-patrimonial','ctl-provisoes','ctl-antecipadas','folhaldx'].forEach(function(p){if(!CFG||!(CFG.paineis||[]).includes(p)){delete CONC_PAINEIS[p];var b=document.querySelector('#concTabs .conc-tab[data-p="'+p+'"]');if(b)b.remove();}});
   if(!CFG)return;
-  hubFavicon();
+  /* ícone da aba: sempre o A da Audicon (auth/audicon-a.svg); hubFavicon() fica de reserva */
   // CFG.demo (demonstração comercial): empresa fictícia no modelo da NHD, mantém DRE, balanço e rótulos padrão
   if(!CFG.demo){
     DTREE=CFG.DTREE;DRE_RECIPE=CFG.DRE_RECIPE;DRE_ORDER=CFG.DRE_ORDER;ROW2DKEY=CFG.ROW2DKEY;
@@ -5256,6 +5257,7 @@ window.HubAuthPronto.then(async function(){
 .fc-top{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;background:#122A4F;color:#fff}
 .fc-tt{flex:1;min-width:0;display:flex;flex-direction:column}.fc-tt b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fc-tt span{font-size:11.5px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fc-ic{background:none;border:0;color:inherit;cursor:pointer;font-size:15px;padding:4px 6px;border-radius:6px;opacity:.85;display:flex;align-items:center}.fc-ic:hover{opacity:1;background:rgba(255,255,255,.1)}
+.fc-logo{width:32px;height:32px;flex:0 0 32px;border-radius:8px;display:block;box-shadow:0 0 0 1px rgba(255,255,255,.22)}
 .fc-av{width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
 .fc-corpo{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
 .fc-dia{align-self:center;font-size:11px;color:var(--gray);margin:6px 0 2px}
@@ -5322,7 +5324,7 @@ html[data-theme="light"] .emp-seg button.on{background:rgba(26,58,107,.08)}
 <script src="dre-painel.js?v=2"></script>
 <script src="comparar-anos.js?v=2"></script>
 <script src="icv.js?v=1"></script>
-<script src="fale.js?v=2"></script>
+<script src="fale.js?v=3"></script>
 <script>
 /* os logos do topo em vetor (Audicon e, na Landix, o do cliente) são nítidos em qualquer tela (nítido em qualquer tela); para o Excel, que não aceita SVG, gera um PNG em alta */
 ['.tb-aud-logo','.tb-logo'].forEach(function(q){

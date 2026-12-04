@@ -46,7 +46,7 @@ function fechar(){var p=$('falePainel');if(p)p.classList.remove('on');var b=$('f
 
 /* ---------- desenho ---------- */
 function topo(titulo,sub,voltar,extra){
-  return '<div class="fc-top">'+(voltar?'<button type="button" class="fc-ic" onclick="FaleConosco.voltar()" aria-label="Voltar às conversas">←</button>':'<span class="fc-av" aria-hidden="true">A</span>')+
+  return '<div class="fc-top">'+(voltar?'<button type="button" class="fc-ic" onclick="FaleConosco.voltar()" aria-label="Voltar às conversas">←</button>':'<img class="fc-logo" src="auth/audicon-a.svg" alt="Audicon">')+
     '<div class="fc-tt"><b>'+esc(titulo)+'</b>'+(sub?'<span>'+esc(sub)+'</span>':'')+'</div>'+(extra||'')+
     '<button type="button" class="fc-ic" onclick="FaleConosco.fechar()" aria-label="Fechar">✕</button></div>';
 }

@@ -461,7 +461,7 @@ function logos(){
   const b = document.querySelector('.tb-aud-logo');
   return '<img src="' + (b ? b.src : logoAud) + '" alt="Audicon Contadores">';
 }
-const FAV_NEUTRO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0F2035"/><path d="M18 50L32 14l14 36M23.5 37h17" fill="none" stroke="#C9A84C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+const FAV_NEUTRO = new URL('audicon-a.svg', import.meta.url).href;   // ícone da aba: o A da Audicon
 const neutro = { titulo: null, fav: null, obs: null };
 function abaNeutra(){
   const lk = () => document.querySelector('link[rel~="icon"]');
