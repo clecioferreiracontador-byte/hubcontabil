@@ -953,7 +953,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div style="margin:0 0 16px"><div class="ptitle">Importações</div><div class="psub">Área técnica · arquivos que alimentam o Hub. Depois de importar, clique em Publicar e atualizar para todos.</div></div>
   <div class="cc adm-only">
     <div class="ctop">
-      <div><div class="ctitle">Importar arquivos</div><div class="cdesc">Envie aqui qualquer arquivo, um ou vários de uma vez. O Hub reconhece o tipo pelo conteúdo: <b>balancete do mês</b> (DRE, índices, balanço e LALUR), <b>balancetes de anos anteriores</b> (Comparativo), <b>razão contábil</b> (lançamentos da DRE, Book, Conciliação e ICV por centro de resultado e projeto) e <b>SPED Fiscal</b> .txt (Mapa de vendas). O mês e o ano vêm do nome do arquivo (ex.: “Balancete 03.2026”, “Razão 10-2026”).</div></div>
+      <div><div class="ctitle">Importar arquivos</div><div class="cdesc">Envie aqui qualquer arquivo, um ou vários de uma vez. O Hub reconhece o tipo pelo conteúdo: <b>balancete do mês</b> (DRE, índices, balanço e LALUR), <b>balancetes de anos anteriores</b> (Comparativo), <b>razão contábil</b> (lançamentos da DRE, Book, Conciliação e ICV por centro de resultado e projeto) e <b>SPED Fiscal</b> .txt (Mapa de vendas). A competência do balancete vem do nome do arquivo (ex.: “Balancete 03.2026”, “082026”, “agosto”), do período no cabeçalho do balancete ou, sem nenhum dos dois, do saldo anterior (que é o saldo final do mês já importado).</div></div>
     </div>
     <div class="imp-drop" id="impDrop">
       <input type="file" id="impUni" accept=".xlsx,.xls,.xlsm,.txt" multiple style="display:none" onchange="importarUniversal(this.files);this.value=''">
@@ -1888,10 +1888,49 @@ function impTipoPlanilha(wb){
   return 'balancete';
 }
 function impPeriodo(nome){var p=window.CompAnos&&CompAnos.periodoDoNome?CompAnos.periodoDoNome(nome):null;return p;}
+/* competência do balancete sem precisar escolher o mês:
+   1) nome do arquivo: 03.2026, 03-2026, 032026, 202603, "agosto", "ago 2026"…
+   2) cabeçalho do próprio balancete: "Período : 05/2026", "01/05/2026 a 31/05/2026", "Maio/2026"…
+   3) sem nada disso: o saldo anterior do arquivo é o saldo final de um mês já importado › é o mês seguinte */
+var IMP_MESES=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function impPeriodoTexto(t){
+  var s=normCab(t),m;
+  m=/(\d{2})\/(\d{2})\/(20\d{2})\s*(?:a|ate|-|–|à)\s*(\d{2})\/(0[1-9]|1[0-2])\/(20\d{2})/.exec(s);if(m)return {ano:m[6],mes:+m[5]-1};
+  m=/(?:^|[^0-9])(0[1-9]|1[0-2])[.\-_ \/](20\d{2})(?![0-9])/.exec(s);if(m)return {ano:m[2],mes:+m[1]-1};
+  m=/(?:^|[^0-9])(20\d{2})[.\-_ \/](0[1-9]|1[0-2])(?![0-9])/.exec(s);if(m)return {ano:m[1],mes:+m[2]-1};
+  m=/(?:^|[^0-9])(0[1-9]|1[0-2])(20\d{2})(?![0-9])/.exec(s);if(m)return {ano:m[2],mes:+m[1]-1};
+  m=/(?:^|[^0-9])(20\d{2})(0[1-9]|1[0-2])(?![0-9])/.exec(s);if(m)return {ano:m[1],mes:+m[2]-1};
+  var re=new RegExp('(?:^|[^a-z])('+IMP_MESES.join('|')+'|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?![a-z])[^0-9]{0,6}(20\\d{2})?');
+  m=re.exec(s);if(m){var k=m[1].slice(0,3),i=IMP_MESES.findIndex(function(x){return x.slice(0,3)===k;});if(i>=0)return {ano:m[2]||null,mes:i};}
+  return null;
+}
+function impPeriodoConteudo(wb){
+  var linhas=[];
+  wb.SheetNames.slice(0,3).forEach(function(n){var r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});
+    r.slice(0,15).forEach(function(l){var t=(l||[]).map(function(x){return String(x==null?'':x).trim();}).filter(Boolean).join(' ');if(t)linhas.push(t);});});
+  var chave=/per.?odo|compet|refer|data.?base|exerc|^mes\b|\bmes\s*:/,fora=/emiss|emitido|impress|gerado|hora|pagina|folha:/;
+  var cand=linhas.filter(function(t){var n=normCab(t);return chave.test(n)&&!fora.test(n);}).concat(linhas.filter(function(t){var n=normCab(t);return !fora.test(n)&&/balancete|verificacao/.test(n);}));
+  for(var i=0;i<cand.length;i++){var n=normCab(cand[i]),p=impPeriodoTexto(n);
+    if(!p){var d=/(?:^|[^0-9])(\d{2})\/(0[1-9]|1[0-2])\/(20\d{2})(?![0-9])/.exec(n);if(d&&chave.test(n))p={ano:d[3],mes:+d[2]-1};}
+    if(p&&p.mes!==null)return p;}
+  return null;
+}
+async function impMesPorSaldos(f){
+  try{
+    var wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:false}),fd=findBalanceteSheet(wb);if(!fd)return null;
+    var cm=buildCodeMap(fd.rows.slice(fd.headerRow+1),balCols(fd.rows[fd.headerRow])),melhor=null;
+    Object.keys(BALHIST||{}).forEach(function(k){var sf=BALHIST[k]&&BALHIST[k]._sf;if(!sf)return;var cs=Object.keys(sf);if(cs.length<5)return;
+      var ant=0,fin=0;cs.forEach(function(c){var x=cm[c];if(!x)return;if(Math.abs(parseSaldoDC(x.a)-sf[c])<0.01)ant++;if(Math.abs(parseSaldoDC(x.f)-sf[c])<0.01)fin++;});
+      var ra=ant/cs.length,rf=fin/cs.length;
+      if(rf>=0.9&&(!melhor||rf>melhor.r))melhor={mes:+k,r:rf};
+      if(ra>=0.9&&+k<11&&(!melhor||ra>melhor.r))melhor={mes:+k+1,r:ra};});
+    return melhor?melhor.mes:null;
+  }catch(e){return null;}
+}
 async function importarUniversal(files){
   files=[].slice.call(files||[]);if(!files.length)return;
   ['impStatus','anosStatus','impRazStatus','impSpedStatus'].forEach(function(id){var e=document.getElementById(id);if(e){e.textContent='';e.style.color='var(--gray)';}});
-  var st=document.getElementById('impStatus'),sped=[],raz=[],atual=[],ant=[],nao=[];
+  var st=document.getElementById('impStatus'),sped=[],raz=[],atual=[],ant=[],nao=[],info=[];
   st.textContent='Reconhecendo '+files.length+' arquivo(s)…';
   for(var q=0;q<files.length;q++){
     var f=files[q];
@@ -1899,8 +1938,13 @@ async function importarUniversal(files){
       if(/\.txt$/i.test(f.name)){var ini=await f.slice(0,300).text();if(/^\s*\|0000\|/.test(ini))sped.push(f);else nao.push(f.name+': .txt que não é SPED Fiscal');continue;}
       var wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',sheetRows:80});
       if(impTipoPlanilha(wb)==='razao'){raz.push(f);continue;}
-      var p=impPeriodo(f.name);
-      if(!p||!p.ano){var aba=wb.SheetNames.map(impPeriodo).filter(function(x){return x&&x.ano;})[0];if(aba)p={ano:aba.ano,mes:null};}
+      var p=impPeriodo(f.name),fonte='nome';
+      if(!p||p.mes===null||p.mes===undefined){var pt=impPeriodoTexto(f.name.replace(/\.[a-z0-9]+$/i,''));if(pt&&pt.mes!==null)p={ano:pt.ano||(p&&p.ano)||null,mes:pt.mes};}
+      if(!p||p.mes===null||p.mes===undefined){var pc=impPeriodoConteudo(wb);if(pc){p={ano:pc.ano||(p&&p.ano)||null,mes:pc.mes};fonte='conteúdo';}}
+      if(!p||!p.ano){var aba=wb.SheetNames.map(impPeriodo).filter(function(x){return x&&x.ano;})[0];if(aba)p={ano:aba.ano,mes:p?p.mes:null};}
+      if(p&&!p.ano&&p.mes!==null&&p.mes!==undefined)p.ano=String(DRE_ANO);   // só o mês ("agosto"): ano do Hub
+      if((!p||p.mes===null||p.mes===undefined)&&!(p&&p.ano&&String(p.ano)!==String(DRE_ANO))){var ms=await impMesPorSaldos(f);if(ms!==null){p={ano:String(DRE_ANO),mes:ms};fonte='saldos';}}
+      if(p&&p.mes!==null&&p.mes!==undefined&&fonte!=='nome')info.push('“'+relEsc(f.name)+'”: competência '+M[p.mes]+'/'+p.ano+(fonte==='saldos'?' (o saldo anterior é o saldo final de '+(p.mes>0?M[p.mes-1]:'')+' já importado)':' (lida no cabeçalho do balancete)')+'.');
       if(p&&p.ano&&String(p.ano)!==String(DRE_ANO))ant.push(f);else atual.push({f:f,mes:p&&p.ano?p.mes:null});
     }catch(e){nao.push(f.name+': '+(e.message||e));}
   }
@@ -1909,13 +1953,15 @@ async function importarUniversal(files){
     var it=atual[0],mu=document.getElementById('impMesUni').value,mes=it.mes!==null&&it.mes!==undefined?it.mes:(mu!=='auto'?+mu:null);
     var wb1=XLSX.read(new Uint8Array(await it.f.arrayBuffer()),{type:'array',sheetRows:5});
     var abas=wb1.SheetNames.filter(function(n){return /^(?:acumulado\s*)?(\d{2})[.\-\/ ](\d{4})$/i.test(String(n).trim());}).length>1;
-    if(mes===null&&!abas)nao.push(it.f.name+': não achei o mês no nome; escolha o mês ao lado e envie de novo');
+    if(mes===null&&!abas)nao.push(it.f.name+': não achei a competência (nem no nome, nem no cabeçalho, nem pelo saldo anterior); escolha o mês ao lado e envie de novo');
     else{if(mes!==null)document.getElementById('impMes').value=String(mes);handleBalanceteFile(it.f);}
-  }else if(atual.length>1)await handleBalanceteFiles(atual.map(function(x){return x.f;}));
+  }else if(atual.length>1)await handleBalanceteFiles(atual.map(function(x){return x.f;}),atual.map(function(x){return x.mes;}));
   if(ant.length&&window.CompAnos)await CompAnos.importar(ant);
   if(raz.length)await importarRazaoHub(raz);
   if(sped.length&&window.Mapa)await Mapa.importar(sped,'impSpedStatus');
   if(nao.length){st.innerHTML+=(st.innerHTML?'<br>':'')+'⚠︎ '+nao.map(relEsc).join('<br>⚠︎ ');if(!atual.length)st.style.color='var(--red2)';}
+  var ie=document.getElementById('impInfoComp');if(!ie&&info.length){ie=document.createElement('div');ie.id='impInfoComp';ie.className='cdesc';ie.style.marginTop='6px';st.parentNode.insertBefore(ie,st.nextSibling);}
+  if(ie)ie.innerHTML=info.length?'ⓘ '+info.join('<br>ⓘ '):'';   // de onde veio a competência
   setTimeout(impCarga,300);
 }
 function impCarga(){
@@ -2849,13 +2895,13 @@ function basePosImport(statusEl){
   document.getElementById('impPubBtn').style.display='inline-block';
 }
 // Vários arquivos de uma vez (ex.: os Books de jan a out): o mês vem do nome do arquivo ("... 03-2026.xlsx")
-async function handleBalanceteFiles(files){
+async function handleBalanceteFiles(files,meses){
   files=[].slice.call(files||[]);
   if(files.length<2){handleBalanceteFile(files[0]);return;}
   var statusEl=document.getElementById('impStatus'),feitos=[],falhas=[],itens=[];
   statusEl.textContent='Lendo '+files.length+' arquivos...';statusEl.style.color='var(--gray)';
-  files.forEach(function(f){var m=/(?:^|[^0-9])(0[1-9]|1[0-2])[.\-_ ](20\d{2})(?![0-9])/.exec(f.name);
-    if(m&&m[2]===DRE_ANO)itens.push({f:f,mes:+m[1]-1});else falhas.push(f.name+' (sem o mês/'+DRE_ANO+' no nome)');});
+  files.forEach(function(f,i){var mi=meses&&meses[i]!=null?meses[i]:null,m=/(?:^|[^0-9])(0[1-9]|1[0-2])[.\-_ ](20\d{2})(?![0-9])/.exec(f.name);
+    if(mi!==null)itens.push({f:f,mes:mi});else if(m&&m[2]===DRE_ANO)itens.push({f:f,mes:+m[1]-1});else falhas.push(f.name+' (sem a competência de '+DRE_ANO+')');});
   itens.sort(function(a,b){return a.mes-b.mes;});
   // lê todos antes: o saldo anterior do mês seguinte é o saldo final definitivo do mês
   for(var q=0;q<itens.length;q++){
