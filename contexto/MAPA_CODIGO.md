@@ -86,7 +86,7 @@ DAPI (MG): `lerDapi(texto, nome)` lê o “Rascunho da Apuração do DAPI” (qu
 ## conciliacao/book.html (Book de conciliação) — trechos já mapeados
 | Onde | O que faz |
 |---|---|
-| `ehAnalitica(c)` | NHD `1.1.01.1001` ou qualquer conta com 4+ níveis e último nível de 5 dígitos (Landix `1.1.1.01.00001`, Datacom/Sankhya `1.1.1.02.01.00001`) |
+| `ehAnalitica(c, contas?)` | `ehMascaraAnalitica`: NHD `1.1.01.1001` ou 4+ níveis com o último de 5 dígitos (Landix, Datacom). Plano sem nenhuma dessas máscaras (empresa nova): `analiticasPlano(contas)` = contas sem filhas (cache `ANAL_CACHE`, WeakMap por objeto `contas`; padrão `bal.contas`). Em `.filter` use `c => ehAnalitica(c)` (o 2º argumento é o plano). `lerBook` filtra as observações depois de ler todas as contas |
 | `lerBalanceteProtheus(wb)` | aba “Balancete” primeiro; cabeçalho `Conta`/`Conta Contábil`/`ContaContabil` + Descrição/Título + alguma coluna de saldo/débito/crédito (evita abas de ajustes) |
 | `renderBook()` grupos | pelos níveis da conta: `sg.slice(0,2)`, `sg.slice(0,3)` e cada nível intermediário existente (`grpVistos`); na NHD o subgrupo continua `conta.slice(0,8)` |
 | `importarRazao(files)` | importa o razão (Protheus "Lançamentos Contábeis" pela coluna Conta; Sankhya pelos blocos "Conta Contábil:") e grava no HubDB (`gravarRazao`) |

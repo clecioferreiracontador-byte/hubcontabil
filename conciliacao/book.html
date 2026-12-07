@@ -462,7 +462,16 @@ function isoData(v){
 }
 function fmtConta(c){ const d = String(c ?? '').replace(/\D/g, ''); if (d.length === 8 && /^\d+$/.test(String(c).trim())) return d[0] + '.' + d[1] + '.' + d.slice(2, 4) + '.' + d.slice(4); return String(c ?? '').trim(); }
 // conta analítica: NHD 1.1.01.1001 · Landix 1.1.1.01.00001 · Sankhya (Datacom) 1.1.1.02.01.00001 (último nível com 5 dígitos)
-const ehAnalitica = c => /^\d\.\d\.\d{2}\.\d{4}$/.test(c) || /^\d(\.\d+){2,}\.\d{5}$/.test(c);
+// empresa nova com outra máscara (ex.: 1.01.01.001): nenhuma conta do plano segue essas máscaras › analítica = conta sem filhas no balancete
+const ehMascaraAnalitica = c => /^\d\.\d\.\d{2}\.\d{4}$/.test(c) || /^\d(\.\d+){2,}\.\d{5}$/.test(c);
+const ANAL_CACHE = new WeakMap();
+function analiticasPlano(contas){
+  if (ANAL_CACHE.has(contas)) return ANAL_CACHE.get(contas);
+  const cods = Object.keys(contas);
+  const r = cods.some(ehMascaraAnalitica) ? null : new Set(cods.filter(k => k.indexOf('.') > 0 && !cods.some(o => o.length > k.length && o.indexOf(k) === 0)));
+  ANAL_CACHE.set(contas, r); return r;
+}
+const ehAnalitica = (c, contas) => { if (ehMascaraAnalitica(c)) return true; const cs = contas || (typeof bal !== 'undefined' && bal ? bal.contas : null); const s = cs ? analiticasPlano(cs) : null; return !!s && s.has(c); };
 const ehPatrimonial = c => /^[12]\./.test(c) || c === '1' || c === '2';
 const ehResultado = c => /^[3-9]/.test(c); // 3 resultado, 4 apuração: aparecem no Book só para consulta
 
@@ -523,10 +532,12 @@ function lerBook(wb){
     contas[conta] = { desc: String(r[2] ?? '').trim(), sa: num(r[cSA]) || 0, d: num(r[cD]) || 0, c: num(r[cC]) || 0, sf: num(r[cSF]) || 0 };
     const st = r[cSt], obsV = cObs >= 0 ? r[cObs] : null, ref = cRef >= 0 ? r[cRef] : null;
     const obs = typeof obsV === 'number' ? null : obsV; // nas linhas de resultado a coluna traz números de fórmula, não observação
-    if (ehAnalitica(conta) && (obs || ref || (st !== null && st !== '' && st !== 0 && st !== '0'))){
+    if (obs || ref || (st !== null && st !== '' && st !== 0 && st !== '0')){
       book[conta] = { obs: obs ? String(obs).trim() : '', ref: ref ? String(ref).trim() : '', status: typeof st === 'string' ? st.trim() : '', dif: typeof st === 'number' ? r2(st) : null };
     }
   }
+  // só as analíticas (pela máscara ou, em plano novo, pelas contas sem filhas)
+  Object.keys(book).forEach(k => { if (!ehAnalitica(k, contas)) delete book[k]; });
   return { mes, contas, book, red, empresa };
 }
 function lerBalanceteProtheus(wb){
@@ -732,7 +743,7 @@ async function carregarMes(){
   $('bkVazio').style.display = bal ? 'none' : ''; $('bkBox').style.display = bal ? '' : 'none';
   if (raz && raz.agg[mesAtual]) $('lMes').value = mesAtual;
   // contas para a consulta de lançamentos: do balancete e do razão
-  const contas = new Set(Object.keys(bal ? bal.contas : {}).filter(ehAnalitica));
+  const contas = new Set(Object.keys(bal ? bal.contas : {}).filter(c => ehAnalitica(c)));
   if (raz) Object.values(raz.agg).forEach(a => Object.keys(a).forEach(c => contas.add(c)));
   const descs = Object.assign({}, raz ? raz.desc : {}, bal ? Object.fromEntries(Object.entries(bal.contas).map(([k, v]) => [k, v.desc])) : {});
   const atual = $('lConta').value;
@@ -901,7 +912,7 @@ function renderBook(){
   if (!bal) return;
   const fg = $('fGrupo').value, fs = $('fStatus').value, fb = norm($('fBusca').value), so = $('fSaldo').checked;
   const codigos = Object.keys(bal.contas).sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
-  const anal = codigos.filter(ehAnalitica).map(c => {
+  const anal = codigos.filter(c => ehAnalitica(c)).map(c => {
     const l = linhaConta(c);
     // contas de resultado: sem suporte/status de conciliação (o fechamento delas é o resultado do mês)
     if (ehResultado(c)){ l.res = true; l.st = l.stAuto = (Math.abs(l.c.sf) < 0.005 && Math.abs(l.c.d) < 0.005 && Math.abs(l.c.c) < 0.005) ? 'zero' : 'res'; l.alerta = alertaMov(c, l.c.desc); }
