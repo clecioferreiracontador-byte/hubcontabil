@@ -109,3 +109,6 @@ PDF do P7 (etapa 4): `linhasPdf(f)` (pdf.js, agrupa por altura e separa as linha
 
 ## empresas/generica.js — nome da aba
 `nomeAba(n)` (fantasia › curto › título; maiúsculas viram iniciais maiúsculas, sem LTDA/ME/EPP) vira `CFG.aba`; em `index.html` `document.title=(CFG.aba||CFG.titulo)+' · Hub Contábil'`.
+
+## index.html — logo do topo
+`.tb-logo.logo-selo` (classe posta por `CFG.logoSeloClaro`) tem `padding:5px 10px` e `border-radius` nos dois temas (no celular 3px 7px, altura 28px); `html[data-theme=light]` só acrescenta o fundo `#0F2035`. Assim a logo não muda de tamanho ao trocar o tema.

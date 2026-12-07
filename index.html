@@ -400,9 +400,10 @@ html[data-theme="light"] .tb-title.emp-troca:hover,html[data-theme="light"] .tb-
    logos brancas com fundo transparente (CFG.logoSeloClaro: Landix, Centerfrio) ganham um selo azul-marinho para
    aparecer no topo claro. A marca da Audicon fica escura para aparecer no fundo branco. */
 html[data-theme="light"] .tb-logo{filter:none}
-html[data-theme="light"] .tb-logo.logo-selo{background:#0F2035;border-radius:8px;padding:5px 10px}
+.tb-logo.logo-selo{border-radius:8px;padding:5px 10px}   /* mesmo recuo nos dois temas: a logo não muda de tamanho ao trocar claro/noturno */
+html[data-theme="light"] .tb-logo.logo-selo{background:#0F2035}
 html[data-theme="light"] .tb-aud-logo,html[data-theme="light"] .sb-aud-img{filter:brightness(0) opacity(.82)}
-@media(max-width:860px){html[data-theme="light"] .tb-logo.logo-selo{padding:3px 7px;border-radius:6px;height:28px!important}}
+@media(max-width:860px){.tb-logo.logo-selo{padding:3px 7px;border-radius:6px;height:28px!important}}
 html[data-theme="light"] #empMenu{background:#FFFFFF;border-color:rgba(26,58,107,.18);box-shadow:0 10px 30px rgba(16,24,40,.18)}
 html[data-theme="light"] #empMenu button{color:#1E2A38}
 html[data-theme="light"] #empMenu button:hover,html[data-theme="light"] #empMenu button:focus-visible{background:rgba(168,132,46,.12)}
