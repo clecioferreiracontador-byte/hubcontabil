@@ -953,13 +953,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div style="margin:0 0 16px"><div class="ptitle">Importações</div><div class="psub">Área técnica · arquivos que alimentam o Hub. Depois de importar, clique em Publicar e atualizar para todos.</div></div>
   <div class="cc adm-only">
     <div class="ctop">
-      <div><div class="ctitle">Importar arquivos</div><div class="cdesc">Envie aqui qualquer arquivo, um ou vários de uma vez. O Hub reconhece o tipo pelo conteúdo: <b>balancete do mês</b> (DRE, índices, balanço e LALUR), <b>balancetes de anos anteriores</b> (Comparativo), <b>razão contábil</b> (lançamentos da DRE, Book, Conciliação e ICV por centro de resultado e projeto) e <b>SPED Fiscal</b> .txt (Mapa de vendas). A competência do balancete vem do nome do arquivo (ex.: “Balancete 03.2026”, “082026”, “agosto”), do período no cabeçalho do balancete ou, sem nenhum dos dois, do saldo anterior (que é o saldo final do mês já importado).</div></div>
+      <div><div class="ctitle">Importar arquivos</div><div class="cdesc">Envie aqui qualquer arquivo, um ou vários de uma vez. O Hub reconhece o tipo pelo conteúdo: <b>balancete do mês</b> (DRE, índices, balanço e LALUR), <b>balancetes de anos anteriores</b> (Comparativo), <b>razão contábil</b> (lançamentos da DRE, Book, Conciliação e ICV por centro de resultado e projeto) e <b>SPED Fiscal</b> .txt (Mapa de vendas). A competência do balancete vem do período escrito no próprio balancete, senão do nome do arquivo (ex.: “Balancete 03.2026”, “082026”, “agosto”) ou, sem nenhum dos dois, do saldo anterior (que é o saldo final do mês já importado).</div></div>
     </div>
     <div class="imp-drop" id="impDrop">
       <input type="file" id="impUni" accept=".xlsx,.xls,.xlsm,.txt" multiple style="display:none" onchange="importarUniversal(this.files);this.value=''">
       <button class="fs" style="cursor:pointer" onclick="document.getElementById('impUni').click()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M5 7l3 3 3-3M2.5 10.5v3h11v-3"/></svg>Selecionar arquivos</button>
       <span class="imp-dica">ou arraste os arquivos para cá</span>
-      <span class="fl">Mês, se o nome não disser:</span><select class="fs" id="impMesUni"><option value="auto">—</option><option value="0">Janeiro</option><option value="1">Fevereiro</option><option value="2">Março</option><option value="3">Abril</option><option value="4">Maio</option><option value="5">Junho</option><option value="6">Julho</option><option value="7">Agosto</option><option value="8">Setembro</option><option value="9">Outubro</option><option value="10">Novembro</option><option value="11">Dezembro</option></select>
+      <span class="fl">Mês, se o arquivo não disser:</span><select class="fs" id="impMesUni"><option value="auto">—</option><option value="0">Janeiro</option><option value="1">Fevereiro</option><option value="2">Março</option><option value="3">Abril</option><option value="4">Maio</option><option value="5">Junho</option><option value="6">Julho</option><option value="7">Agosto</option><option value="8">Setembro</option><option value="9">Outubro</option><option value="10">Novembro</option><option value="11">Dezembro</option></select>
       <select id="impMes" style="display:none"><option value="0">Janeiro</option><option value="1">Fevereiro</option><option value="2">Março</option><option value="3">Abril</option><option value="4">Maio</option><option value="5">Junho</option><option value="6">Julho</option><option value="7">Agosto</option><option value="8">Setembro</option><option value="9">Outubro</option><option value="10">Novembro</option><option value="11">Dezembro</option></select>
       <input type="file" id="impFile" style="display:none">
     </div>
@@ -1881,6 +1881,9 @@ function impTipoPlanilha(wb){
   for(var i=0;i<wb.SheetNames.length;i++){
     var rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[i]],{header:1,raw:true,defval:null});
     for(var r=0;r<rows.length;r++){var H=(rows[r]||[]).map(impNorm);
+      // cabeçalho de balancete (saldo anterior + débito + crédito + saldo atual, sem data): o do Sankhya também tem a coluna "Conta Contabil"
+      if(H.some(function(h){return /^(SALDO|SD\.?) ?(ANT|ANTERIOR|INICIAL)\b/.test(h);})&&H.some(function(h){return /^(SALDO|SD\.?) ?(ATUAL|FINAL)\b/.test(h);})&&
+         H.some(function(h){return /^DEBITOS?$/.test(h);})&&H.some(function(h){return /^CREDITOS?$/.test(h);})&&!H.some(function(h){return /^DATA\b/.test(h);}))return 'balancete';
       if(H.some(function(h){return /^CONTA CONTABIL:?$/.test(h);}))return 'razao';
       var tem=function(n){return H.some(function(h){return h===n||h.indexOf(n+' ')===0;});};
       if(tem('DATA')&&tem('DEBITO')&&tem('CREDITO'))return 'razao';}
@@ -1889,8 +1892,8 @@ function impTipoPlanilha(wb){
 }
 function impPeriodo(nome){var p=window.CompAnos&&CompAnos.periodoDoNome?CompAnos.periodoDoNome(nome):null;return p;}
 /* competência do balancete sem precisar escolher o mês:
-   1) nome do arquivo: 03.2026, 03-2026, 032026, 202603, "agosto", "ago 2026"…
-   2) cabeçalho do próprio balancete: "Período : 05/2026", "01/05/2026 a 31/05/2026", "Maio/2026"…
+   1) cabeçalho do próprio balancete: "Período : 05/2026", "01/05/2026 a 31/05/2026", "Maio/2026"…
+   2) nome do arquivo: 03.2026, 03-2026, 032026, 202603, "agosto", "ago 2026"…
    3) sem nada disso: o saldo anterior do arquivo é o saldo final de um mês já importado › é o mês seguinte */
 var IMP_MESES=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 function impPeriodoTexto(t){
@@ -1938,9 +1941,12 @@ async function importarUniversal(files){
       if(/\.txt$/i.test(f.name)){var ini=await f.slice(0,300).text();if(/^\s*\|0000\|/.test(ini))sped.push(f);else nao.push(f.name+': .txt que não é SPED Fiscal');continue;}
       var wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',sheetRows:80});
       if(impTipoPlanilha(wb)==='razao'){raz.push(f);continue;}
-      var p=impPeriodo(f.name),fonte='nome';
-      if(!p||p.mes===null||p.mes===undefined){var pt=impPeriodoTexto(f.name.replace(/\.[a-z0-9]+$/i,''));if(pt&&pt.mes!==null)p={ano:pt.ano||(p&&p.ano)||null,mes:pt.mes};}
-      if(!p||p.mes===null||p.mes===undefined){var pc=impPeriodoConteudo(wb);if(pc){p={ano:pc.ano||(p&&p.ano)||null,mes:pc.mes};fonte='conteúdo';}}
+      // 1º o período escrito no próprio balancete (o nome pode trazer a data de emissão, ex.: "…207_12_2026.xls"), depois o nome
+      var pc=impPeriodoConteudo(wb),p=null,fonte='nome';
+      if(pc&&pc.mes!==null&&pc.ano){p={ano:pc.ano,mes:pc.mes};fonte='conteúdo';}
+      if(!p){p=impPeriodo(f.name);
+        if(!p||p.mes===null||p.mes===undefined){var pt=impPeriodoTexto(f.name.replace(/\.[a-z0-9]+$/i,''));if(pt&&pt.mes!==null)p={ano:pt.ano||(p&&p.ano)||null,mes:pt.mes};}
+        if((!p||p.mes===null||p.mes===undefined)&&pc){p={ano:pc.ano||(p&&p.ano)||null,mes:pc.mes};fonte='conteúdo';}}
       if(!p||!p.ano){var aba=wb.SheetNames.map(impPeriodo).filter(function(x){return x&&x.ano;})[0];if(aba)p={ano:aba.ano,mes:p?p.mes:null};}
       if(p&&!p.ano&&p.mes!==null&&p.mes!==undefined)p.ano=String(DRE_ANO);   // só o mês ("agosto"): ano do Hub
       if((!p||p.mes===null||p.mes===undefined)&&!(p&&p.ano&&String(p.ano)!==String(DRE_ANO))){var ms=await impMesPorSaldos(f);if(ms!==null){p={ano:String(DRE_ANO),mes:ms};fonte='saldos';}}
