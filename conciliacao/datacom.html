@@ -135,11 +135,11 @@ td.cas{color:var(--aud-gray-500)}
 <!-- #SEC:IMPORTACAO -->
 <div class="box">
   <div class="upl" id="impArea" data-recolher="Importar os relatórios do Sankhya do mês">
-    <h3>Relatórios do Sankhya (.xls)</h3>
-    <div class="muted small">Selecione de uma vez <b>todos os relatórios do mês</b> (Saldos Contas, 1360, 1361, 1362, 1363, 1364, 1367 e 1368). Cada um é reconhecido pelo título da 1ª linha e vale para o mês escolhido abaixo; importar de novo o mesmo relatório substitui o anterior. A mesma importação serve para todas as abas da Datacom. Se o balancete do mês ainda não estiver no Book do Hub, importe aqui também o <b>Book da Datacom</b> (.xlsx): é usada a aba <b>Balancete</b>. Tudo fica só neste navegador.</div>
+    <h3 id="impTit">Relatórios do Sankhya (.xls)</h3>
+    <div class="muted small" id="impTxt">Selecione de uma vez <b>todos os relatórios do mês</b> (Saldos Contas, 1360, 1361, 1362, 1363, 1364, 1367 e 1368). Cada um é reconhecido pelo título da 1ª linha e vale para o mês escolhido abaixo; importar de novo o mesmo relatório substitui o anterior. A mesma importação serve para todas as abas da Datacom. Se o balancete do mês ainda não estiver no Book do Hub, importe aqui também o <b>Book da Datacom</b> (.xlsx): é usada a aba <b>Balancete</b>. Tudo fica só neste navegador.</div>
     <div class="paste-actions">
-      <button class="primary" type="button" onclick="document.getElementById('inRel').click()"><svg class="ic" viewBox="0 0 16 16" fill="none"><path d="M8 11V2M4.5 5.5L8 2l3.5 3.5M2.5 11v2.5h11V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Importar relatórios (.xls)</button>
-      <button class="danger" type="button" onclick="limpar()">Apagar os relatórios do mês</button>
+      <button class="primary" type="button" onclick="document.getElementById('inRel').click()"><svg class="ic" viewBox="0 0 16 16" fill="none"><path d="M8 11V2M4.5 5.5L8 2l3.5 3.5M2.5 11v2.5h11V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="impBt">Importar relatórios (.xls)</span></button>
+      <button class="danger" type="button" id="btLimpar" onclick="limpar()">Apagar os relatórios do mês</button>
       <span class="muted small">ou arraste os arquivos para esta área</span>
     </div>
     <input type="file" id="inRel" accept=".xls,.xlsx,.xlsm" multiple onchange="importarVarios(this.files);this.value=''">
@@ -183,13 +183,16 @@ const RELS = [
   { tipo: 'bancos', nome: 'Saldos Contas', re: /^SALDOS? (DE )?CONTAS/ },
   { tipo: 'pagar', nome: '1360 · Contas a Pagar', re: /^1360\b|CONTAS A PAGAR/ },
   { tipo: 'receber', nome: '1361 · Contas a Receber', re: /^1361\b|CONTAS A RECEBER/ },
-  { tipo: 'cancel', nome: '1364 · Cancelamento de Recibos', re: /^1364\b|CANCELAMENTO DE FAT/ },
   { tipo: 'recibos', nome: '1362 · Recibos de Locação', re: /^1362\b|RECIBOS DE LOCACAO/ },
   { tipo: 'nfse', nome: '1363 · NFEs Serviços', re: /^1363\b|NFES? SERVICOS/ },
+  { tipo: 'cancel', nome: '1364 · Cancelamento de Recibos', re: /^1364\b|CANCELAMENTO DE FAT/ },
   { tipo: 'consorcios', nome: '1367 · Parcelas Pagas Consórcios', re: /^1367\b|PARCELAS PAGAS CONSORCIO/ },
   { tipo: 'emprestimos', nome: '1368 · Empréstimos a Pagar', re: /^1368\b|EMPRESTIMOS A PAGAR/ }
 ];
 const NOME_REL = Object.fromEntries(RELS.map(r => [r.tipo, r.nome]));
+// relatórios desta aba: no Hub cada aba importa só os dela (sem ?sec=, todos)
+const RELS_SEC = RELS.filter(r => !SEC || SECOES[SEC].rels.includes(r.tipo));
+const secDoRel = t => Object.keys(SECOES).find(s => SECOES[s].rels.includes(t));
 // colunas lidas (cabeçalho normalizado, sem acento e em maiúsculas)
 const COLS = {
   data: /^DT\.? ?NEGOC/, fat: /^DT\.? ?FATURAMENTO/, parc: /^(NOME DO PARCEIRO|RAZAO SOCIAL)/, nota: /^NRO\.? ?NOTA$/,
@@ -325,6 +328,7 @@ async function importarVarios(files){
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
       const tit = tituloRel(rows), nt = norm(tit), rel = RELS.find(x => x.re.test(nt));
       if (!rel) throw new Error('título “' + tit.slice(0, 60) + '” não é de um relatório conhecido');
+      if (!RELS_SEC.includes(rel)) throw new Error('é o relatório ' + rel.nome + ': importe-o na aba ' + SECOES[secDoRel(rel.tipo)].nome);
       let emissao = ''; rows.slice(0, 3).forEach(r => r.forEach(c => { const m = String(c ?? '').match(/Emiss\S*\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i); if (m) emissao = isoData(m[1]); }));
       const linhas = lerRelatorio(rows, rel.tipo);
       if (!(window.mesDoHub && mesDoHub()) && !Object.keys(D.meses).length && emissao) mes = mesDaEmissao(emissao) || mes;
@@ -338,10 +342,13 @@ async function importarVarios(files){
   await atualizar();
 }
 function limpar(){
-  if (!D.meses[mes] && !D.bal[mes]) return;
-  if (!confirm('Apagar os relatórios de ' + mesLbl(mes) + ' neste navegador?')) return;
-  delete D.meses[mes]; delete D.bal[mes]; salvar();
-  atualizar();
+  // na aba do Hub apaga só os relatórios dela (o balancete importado aqui vale para todas e fica)
+  const M = D.meses[mes] || {}, tipos = RELS_SEC.map(r => r.tipo).filter(t => M[t]);
+  if (!tipos.length && !(!SEC && D.bal[mes])) return;
+  if (!confirm('Apagar ' + (SEC ? (tipos.length > 1 ? 'os relatórios' : 'o relatório') + ' ' + tipos.map(t => NOME_REL[t]).join(', ') : 'os relatórios') + ' de ' + mesLbl(mes) + ' neste navegador?')) return;
+  tipos.forEach(t => delete M[t]); if (!Object.keys(M).length) delete D.meses[mes];
+  if (!SEC) delete D.bal[mes];
+  salvar(); atualizar();
 }
 /* #FIM:LEITURA */
 
@@ -571,7 +578,7 @@ const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPaga
 function renderStatusRel(){
   const M = D.meses[mes] || {};
   $('relStatus').innerHTML = '<div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Relatório</th><th class="left">Arquivo</th><th class="left">Emissão</th><th>Linhas</th><th class="left">Aba</th></tr></thead><tbody>' +
-    RELS.map(r => { const x = M[r.tipo], sc = Object.keys(SECOES).find(s => SECOES[s].rels.includes(r.tipo)); return '<tr><td class="left">' + esc(r.nome) + '</td><td class="left">' + (x ? esc(x.arq) : '<span class="muted">não importado</span>') + '</td><td class="left">' + (x ? br(x.emissao) : '') + '</td><td>' + (x ? x.linhas.length : '') + '</td><td class="left">' + esc(SECOES[sc].nome) + '</td></tr>'; }).join('') +
+    RELS_SEC.map(r => { const x = M[r.tipo], sc = secDoRel(r.tipo); return '<tr><td class="left">' + esc(r.nome) + '</td><td class="left">' + (x ? esc(x.arq) : '<span class="muted">não importado</span>') + '</td><td class="left">' + (x ? br(x.emissao) : '') + '</td><td>' + (x ? x.linhas.length : '') + '</td><td class="left">' + esc(SECOES[sc].nome) + '</td></tr>'; }).join('') +
     '<tr><td class="left">Balancete (aba do Book)</td><td class="left">' + (D.bal[mes] ? esc(D.bal[mes].arq) : '<span class="muted">' + (BAL ? 'usa o do Book do Hub' : 'não importado') + '</span>') + '</td><td></td><td>' + (D.bal[mes] ? Object.keys(D.bal[mes].contas).length : '') + '</td><td class="left">todas</td></tr></tbody></table></div>';
 }
 function render(){
@@ -598,7 +605,7 @@ async function atualizar(){
   R = calcular();
   render();
   const area = $('impArea');
-  if (area && area.hidden && !D.meses[mes]){ const bar = area.previousElementSibling; if (bar && bar.classList.contains('rec-bar')) bar.click(); else area.hidden = false; }
+  if (area && area.hidden && !RELS_SEC.some(r => relMes(mes, r.tipo))){ const bar = area.previousElementSibling; if (bar && bar.classList.contains('rec-bar')) bar.click(); else area.hidden = false; }
   const n = BAL ? publicarSuportes() : 0;
   if (n) $('stBal').innerHTML += ' · ' + n + ' contas enviadas ao Book como suporte';
 }
@@ -638,7 +645,7 @@ function montarProcesso(){
   const secs = SEC ? [SEC] : Object.keys(SECOES);
   $('prObj').textContent = PROC.geral.obj;
   $('prPassos').innerHTML = ['Importar no <b>Book de conciliação</b> do Hub o balancete do mês (o Book da Datacom traz os códigos reduzidos usados nos fornecedores).']
-    .concat(secs.map(s => PROC[s].passo), ['Importar aqui os relatórios (.xls) do mês: pode selecionar todos de uma vez.', 'Na etapa 2, ver as contas com diferença e abrir “ver” para os títulos que formam o saldo.', 'Corrigir o Sankhya ou a contabilidade e importar de novo. O saldo vai sozinho ao Book do Hub como suporte.'])
+    .concat(secs.map(s => PROC[s].passo), [SEC ? 'Importar aqui ' + (RELS_SEC.length > 1 ? 'os relatórios' : 'o relatório') + ' (.xls) do mês' + (RELS_SEC.length > 1 ? ': pode selecionar os ' + RELS_SEC.length + ' de uma vez.' : '.') : 'Importar aqui os relatórios (.xls) do mês: pode selecionar todos de uma vez.', 'Na etapa 2, ver as contas com diferença e abrir “ver” para os títulos que formam o saldo.', 'Corrigir o Sankhya ou a contabilidade e importar de novo. O saldo vai sozinho ao Book do Hub como suporte.'])
     .map(t => '<li>' + t + '</li>').join('');
   $('prRegras').innerHTML = secs.flatMap(s => PROC[s].regras).concat(PROC.geral.regras).map(r => '<tr><td class="left">' + r[0] + '</td><td class="wrap">' + r[1] + '</td></tr>').join('');
 }
@@ -675,6 +682,15 @@ function exportar(){
     document.title = SECOES[SEC].nome + ' · Audicon';
   }
   montarProcesso();
+  if (SEC){
+    // importação só dos relatórios desta aba
+    const nomes = RELS_SEC.map(r => '<b>' + esc(r.nome) + '</b>'), um = RELS_SEC.length === 1;
+    $('impTit').textContent = (um ? 'Relatório ' : 'Relatórios ') + RELS_SEC.map(r => r.nome).join(', ') + ' (.xls)';
+    $('impBt').textContent = um ? 'Importar relatório (.xls)' : 'Importar relatórios (.xls)';
+    $('impArea').setAttribute('data-recolher', 'Importar ' + (um ? 'o relatório' : 'os relatórios') + ' do Sankhya do mês');
+    $('impTxt').innerHTML = (um ? 'Importe o relatório ' + nomes[0] : 'Importe os relatórios ' + nomes.join(', ') + ' (pode selecionar todos de uma vez)') + ' emitido no Sankhya. É reconhecido pelo título da 1ª linha e vale para o mês escolhido abaixo; importar de novo substitui o anterior. Relatório de outro assunto é recusado: cada aba da Datacom importa só os seus. Se o balancete do mês ainda não estiver no Book do Hub, importe aqui também o <b>Book da Datacom</b> (.xlsx): é usada a aba <b>Balancete</b>. Tudo fica só neste navegador.';
+    $('btLimpar').textContent = um ? 'Apagar o relatório do mês' : 'Apagar os relatórios do mês';
+  }
   document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.addEventListener('click', () => abrir(b.dataset.tab)));
   const tg = $('navToggle'); if (tg) tg.addEventListener('click', () => { const m = $('menuAbas'); const o = m.classList.toggle('open'); tg.setAttribute('aria-expanded', o ? 'true' : 'false'); });
   let et = null; if (!SEC) try { et = sessionStorage.getItem('datacom:etapa'); } catch(e){}
