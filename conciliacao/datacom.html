@@ -251,10 +251,32 @@ const difH = v => isNaN(v) ? '—' : Math.abs(v) <= TOL ? '<span class="dok">' +
 /* #SEC:ESTADO */
 // D = { meses: { 'aaaa-mm': { tipo: { arq, emissao, em, linhas:[...] } } }, bal: { 'aaaa-mm': { contas, red, arq } },
 //       cfg: { bancos: { codigo: { conta, campo } }, ajCons } }
-let D = lsGet(LS, null) || { meses: {}, bal: {}, cfg: {} };
-D.meses = D.meses || {}; D.bal = D.bal || {}; D.cfg = D.cfg || {};
+// Os relatórios (meses e bal) ficam no banco local do Hub (IndexedDB da empresa, meta "datacom-rel"): o localStorage tem
+// ~5 MB para o site inteiro (todas as empresas e telas) e o 1361 sozinho passa de 300 KB. No localStorage ficam só a
+// configuração (cfg) e a hora da última gravação (ver), que avisa as outras abas da Datacom (evento "storage").
+const IDB_K = 'datacom-rel';
+let D = { meses: {}, bal: {}, cfg: {} };
 let mes = '', BAL = null, RED = {}, BAL_ORIGEM = '', R = null;
-const salvar = () => { if (!lsSet(LS, D)) msg('Não foi possível guardar neste navegador (espaço cheio). Apague os relatórios de meses antigos.', 'err'); };
+const comLimite = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(undefined), ms))]);
+async function carregarD(){
+  const loc = lsGet(LS, null) || {};
+  D = { meses: {}, bal: {}, cfg: loc.cfg || {} };
+  let x = null; try { if (window.HubDB) x = await comLimite(HubDB.getMeta(IDB_K), 4000); } catch(e){}
+  if (x){ D.meses = x.meses || {}; D.bal = x.bal || {}; }
+  // versão anterior guardava tudo no localStorage: passa para o banco local e libera o espaço
+  if ((loc.meses && Object.keys(loc.meses).length) || (loc.bal && Object.keys(loc.bal).length)){
+    Object.keys(loc.meses || {}).forEach(m => { D.meses[m] = Object.assign({}, loc.meses[m], D.meses[m] || {}); });
+    Object.keys(loc.bal || {}).forEach(m => { if (!D.bal[m]) D.bal[m] = loc.bal[m]; });
+    await salvar(true);
+  }
+}
+async function salvar(semAviso){
+  let ok = false;
+  try { if (window.HubDB) ok = await comLimite(HubDB.setMeta(IDB_K, { meses: D.meses, bal: D.bal }).then(() => true), 10000) === true; } catch(e){}
+  if (!ok){ msg('Não foi possível guardar os relatórios no banco local deste navegador: abra esta tela pelo Hub e importe de novo.', 'err'); return false; }
+  if (!lsSet(LS, { cfg: D.cfg, ver: semAviso ? 0 : Date.now() })) msg('Os relatórios foram guardados, mas a configuração (vínculos dos bancos e ajuste dos consórcios) não coube no localStorage.', 'warn');
+  return true;
+}
 const relMes = (m, t) => (D.meses[m] || {})[t] || null;
 const bancosCfg = () => Object.assign({}, BANCOS_PAD, D.cfg.bancos || {});
 const ajCons = () => ehNum(D.cfg.ajCons) ? D.cfg.ajCons : CONS.ajuste;
@@ -336,7 +358,7 @@ async function importarVarios(files){
       ok.push(rel.nome + ': ' + linhas.length + ' linhas');
     } catch(e){ ruins.push('“' + esc(file.name) + '”: ' + esc(e.message || e)); }
   }
-  salvar();
+  if (ok.length && !(await salvar())) ok.length = 0;
   if (ok.length) msg('Importado para ' + mesLbl(mes) + ': ' + ok.join(' · ') + '.', 'ok');
   if (ruins.length) msg('Não importado: ' + ruins.join(' · '), 'err');
   await atualizar();
@@ -696,18 +718,20 @@ function exportar(){
   let et = null; if (!SEC) try { et = sessionStorage.getItem('datacom:etapa'); } catch(e){}
   abrir(et && (et === 'processo' || SECOES[et]) ? et : secs[0]);
   // os relatórios importados numa aba valem para as outras
-  window.addEventListener('storage', e => { const k = window.HubEmpresa && HubEmpresa.chave ? HubEmpresa.chave(LS) : LS; if (e.key === k){ D = lsGet(LS, null) || { meses: {}, bal: {}, cfg: {} }; D.meses = D.meses || {}; D.bal = D.bal || {}; D.cfg = D.cfg || {}; atualizar(); } });
+  window.addEventListener('storage', e => { const k = window.HubEmpresa && HubEmpresa.chave ? HubEmpresa.chave(LS) : LS; if (e.key === k) carregarD().then(atualizar); });
   const area = $('impArea');
   ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); area.classList.add('arrastando'); }));
   ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || !e.relatedTarget) area.classList.remove('arrastando'); }));
   document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) importarVarios(e.dataTransfer.files); });
-  mes = (window.mesDoHub && mesDoHub()) || Object.keys(D.meses).sort().pop() || new Date().toISOString().slice(0, 7);
   if (window.aoMudarMesHub) aoMudarMesHub(m => { mes = m; atualizar(); });   // mês trocado no Book
   window.focoConta = function(c){
     const sc = R && Object.keys(SECOES).find(s => R[s] && R[s].linhas.some(x => x.contas.includes(c)));
     if (sc && (!SEC || sc === SEC)){ abrir(sc); const i = R[sc].linhas.findIndex(x => x.contas.includes(c)), id = sc.charAt(0) + i; if (i >= 0 && !ABERTOS.has(id)){ ABERTOS.add(id); render(); } }
   };
-  atualizar();
+  carregarD().then(() => {
+    mes = (window.mesDoHub && mesDoHub()) || Object.keys(D.meses).sort().pop() || new Date().toISOString().slice(0, 7);
+    atualizar();
+  });
 })();
 /* #FIM:INICIO */
 </script>
