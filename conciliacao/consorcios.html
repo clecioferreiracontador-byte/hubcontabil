@@ -149,7 +149,7 @@ footer{display:none}
 <script src="vendor/jspdf/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf/jspdf.plugin.autotable.min.js"></script>
 <script src="hub-db.js?v=5"></script>
-<script src="recolher.js?v=2"></script>
+<script src="recolher.js?v=3"></script>
 <script src="mes-hub.js?v=3" data-dados="audicon-consorcios-v1,audicon-consorcios-conciliacao-v1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
 </head>
@@ -171,10 +171,10 @@ footer{display:none}
 <main class="wrap">
 <div class="box">
 <div class="toolbar">
-  <button class="primary" onclick="document.getElementById('globalPdfInput').click()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4zM9.5 1.5V4H12M6 7.5h4M6 10h4"/></svg>Carregar PDF(s) de consórcio</button>
-  <button onclick="addCard()">+ Nova cota em branco</button>
+  <button class="primary so-processo" onclick="document.getElementById('globalPdfInput').click()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4zM9.5 1.5V4H12M6 7.5h4M6 10h4"/></svg>Carregar PDF(s) de consórcio</button>
+  <button class="so-processo" onclick="addCard()">+ Nova cota em branco</button>
   <button onclick="exportJSON()">Exportar dados (JSON)</button>
-  <button onclick="document.getElementById('importFile').click()">Importar dados (JSON)</button>
+  <button class="so-processo" onclick="document.getElementById('importFile').click()">Importar dados (JSON)</button>
   <button onclick="exportCSV()">Exportar resumo (CSV)</button>
   <button class="primary" onclick="gerarRelatorioPDF()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4zM9.5 1.5V4H12M6 7.5h4M6 10h4"/></svg>Gerar relatório (PDF)</button>
   <button class="ghost" onclick="window.print()">Imprimir</button>

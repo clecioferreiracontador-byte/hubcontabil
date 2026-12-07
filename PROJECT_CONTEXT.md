@@ -42,6 +42,7 @@
 - Landix: demais conciliações adaptadas uma a uma.
 
 ## Últimas alterações
+- 2026-12-07 — Clécio Ferreira — **Consórcios e parcelamentos: importação só no Processo mensal**: nesses três painéis os botões de carregar PDF, novo em branco e importar dados (JSON) ficavam na barra de cima, fora da área recolhível; agora têm a classe `so-processo` e só aparecem na etapa 1 (`recolher.js` v3). Data-base, exportar, relatório e imprimir continuam em todas as etapas.
 - 2026-12-07 — Clécio Ferreira — **Importação só no Processo mensal**: em todos os painéis da Conciliação que têm a etapa “Processo mensal” (ou “Processo e regra”), a área de importação só aparece nessa etapa; nas outras some (o seletor de mês continua em todas). Regra única no `recolher.js` (v2). A importação do Imobilizado, que estava na etapa 4, foi para a etapa 1. Os avisos “importe no topo” passaram a dizer “em 1 · Processo mensal”. O Sankhya (Landix) não tem essa etapa e ficou como estava.
 - 2026-12-07 — Clécio Ferreira — **ICMS: importação recolhível**: a área de importação do painel de ICMS (guias geradas, relação de saídas, guias Dootax e DAPI) ganhou a barra “▸ Importação…” que recolhe e abre (`recolher.js`), como nos outros painéis; começa recolhida e a escolha fica no navegador.
 - 2026-12-04 — Clécio Ferreira — **Abas da Conciliação com setas**: a faixa de abas não mostra mais a barra de rolagem; duas setinhas (‹ ›) ao lado andam pelas abas (apagadas quando não há mais para onde ir; somem se todas cabem). Arrastar e a roda do mouse continuam.

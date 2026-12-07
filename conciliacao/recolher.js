@@ -28,9 +28,9 @@
     });
   }
   /* importação só na etapa "Processo mensal": nos painéis que têm essa etapa (section#tab-processo), as áreas
-     de importação (e a barra delas) somem nas outras etapas */
+     de importação (e a barra delas) e os botões marcados com .so-processo somem nas outras etapas */
   var st2 = document.createElement('style');
-  st2.textContent = 'body.fora-processo .rec-bar,body.fora-processo [data-recolher]{display:none!important}';
+  st2.textContent = 'body.fora-processo .rec-bar,body.fora-processo [data-recolher],body.fora-processo .so-processo{display:none!important}';
   document.head.appendChild(st2);
   function processo(){
     var sec = document.getElementById('tab-processo'); if (!sec) return;
