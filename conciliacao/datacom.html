@@ -115,6 +115,7 @@ td.cas{color:var(--aud-gray-500)}
 </style>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
 <script src="hub-db.js?v=5"></script>
+<script src="razao-leitor.js?v=2"></script>
 <script src="recolher.js?v=3"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-datacom-rel-v1"></script>
 </head>
@@ -170,7 +171,7 @@ const LS = 'aud-datacom-rel-v1', LS_SUP = 'aud-hub-suportes', TOL = 0.05;
 // cada assunto é uma aba própria no Hub (?sec=...), com a própria fonte de suporte no Book
 const SECOES = {
   bancos: { nome: 'Saldos bancários', fonte: 'Saldos bancários', rels: ['bancos'] },
-  receber: { nome: 'Contas a receber', fonte: 'Contas a receber', rels: ['receber'] },
+  receber: { nome: 'Contas a receber', fonte: 'Contas a receber', rels: ['receber', 'razcli'] },
   pagar: { nome: 'Contas a pagar', fonte: 'Contas a pagar', rels: ['pagar'] },
   consorcios: { nome: 'Consórcios pagos', fonte: 'Consórcios pagos', rels: ['consorcios'] },
   emprestimos: { nome: 'Empréstimos a pagar', fonte: 'Empréstimos a pagar', rels: ['emprestimos'] },
@@ -187,7 +188,9 @@ const RELS = [
   { tipo: 'nfse', nome: '1363 · NFEs Serviços', re: /^1363\b|NFES? SERVICOS/ },
   { tipo: 'cancel', nome: '1364 · Cancelamento de Recibos', re: /^1364\b|CANCELAMENTO DE FAT/ },
   { tipo: 'consorcios', nome: '1367 · Parcelas Pagas Consórcios', re: /^1367\b|PARCELAS PAGAS CONSORCIO/ },
-  { tipo: 'emprestimos', nome: '1368 · Empréstimos a Pagar', re: /^1368\b|EMPRESTIMOS A PAGAR/ }
+  { tipo: 'emprestimos', nome: '1368 · Empréstimos a Pagar', re: /^1368\b|EMPRESTIMOS A PAGAR/ },
+  // razão da conta Clientes (Sankhya, "Lançamentos Contábeis"): usado só para explicar a diferença nota a nota
+  { tipo: 'razcli', nome: 'Lançamentos Contábeis · razão de Clientes', re: /^LANCAMENTOS CONTABEIS/ }
 ];
 const NOME_REL = Object.fromEntries(RELS.map(r => [r.tipo, r.nome]));
 // relatórios desta aba: no Hub cada aba importa só os dela (sem ?sec=, todos)
@@ -199,7 +202,7 @@ const COLS = {
   nat: /^COD\.? ?NATUREZA/, natDesc: /^DESCRICAO DA NATUREZA/, top: /^COD\.? ?(TIPO OPERACAO|TOP)\b/, topDesc: /^DESCRICAO (DA )?TOP/,
   desdob: /^VLR\.? ?DESDOB/, juro: /^VLR\.? ?JURO/, venc: /^DT\.? ?VENCTO/, baixa: /^DT\.? ?BAIXA/, vbaixa: /^VLR\.? ?BAIXA/,
   red: /^CONTA RED/, hist: /^HISTORICO/, prazo: /^PRAZO/, vnota: /^VALOR DA NOTA/, bruto: /^VALOR BRUTO/,
-  conta: /^CONTA$/, sbanco: /^SALDO BANCO$/, sreal: /^SALDO REAL$/, banco: /^BANCO$/
+  conta: /^CONTA$/, sbanco: /^SALDO BANCO$/, sreal: /^SALDO REAL$/, banco: /^BANCO$/, nufin: /^NRO\.? ?FINANCEIRO/
 };
 // Saldos Contas: código da conta no Sankhya -> conta contábil e saldo usado (fórmulas da aba "Sd Banc" do Book)
 const BANCOS_PAD = {
@@ -313,6 +316,7 @@ function lerRelatorio(rows, tipo){
       Object.assign(L, { nat: cod(g(r, 'nat')), natDesc: String(g(r, 'natDesc') ?? '').trim(), top: cod(g(r, 'top')), topDesc: String(g(r, 'topDesc') ?? '').trim(),
         desdob: r2(num(g(r, 'desdob'))), venc: isoData(g(r, 'venc')), hist: String(g(r, 'hist') ?? '').trim() });
       if (tipo === 'pagar') L.red = cod(g(r, 'red'));
+      if (tipo === 'receber' || tipo === 'pagar') L.nufin = cod(g(r, 'nufin'));
       if (tipo === 'consorcios'){ L.baixa = isoData(g(r, 'baixa')); L.vbaixa = r2(num(g(r, 'vbaixa'))); }
       if (tipo === 'emprestimos'){ L.juro = r2(num(g(r, 'juro'))); L.prazo = String(g(r, 'prazo') ?? '').trim(); }
     }
@@ -331,6 +335,30 @@ function lerBalanceteBook(rows){
   });
   return Object.keys(contas).length ? { mes: mesB, contas, red } : null;
 }
+// Lançamentos Contábeis (Sankhya): Data Movimento | Nº Lote | Valor Débito | Valor Crédito | Complemento | ... | Conta contábil | Nº Documento
+// Fica só a conta Clientes; o número da nota sai do complemento ("... CONF. DOC. 043140 ...").
+function lerLancamentos(rows){
+  const hi = rows.slice(0, 8).findIndex(r => r.some(c => /^DATA MOVIMENTO/.test(norm(c))) && r.some(c => /^VALOR DEBITO/.test(norm(c))));
+  if (hi < 0) throw new Error('não encontrei as colunas Data Movimento e Valor Débito');
+  const H = rows[hi].map(norm), col = re => H.findIndex(h => re.test(h));
+  const cD = col(/^DATA MOVIMENTO/), cDb = col(/^VALOR DEBITO/), cCr = col(/^VALOR CREDITO/), cH = col(/^COMPLEMENTO/), cC = col(/^CONTA CONTABIL$/), cDoc = col(/^NUM\.? ?DOCUMENTO/), cL = col(/^NUM\.? ?LOTE/);
+  if (cC < 0) throw new Error('não encontrei a coluna Conta contábil');
+  const linhas = [];
+  rows.slice(hi + 1).forEach(r => {
+    if (String(r[cC] ?? '').trim() !== REC.clientes) return;
+    const data = isoData(r[cD]); if (!data) return;
+    const hist = String(r[cH] ?? '').trim(), m = hist.match(/\bDOC\.?\s*:?\s*0*(\d+)/i);
+    linhas.push({ data, deb: r2(num(r[cDb])), cred: r2(num(r[cCr])), hist, nota: m ? m[1] : '', doc: cDoc >= 0 ? cod(r[cDoc]) : '', lote: cL >= 0 ? cod(r[cL]) : '' });
+  });
+  return linhas;
+}
+// razão de Clientes: cada mês do arquivo fica no próprio mês
+function guardarRazCli(lin, arq, emissao, ok){
+  if (!lin.length) throw new Error('não há lançamentos da conta Clientes (' + REC.clientes + ') neste arquivo');
+  const pm = {}; lin.forEach(l => (pm[l.data.slice(0, 7)] = pm[l.data.slice(0, 7)] || []).push(l));
+  Object.keys(pm).sort().forEach(m => { (D.meses[m] = D.meses[m] || {}).razcli = { arq, emissao, em: new Date().toISOString(), linhas: pm[m] }; ok.push('razão de Clientes de ' + mesLbl(m) + ': ' + pm[m].length + ' lançamentos'); });
+}
+const mesAnterior = m => { const y = +m.slice(0, 4), mm = +m.slice(5, 7); return mm === 1 ? (y - 1) + '-12' : y + '-' + String(mm - 1).padStart(2, '0'); };
 // mês sugerido quando o Book do Hub ainda não tem mês: o anterior ao da emissão do relatório
 function mesDaEmissao(emissao){ if (!emissao) return ''; const y = +emissao.slice(0, 4), m = +emissao.slice(5, 7); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); }
 async function importarVarios(files){
@@ -348,14 +376,32 @@ async function importarVarios(files){
         continue;
       }
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+      // razão do Sankhya (Relatorio_RAZAO_PRINC, blocos "Conta Contábil:"): lido pelo razao-leitor.js do Hub
+      if (window.HubRazaoLeitor && rows.slice(0, 400).some(r => r.some(c => /^CONTA CONTABIL:?$/.test(norm(c))))){
+        if (!RELS_SEC.some(r => r.tipo === 'razcli')) throw new Error('é um razão contábil: importe-o na aba Contas a receber');
+        const lin = HubRazaoLeitor.ler(wb).linhas.filter(l => l.conta === REC.clientes).map(l => {
+          const m = String(l.hist || '').match(/\bDOC\.?\s*:?\s*0*(\d+)/i);
+          return { data: l.data, deb: r2(l.deb), cred: r2(l.cred), hist: l.hist, nota: m ? m[1] : '', doc: '', lote: String(l.doc || '').replace(/^Lote\s*/i, '') };
+        });
+        guardarRazCli(lin, file.name, '', ok);
+        continue;
+      }
       const tit = tituloRel(rows), nt = norm(tit), rel = RELS.find(x => x.re.test(nt));
       if (!rel) throw new Error('título “' + tit.slice(0, 60) + '” não é de um relatório conhecido');
       if (!RELS_SEC.includes(rel)) throw new Error('é o relatório ' + rel.nome + ': importe-o na aba ' + SECOES[secDoRel(rel.tipo)].nome);
       let emissao = ''; rows.slice(0, 3).forEach(r => r.forEach(c => { const m = String(c ?? '').match(/Emiss\S*\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i); if (m) emissao = isoData(m[1]); }));
+      if (rel.tipo === 'razcli'){
+        // o razão vale para o mês dos próprios lançamentos (pode vir mais de um mês no arquivo)
+        guardarRazCli(lerLancamentos(rows), file.name, emissao, ok);
+        continue;
+      }
       const linhas = lerRelatorio(rows, rel.tipo);
       if (!(window.mesDoHub && mesDoHub()) && !Object.keys(D.meses).length && emissao) mes = mesDaEmissao(emissao) || mes;
-      (D.meses[mes] = D.meses[mes] || {})[rel.tipo] = { arq: file.name, emissao, em: new Date().toISOString(), linhas };
-      ok.push(rel.nome + ': ' + linhas.length + ' linhas');
+      // relatório emitido antes do fim do mês escolhido (ex.: o 1361 do mês anterior, usado na composição da diferença)
+      let dest = mes; const mEmi = mesDaEmissao(emissao);
+      if (mEmi && mEmi < mes && confirm('“' + file.name + '” foi emitido em ' + br(emissao) + ': parece ser a posição de ' + mesLbl(mEmi) + '.\n\nOK = guardar como relatório de ' + mesLbl(mEmi) + '\nCancelar = guardar em ' + mesLbl(mes))) dest = mEmi;
+      (D.meses[dest] = D.meses[dest] || {})[rel.tipo] = { arq: file.name, emissao, em: new Date().toISOString(), linhas };
+      ok.push(rel.nome + (dest !== mes ? ' de ' + mesLbl(dest) : '') + ': ' + linhas.length + ' linhas');
     } catch(e){ ruins.push('“' + esc(file.name) + '”: ' + esc(e.message || e)); }
   }
   if (ok.length && !(await salvar())) ok.length = 0;
@@ -416,15 +462,54 @@ function calcBancos(){
     obs: por[c].zero ? 'Conta sem vínculo no relatório: deveria estar zerada.' : '' }));
   return { linhas: L, soltos, rel };
 }
+const grupoRec = x => REC.topsDevol.includes(x.top) ? 'devol' : REC.natAdtoForn.includes(x.nat) ? 'adto' : REC.natFora.includes(x.nat) ? 'fora' : 'cli';
+// Composição da diferença de Clientes:
+// 1) saldo inicial: balancete (saldo anterior) × 1361 do mês anterior;
+// 2) movimento do mês: débitos − créditos do balancete × títulos novos − títulos baixados (1361 do mês anterior × deste mês);
+// 3) com o razão da conta no mês: o mesmo nota a nota (emitido e recebido no mesmo mês se anula nos dois lados).
+function compClientes(cliAtu){
+  const mAnt = mesAnterior(mes), relAnt = relMes(mAnt, 'receber'), raz = relMes(mes, 'razcli');
+  const b = BAL && BAL[REC.clientes] ? BAL[REC.clientes] : null;
+  const C = { mAnt, temAnt: !!relAnt, raz, sa: b ? r2(b.sa) : NaN, d: b ? r2(Math.abs(+b.d || 0)) : NaN, c: b ? r2(Math.abs(+b.c || 0)) : NaN };
+  if (!relAnt) return C;
+  const cliAnt = relAnt.linhas.filter(x => grupoRec(x) === 'cli');
+  const porFin = cliAnt.concat(cliAtu).every(x => x.nufin);
+  const k = x => porFin ? x.nufin : [x.nota, x.parc, x.venc, x.data].join('|');
+  const mA = new Map(cliAnt.map(x => [k(x), x])), mN = new Map(cliAtu.map(x => [k(x), x]));
+  C.novos = cliAtu.filter(x => !mA.has(k(x)));
+  C.baixados = cliAnt.filter(x => !mN.has(k(x)));
+  C.alterados = cliAtu.filter(x => mA.has(k(x)) && Math.abs(mA.get(k(x)).desdob - x.desdob) >= 0.005).map(x => ({ x, antes: mA.get(k(x)).desdob }));
+  C.totAnt = soma(cliAnt, x => x.desdob);
+  C.entra = r2(soma(C.novos, x => x.desdob) + soma(C.alterados.filter(a => a.x.desdob > a.antes), a => a.x.desdob - a.antes));
+  C.sai = r2(soma(C.baixados, x => x.desdob) + soma(C.alterados.filter(a => a.x.desdob < a.antes), a => a.antes - a.x.desdob));
+  C.difAbert = isNaN(C.sa) ? NaN : r2(C.sa - C.totAnt);
+  C.difMov = isNaN(C.d) ? NaN : r2((C.d - C.c) - (C.entra - C.sai));
+  if (!raz) return C;
+  // nota a nota: financeiro (novos, baixados, valor alterado) × razão (débitos e créditos)
+  const nn = v => String(v ?? '').replace(/^0+/, '');
+  const N = {}, nota = n => (N[n] = N[n] || { nota: n, parc: '', emit: 0, baixa: 0, deb: 0, cred: 0, tit: [], lanc: [] });
+  const tit = (x, v, tipo) => { const o = nota(nn(x.nota)); o.parc = o.parc || x.parc; o.tit.push({ tipo, x, v }); if (v > 0) o.emit = r2(o.emit + v); else o.baixa = r2(o.baixa - v); };
+  C.novos.forEach(x => tit(x, x.desdob, 'Título novo'));
+  C.baixados.forEach(x => tit(x, -x.desdob, 'Título baixado'));
+  C.alterados.forEach(a => tit(a.x, r2(a.x.desdob - a.antes), 'Valor alterado (era ' + fmt(a.antes) + ')'));
+  raz.linhas.forEach(l => { const o = nota(nn(l.nota)); o.deb = r2(o.deb + l.deb); o.cred = r2(o.cred + l.cred); o.lanc.push(l); });
+  C.razD = soma(raz.linhas, l => l.deb); C.razC = soma(raz.linhas, l => l.cred);
+  C.notas = Object.values(N).map(o => {
+    o.dif = r2((o.deb - o.cred) - (o.emit - o.baixa));
+    const fin = o.tit.length > 0, ctb = o.lanc.length > 0;
+    o.sit = !o.nota ? 'Lançamento na contabilidade sem número de nota no histórico'
+      : !ctb ? (o.emit >= o.baixa ? 'Emissão no financeiro sem lançamento na contabilidade' : 'Baixa no financeiro sem lançamento na contabilidade')
+      : !fin ? (o.dif > 0 ? 'Débito na contabilidade sem título novo no financeiro' : 'Crédito na contabilidade sem baixa no financeiro')
+      : o.dif > 0 ? 'Contabilidade com valor maior que o financeiro' : 'Contabilidade com valor menor que o financeiro';
+    if (!o.parc && o.lanc.length) o.parc = o.lanc[0].hist.replace(/^.*?\bDOC\.?\s*:?\s*\d+\s*/i, '').replace(/\s*-\s*EMP\..*$/i, '');
+    return o;
+  }).filter(o => Math.abs(o.dif) >= 0.005).sort((a, b) => Math.abs(b.dif) - Math.abs(a.dif));
+  return C;
+}
 function calcReceber(){
   const rel = relMes(mes, 'receber'); if (!rel) return null;
   const g = { cli: [], adto: [], devol: [], fora: [] };
-  rel.linhas.forEach(x => {
-    if (REC.topsDevol.includes(x.top)) g.devol.push(x);
-    else if (REC.natAdtoForn.includes(x.nat)) g.adto.push(x);
-    else if (REC.natFora.includes(x.nat)) g.fora.push(x);
-    else g.cli.push(x);
-  });
+  rel.linhas.forEach(x => g[grupoRec(x)].push(x));
   const fim = br(fimMes(mes));
   const L = [
     linha({ sec: 'receber', contas: REC.clientes, nome: 'Clientes', esperado: soma(g.cli, x => x.desdob), itens: g.cli.map(x => itemT(x, 1)), detalhe: 'Contas a receber (1361) em ' + fim + ': títulos de clientes (' + g.cli.length + '), sem adiantamentos e devoluções' }),
@@ -432,7 +517,7 @@ function calcReceber(){
     linha({ sec: 'receber', contas: REC.devol, nome: 'Devolução de fornecedores a compensar', esperado: soma(g.devol, x => x.desdob), itens: g.devol.map(x => itemT(x, 1)), detalhe: 'Contas a receber (1361) em ' + fim + ': TOP ' + REC.topsDevol.join(', ') })
   ];
   if (g.fora.length) L.push(linha({ sec: 'receber', contas: [], nome: 'Natureza ' + [...new Set(g.fora.map(x => x.nat || 'em branco'))].join(', ') + ' (o Book não soma)', esperado: soma(g.fora, x => x.desdob), itens: g.fora.map(x => itemT(x, 1)), fora: true }));
-  return { linhas: L, rel };
+  return { linhas: L, rel, comp: compClientes(g.cli) };
 }
 function calcPagar(){
   const rel = relMes(mes, 'pagar'); if (!rel) return null;
@@ -543,7 +628,7 @@ function kpis(L, extra){
   return '<div class="kpis"><div class="kpi"><div class="t">Contas conferidas</div><div class="v">' + c.length + '</div></div><div class="kpi"><div class="t">Conciliadas</div><div class="v">' + c.filter(x => x.st === 'ok').length + '</div></div><div class="kpi"><div class="t">Com diferença</div><div class="v">' + c.filter(x => x.st === 'bad').length + '</div></div>' + (extra || '') + '</div>';
 }
 const kpi = (t, v) => '<div class="kpi"><div class="t">' + t + '</div><div class="v">' + v + '</div></div>';
-const semRel = sc => '<div class="empty">Importe ' + SECOES[sc].rels.map(t => 'o relatório <b>' + esc(NOME_REL[t]) + '</b>').join(', ') + ' de ' + mesLbl(mes) + ' na etapa “1 · Processo mensal”.</div>';
+const semRel = sc => '<div class="empty">Importe ' + SECOES[sc].rels.filter(t => t !== 'razcli').map(t => 'o relatório <b>' + esc(NOME_REL[t]) + '</b>').join(', ') + ' de ' + mesLbl(mes) + ' na etapa “1 · Processo mensal”.</div>';
 const origemRel = rel => rel ? '<div class="muted small" style="margin-bottom:8px">Relatório “' + esc(rel.arq) + '”' + (rel.emissao ? ', emitido em ' + br(rel.emissao) : '') + ' · ' + rel.linhas.length + ' linhas.</div>' : '';
 function renderBancos(){
   const X = R.bancos; if (!X) return semRel('bancos');
@@ -560,9 +645,53 @@ function renderBancos(){
 }
 function vincular(c, conta){ D.cfg.bancos = D.cfg.bancos || {}; D.cfg.bancos[c] = conta ? { conta, campo: (bancosCfg()[c] || {}).campo || 'banco' } : { conta: '', campo: 'banco' }; salvar(); atualizar(); }
 function vincularCampo(c, campo){ D.cfg.bancos = D.cfg.bancos || {}; const v = bancosCfg()[c] || {}; D.cfg.bancos[c] = { conta: v.conta || '', campo }; salvar(); atualizar(); }
+// títulos (do 1361) e lançamentos (do razão) de uma nota da composição
+function detNotaH(o){
+  return '<div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Origem</th><th class="left">Data</th><th class="left">Vencimento</th><th class="left">Descrição</th><th>Valor</th></tr></thead><tbody>' +
+    o.tit.map(t => '<tr><td class="left">Financeiro · ' + esc(t.tipo) + '</td><td class="left">' + br(t.x.data) + '</td><td class="left">' + br(t.x.venc) + '</td><td class="wrap">' + esc(t.x.parc) + (t.x.nufin ? ' · nº financeiro ' + esc(t.x.nufin) : '') + (t.x.hist ? ' · ' + esc(t.x.hist) : '') + '</td><td>' + fmt(t.v) + '</td></tr>').join('') +
+    o.lanc.map(l => '<tr><td class="left">Contabilidade · ' + (l.deb ? 'débito' : 'crédito') + '</td><td class="left">' + br(l.data) + '</td><td class="left"></td><td class="wrap">' + esc(l.hist) + (l.lote ? ' · lote ' + esc(l.lote) : '') + '</td><td>' + fmt(l.deb ? l.deb : -l.cred) + '</td></tr>').join('') +
+    '</tbody></table></div>';
+}
+function compH(X){
+  const C = X.comp, L = X.linhas[0]; if (!C || !L) return '';
+  const fim = br(fimMes(mes)), ini = br(fimMes(C.mAnt));
+  const red = RED[REC.clientes] ? ' (reduzido ' + esc(RED[REC.clientes]) + ')' : '';
+  let h = '<h3>Clientes · onde está a diferença</h3>';
+  if (!C.temAnt) return h + '<div class="note">Para separar o que veio do mês anterior do que aconteceu em ' + mesLbl(mes) + ', importe aqui também o <b>1361 - Contas a Receber de ' + mesLbl(C.mAnt) + '</b> (posição de ' + ini + '): ao importar, confirme que ele é de ' + mesLbl(C.mAnt) + '.</div>';
+  const tr = (t, f, c, d, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="wrap">' + t + '</td><td>' + (f === '' ? '' : fmt(f)) + '</td><td>' + (c === '' ? '' : fmt(c)) + '</td><td>' + (d === '' ? '' : difH(d)) + '</td></tr>';
+  h += '<div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Saldo de Clientes</th><th>Financeiro (1361)</th><th>Contabilidade</th><th>Diferença</th></tr></thead><tbody>' +
+    tr('<b>Saldo em ' + ini + '</b> (1361 de ' + mesLbl(C.mAnt) + ' × saldo anterior do balancete)', C.totAnt, C.sa, C.difAbert) +
+    tr('(+) Títulos novos em aberto' + (C.alterados.length ? ' e aumentos de valor' : '') + ' · ' + C.novos.length + ' título(s) <button class="lk" type="button" onclick="alternar(\'rcN\')">' + (ABERTOS.has('rcN') ? 'fechar' : 'ver') + '</button>', C.entra, '', '') +
+    (ABERTOS.has('rcN') ? '<tr class="det"><td colspan="4"><div class="det">' + itensH(C.novos.map(x => itemT(x, 1))) + '</div></td></tr>' : '') +
+    tr('(−) Títulos baixados' + (C.alterados.length ? ' e reduções de valor' : '') + ' · ' + C.baixados.length + ' título(s) <button class="lk" type="button" onclick="alternar(\'rcB\')">' + (ABERTOS.has('rcB') ? 'fechar' : 'ver') + '</button>', -C.sai, '', '') +
+    (ABERTOS.has('rcB') ? '<tr class="det"><td colspan="4"><div class="det">' + itensH(C.baixados.map(x => itemT(x, -1))) + '</div></td></tr>' : '') +
+    tr('(+) Débitos do mês (balancete)', '', C.d, '') + tr('(−) Créditos do mês (balancete)', '', -C.c, '') +
+    tr('<b>Movimento de ' + mesLbl(mes) + '</b>', r2(C.entra - C.sai), isNaN(C.d) ? NaN : r2(C.d - C.c), C.difMov) +
+    tr('<b>Saldo em ' + fim + '</b>', L.esperado, L.ctb, L.dif) + '</tbody></table></div>';
+  const partes = [];
+  if (Math.abs(C.difAbert) > TOL) partes.push('<b>' + fmt(C.difAbert) + '</b> já vinham de ' + mesLbl(C.mAnt) + ': o saldo anterior do balancete não bate com o 1361 de ' + mesLbl(C.mAnt) + ' (para ver nota a nota, escolha ' + mesLbl(C.mAnt) + ' e importe lá o 1361 do mês antes e o razão de Clientes)');
+  if (Math.abs(C.difMov) > TOL) partes.push('<b>' + fmt(C.difMov) + '</b> são do movimento de ' + mesLbl(mes) + ' (contabilidade − financeiro)');
+  if (partes.length) h += '<div class="note">Da diferença de ' + fmt(L.dif) + ': ' + partes.join('; ') + '.</div>';
+  if (!C.raz){
+    if (Math.abs(C.difMov) > TOL) h += '<div class="note info">Para ver <b>nota a nota</b> o que forma os ' + fmt(C.difMov) + ' do mês (emissão sem lançamento, baixa sem lançamento, lançamento sem título), importe aqui o razão da conta Clientes: no Sankhya, relatório <b>Lançamentos Contábeis</b> da conta ' + REC.clientes + red + ', de ' + br(mes + '-01') + ' a ' + fim + '.</div>';
+    return h;
+  }
+  const okRaz = isNaN(C.d) || (Math.abs(C.razD - C.d) < 0.01 && Math.abs(C.razC - C.c) < 0.01);
+  h += '<div class="muted small" style="margin:10px 0 6px">Razão “' + esc(C.raz.arq) + '”: ' + C.raz.linhas.length + ' lançamentos, débitos ' + fmt(C.razD) + ' e créditos ' + fmt(C.razC) + '.</div>';
+  if (!okRaz) h += '<div class="note">O razão importado não bate com o balancete de ' + mesLbl(mes) + ' (débitos ' + fmt(C.d) + ', créditos ' + fmt(C.c) + '): ele pode estar incompleto ou ser de outro período, e a lista abaixo não explica tudo.</div>';
+  if (!C.notas.length) return h + '<div class="note info">Nota a nota, o movimento do financeiro e o da contabilidade são iguais em ' + mesLbl(mes) + '.</div>';
+  h += '<div class="tscroll"><table><thead><tr><th class="left">Nota</th><th class="left">Parceiro</th><th>Financeiro · novos</th><th>Financeiro · baixados</th><th>Contab. · débitos</th><th>Contab. · créditos</th><th>Diferença</th><th class="left">Situação</th></tr></thead><tbody>';
+  C.notas.forEach((o, i) => {
+    const id = 'rcn' + i;
+    h += '<tr><td class="left">' + (o.nota ? esc(o.nota) : '—') + ' <button class="lk" type="button" onclick="alternar(\'' + id + '\')">' + (ABERTOS.has(id) ? 'fechar' : 'ver') + '</button></td><td class="wrap">' + esc(o.parc) + '</td><td>' + fmt(o.emit) + '</td><td>' + fmt(o.baixa) + '</td><td>' + fmt(o.deb) + '</td><td>' + fmt(o.cred) + '</td><td>' + difH(o.dif) + '</td><td class="wrap">' + esc(o.sit) + '</td></tr>';
+    if (ABERTOS.has(id)) h += '<tr class="det"><td colspan="8"><div class="det">' + detNotaH(o) + '</div></td></tr>';
+  });
+  h += '</tbody><tfoot><tr><td class="left" colspan="6">' + C.notas.length + ' nota(s) com diferença</td><td>' + fmt(soma(C.notas, o => o.dif)) + '</td><td></td></tr></tfoot></table></div>';
+  return h + '<div class="muted small" style="margin-top:6px">Diferença = (débitos − créditos da contabilidade) − (novos − baixados do financeiro). Nota emitida e recebida no mesmo mês não aparece no 1361 e, no razão, o débito e o crédito se anulam.</div>';
+}
 function renderReceber(){
   const X = R.receber; if (!X) return semRel('receber');
-  return origemRel(X.rel) + kpis(X.linhas, kpi('Total do relatório', fmt(soma(X.rel.linhas, x => x.desdob)))) + tabela(X.linhas, 'r') +
+  return origemRel(X.rel) + kpis(X.linhas, kpi('Total do relatório', fmt(soma(X.rel.linhas, x => x.desdob)))) + tabela(X.linhas, 'r') + compH(X) +
     '<div class="note info">A PCLD (perda estimada com clientes) não sai deste relatório: no Book ela vem de planilha própria e é conferida lá.</div>';
 }
 function renderPagar(){
@@ -643,11 +772,12 @@ const PROC = {
     regras: [['B1', 'Bradesco (conta 17), Itaú (31) e aplicação Itaú (33) pelo <b>Saldo banco</b>; Espresso (29) pelo <b>Saldo real</b> (fórmulas da aba Sd Banc do Book). PDD (24) e ajuste gerencial (30) não entram.'],
       ['B2', 'Contas de caixa, bancos e aplicações (1.1.1.*) sem conta no relatório devem estar zeradas.'],
       ['B3', 'O vínculo de cada conta do Sankhya pode ser mudado na tabela da etapa 2.']] },
-  receber: { passo: 'Emitir o relatório <b>1361 - Contas a Receber</b> com os títulos em aberto no último dia do mês.',
+  receber: { passo: 'Emitir o relatório <b>1361 - Contas a Receber</b> com os títulos em aberto no último dia do mês. Para achar a causa de uma diferença em Clientes: ter também o 1361 do mês anterior e o razão da conta Clientes do mês (Relatorio_RAZAO_PRINC ou Lançamentos Contábeis).',
     regras: [['R1', 'Clientes (1.1.2.01.01.00001) = soma do Vlr. Desdob., sem as naturezas 2008001001, 2008001005 e em branco e sem as TOP 10, 29, 63 e 74.'],
       ['R2', 'Adiantamento a fornecedores (1.1.2.02.02.00001) = natureza 2008001001.'],
       ['R3', 'Devolução de fornecedores a compensar (2.1.1.03.02.00001) = TOP 10, 29, 63 e 74.'],
-      ['R4', 'Natureza 2008001005 e em branco ficam fora (o Book não soma). A PCLD é conferida no Book, por planilha própria.']] },
+      ['R4', 'Natureza 2008001005 e em branco ficam fora (o Book não soma). A PCLD é conferida no Book, por planilha própria.'],
+      ['R5', 'Onde está a diferença de Clientes: saldo anterior do balancete × 1361 do mês anterior (diferença que já vinha), e débitos − créditos do mês × títulos novos − títulos baixados entre os dois 1361. Com o razão de Clientes, o movimento é comparado nota a nota (número da nota tirado do histórico “CONF. DOC.”).']] },
   pagar: { passo: 'Emitir o relatório <b>1360 - Contas a Pagar</b> com os títulos em aberto no último dia do mês.',
     regras: [['P1', 'Fornecedores: cada título vai para a conta do balancete cujo código reduzido é a “Conta Red 2 (Fornecedor)”; saldo esperado = −soma do Vlr. Desdob. Contas de fornecedores (2.1.1.03.01.*) sem título devem estar zeradas.'],
       ['P2', 'Adiantamento de clientes (2.1.1.04.01.00001) = −naturezas 2001002003 e 2008001004; duplicatas descontadas (2.1.1.06.01.00001) = −natureza 2005001002.'],
