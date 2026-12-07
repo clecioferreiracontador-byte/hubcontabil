@@ -63,6 +63,19 @@ No Hub são quatro abas (`ctl-diferido`, `ctl-patrimonial`, `ctl-provisoes`, `ct
 | #SEC:TELA | resumo e abas | `render`, `tabela`, `detalhe`, `atualizar`, `trocarMes` |
 | #SEC:EXPORTACAO | Excel | `exportar` |
 
+## conciliacao/datacom.html (Relatórios do Sankhya — Nuvem Datacom)
+No Hub são seis abas (`dtc-bancos`, `dtc-receber`, `dtc-pagar`, `dtc-consorcios`, `dtc-emprestimos`, `dtc-faturamento`), todas esta página com `?sec=...` (só "1 · Processo mensal" e "2 · Conferência" daquele assunto). Liberadas em `empresas/generica.js` `PAINEIS_EMP(sv)` (id ou título com "datacom") e removidas das outras empresas em `aplicarCfgEmpresa`. Dados em `aud-datacom-rel-v1`: `{meses:{aaaa-mm:{tipo:{arq,emissao,linhas}}}, bal:{aaaa-mm:{contas,red,arq}}, cfg:{bancos,ajCons}}`. Toda aba calcula e publica os suportes de todos os assuntos.
+| Marcador | O que faz | Funções / IDs principais |
+|---|---|---|
+| #SEC:CONFIG | assuntos e fontes; relatórios reconhecidos pelo título; colunas; regras (contas, naturezas, TOP) | `SECOES`, `SEC`, `RELS`, `COLS`, `BANCOS_PAD`, `REC`, `PAG`, `CONS`, `EMP`, `FAT` |
+| #SEC:LEITURA | lê os .xls do Sankhya (cabeçalho = linha com mais colunas conhecidas) e a aba Balancete do Book (com o reduzido) | `tituloRel`, `lerRelatorio`, `lerBalanceteBook`, `importarVarios`, `mesDaEmissao`, `limpar` |
+| #SEC:BALANCETE | balancete do mês (HubDB com limite de 4 s; senão o Book importado aqui) e códigos reduzidos (`RED` conta → reduzido) | `carregarBal`, `sf`, `temValor` |
+| #SEC:CALCULO | uma função por assunto; `linha(o)` dá contábil, diferença e status (`ok`, `bad`, `semconta`, `fora`, `sem`) | `calcBancos`, `calcReceber`, `calcPagar`, `calcConsorcios`, `calcEmprestimos`, `calcFaturamento`, `calcular` |
+| #SEC:SUPORTES | envia saldos ao Book (fontes "Saldos bancários", "Contas a receber", "Contas a pagar", "Consórcios pagos", "Empréstimos a pagar"; CP+LP só se o total fechar) | `publicarSuportes` |
+| #SEC:TELA | tabela por assunto com títulos em "ver"; vínculo das contas bancárias; ajuste dos consórcios | `render`, `RENDER`, `tabela`, `itensH`, `vincular`, `vincularCampo`, `trocarAjuste`, `atualizar` |
+| #SEC:PROCESSO | passos e regras da etapa 1 de cada assunto | `PROC`, `montarProcesso` |
+| #SEC:EXPORTACAO | Excel (conferência e títulos) | `exportar` |
+
 ## conciliacao/folhaldx.html (Folha e encargos — Landix)
 | Marcador | O que faz | Funções / IDs principais |
 |---|---|---|
@@ -91,7 +104,7 @@ DAPI (MG): `lerDapi(texto, nome)` lê o “Rascunho da Apuração do DAPI” (qu
 | `renderBook()` grupos | pelos níveis da conta: `sg.slice(0,2)`, `sg.slice(0,3)` e cada nível intermediário existente (`grpVistos`); na NHD o subgrupo continua `conta.slice(0,8)` |
 | `importarRazao(files)` | importa o razão (Protheus "Lançamentos Contábeis" pela coluna Conta; Sankhya pelos blocos "Conta Contábil:") e grava no HubDB (`gravarRazao`) |
 | `lerRazaoSankhya(rows)` | leitor do razão do Sankhya: débito, crédito e saldo = três últimos números do lançamento; saldo anterior = 1º cabeçalho da conta |
-| `PAINEL_REGRA` / `PAINEL_FONTE` | conta → painel de conciliação que abre ao clicar |
+| `PAINEL_REGRA` / `PAINEL_FONTE` | conta → painel de conciliação que abre ao clicar (Datacom: fontes "Saldos bancários", "Contas a receber", "Contas a pagar", "Consórcios pagos", "Empréstimos a pagar" → `dtc-*`) |
 
 ## Dados persistidos
 - localStorage (com prefixo `emp:<id>:` fora da NHD): `aud-sankhya-v1` (relatórios por mês), `aud-controles-book-v1` (abas de controle do Book), `aud-folha-landix-v1` (Book e TXT da folha da Landix), `aud-hub-suportes` / `aud-hub-suportes-hist` (suportes para o Book), `aud-hub-mes` (mês do Book), `nhdDashBase` (base local do admin).

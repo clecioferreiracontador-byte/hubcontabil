@@ -165,7 +165,7 @@
       favicon: { x0: 0, x1: semLogo ? 0.2 : 1, auto: !semLogo, bg: '#0D1B2E' },   // auto: logo com símbolo + nome › só o símbolo na aba
       // personalização posterior: LALUR, mercado/mapa de vendas e as conciliações próprias da empresa
       ocultarPaginas: ['mercado', 'mapa', 'lalur'],
-      paineis: ['book'],
+      paineis: ['book'].concat(PAINEIS_EMP(sv)),
       resultado: new RegExp('^[' + (Object.keys(digs).join('') || '3') + ']'),
       DTREE: DTREE, DRE_RECIPE: REC,
       DRE_ORDER: [14, 60, 61, 78, 82, 85, 86, 89, 90],
@@ -174,6 +174,11 @@
       BAL_RECIPE: BR, BAL_GRUPOS: BG, BAL_DET: {},
       ROT: {}, DESCS: {}, guardarMov: true
     };
+  }
+  // conciliações próprias de uma empresa do cadastro (Nuvem Datacom: relatórios do Sankhya, conciliacao/datacom.html)
+  function PAINEIS_EMP(sv){
+    if (/datacom/i.test((sv.id || '') + ' ' + (sv.titulo || ''))) return ['dtc-bancos', 'dtc-receber', 'dtc-pagar', 'dtc-consorcios', 'dtc-emprestimos', 'dtc-faturamento'];
+    return [];
   }
   window.HubEmpresaGenerica = { CATS: CATS, GRUPOS: GRUPOS, LINHAS: LINHAS, sugerir: sugerir, montar: montar, norm: norm };
 

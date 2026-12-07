@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<script src="../empresa.js?v=7"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relatórios do Sankhya · Audicon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Conciliação da Nuvem Datacom pelos relatórios do Sankhya (.xls): Saldos Contas, 1360 Contas a Pagar, 1361 Contas a Receber,
+     1362 Recibos de Locação, 1363 NFEs Serviços, 1364 Cancelamento de Recibos, 1367 Parcelas Pagas de Consórcios e
+     1368 Empréstimos a Pagar. Cada relatório é reconhecido pelo título da 1ª linha e guardado para o mês do Book do Hub.
+     O saldo de cada conta pelo relatório é comparado com o balancete do mês (Book do Hub; se o mês não estiver lá, a aba
+     Balancete do Book da Datacom importado aqui). As regras são as fórmulas das abas de conciliação do Book da Datacom.
+     No Hub cada assunto é uma aba própria (?sec=bancos, receber, pagar, consorcios, emprestimos ou faturamento); a importação
+     é a mesma para todas. Os saldos vão como suporte ao Book ("aud-hub-suportes"), com a fonte de cada assunto.
+     Contexto do projeto: PROJECT_CONTEXT.md e contexto/ na raiz do repositório. -->
+<style>
+/* #SEC:ESTILO */
+:root{
+  --aud-primary:#122A4F; --aud-primary-dark:#0C182B; --aud-secondary:#CD9A56; --aud-secondary-hover:#B5833F;
+  --aud-text:#231F20; --aud-white:#FFFFFF; --aud-gray-100:#F1F1F1; --aud-gray-500:#69727D; --aud-gray-700:#33373D;
+  --aud-gold-soft:rgba(205,154,86,.55); --aud-success:#04751A; --aud-warning:#F5AD00; --aud-info:#46CECD;
+  --aud-danger:#FF0016; --aud-danger-text:#B0000F; --aud-radius:.5rem;
+  --font:"Red Hat Display","Segoe UI",Calibri,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--aud-gray-100);color:var(--aud-text);font-family:var(--font);line-height:1.5}
+h1,h2,h3{font-weight:600;color:var(--aud-primary);margin:0}
+.wrap{width:100%;margin:0 auto;padding:0 12px;max-width:1500px}
+header.top{background:var(--aud-primary);color:#fff;padding:10px 0 9px;border-bottom:3px solid var(--aud-secondary)}
+header.top .eyebrow{color:var(--aud-secondary);font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+header.top h1{color:#fff;font-size:clamp(1.05rem,.95rem + .45vw,1.3rem);line-height:1.25}
+header.top p{margin:2px 0 0;font-size:.78rem;color:#dbe3ef}
+nav.tabs{background:var(--aud-primary-dark);position:sticky;top:0;z-index:10;box-shadow:0 2px 6px rgba(5,11,20,.25)}
+nav.tabs .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+nav.tabs .brand{color:#fff;font-weight:600;font-size:.875rem;padding:12px 0}
+nav.tabs .toggler{display:inline-flex;border:1px solid var(--aud-gold-soft);background:transparent;color:#fff;border-radius:var(--aud-radius);padding:6px 10px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+nav.tabs .menu{display:none;width:100%;flex-direction:column;padding-bottom:8px}
+nav.tabs .menu.open{display:flex}
+nav.tabs .menu button{border:0;border-left:3px solid transparent;background:transparent;color:#fff;padding:10px 12px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;text-align:left;border-radius:0}
+nav.tabs .menu button:hover{color:var(--aud-secondary);background:transparent}
+nav.tabs .menu button[aria-selected="true"]{color:var(--aud-secondary);border-left-color:var(--aud-secondary)}
+@media (min-width:992px){
+  nav.tabs .toggler{display:none}
+  nav.tabs .menu{display:flex;flex-direction:row;width:auto;padding-bottom:0;gap:2px}
+  nav.tabs .menu button{border-left:0;border-bottom:3px solid transparent;padding:14px 13px;text-align:center}
+  nav.tabs .menu button[aria-selected="true"]{border-bottom-color:var(--aud-secondary)}
+}
+main{padding-top:22px;padding-bottom:48px}
+section.panel{display:none}
+section.panel.active{display:block}
+.box{background:#fff;border-radius:var(--aud-radius);padding:18px;margin-bottom:18px;box-shadow:0 .125rem .5rem rgba(18,42,79,.12);overflow-x:auto}
+.box h2{margin:0 0 12px;font-size:clamp(1.1rem,1rem + .5vw,1.35rem);padding-bottom:8px;border-bottom:2px solid var(--aud-gold-soft)}
+.box h3{margin:16px 0 6px;font-size:1rem}
+.muted{color:var(--aud-gray-500)}
+.small{font-size:.85rem}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toolbar label{display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem;font-weight:600;color:var(--aud-gray-700)}
+button{cursor:pointer;border:1px solid var(--aud-primary);background:#fff;color:var(--aud-primary);padding:8px 14px;border-radius:var(--aud-radius);font:inherit;font-size:.8125rem;font-weight:600;line-height:1.3;display:inline-flex;align-items:center}
+button:hover{background:var(--aud-primary);color:#fff}
+button.primary{background:var(--aud-secondary);border-color:var(--aud-secondary);color:var(--aud-primary)}
+button.primary:hover{background:var(--aud-secondary-hover);border-color:var(--aud-secondary-hover)}
+button.danger{color:var(--aud-danger-text);border-color:#f5b5bb}
+button.danger:hover{background:#FFE3E6;color:var(--aud-danger-text)}
+button.lk{border:0;background:transparent;padding:0;color:var(--aud-primary);text-decoration:underline;text-underline-offset:2px;font-size:.8rem}
+button.lk:hover{background:transparent;color:var(--aud-secondary-hover)}
+:focus-visible{outline:3px solid var(--aud-secondary);outline-offset:2px}
+input[type=file]{display:none}
+select,input[type=text],input[type=number]{font:inherit;font-size:.88rem;padding:6px 8px;border:1px solid #c5cbd3;border-radius:var(--aud-radius);background:#fff;color:var(--aud-text)}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid #e1e4e8;white-space:nowrap;font-variant-numeric:tabular-nums}
+th.left,td.left{text-align:left}
+td.wrap{white-space:normal;text-align:left;min-width:180px}
+thead th{background:var(--aud-primary);color:#fff;font-weight:600;font-size:.78rem;position:sticky;top:0;z-index:2}
+tfoot td{font-weight:700;background:var(--aud-gray-100);border-top:2px solid var(--aud-secondary)}
+tbody tr:hover td{background:#fbf3e8}
+.tscroll{overflow:auto;max-height:620px;border:1px solid #e1e4e8;border-radius:var(--aud-radius)}
+.upl{border:2px dashed var(--aud-gold-soft);border-radius:var(--aud-radius);padding:14px;background:#fff}
+.upl.arrastando{background:#fbf3e8;border-color:var(--aud-secondary)}
+.upl h3{margin:0 0 4px;font-size:1rem}
+.paste-actions{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin-bottom:14px}
+.kpi{border-radius:var(--aud-radius);padding:10px 12px;background:#fff;border:1px solid #e1e4e8;border-top:4px solid var(--aud-secondary)}
+.kpi .t{font-size:.76rem;font-weight:600;color:var(--aud-gray-500)}
+.kpi .v{font-size:1.12rem;font-weight:700;color:var(--aud-primary)}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.74rem;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--aud-success);color:#fff}
+.pill.bad{background:#FFE3E6;color:var(--aud-danger-text);border:1px solid #f5b5bb}
+.pill.warn{background:var(--aud-warning);color:var(--aud-text)}
+.pill.cinza{background:var(--aud-gray-100);color:var(--aud-gray-500)}
+.dbad{color:var(--aud-danger-text);font-weight:600}
+.dok{color:var(--aud-success);font-weight:600}
+.msg{padding:9px 13px;border-radius:var(--aud-radius);margin:8px 0;font-size:.88rem;background:#fff;border:1px solid #e1e4e8;border-left:5px solid var(--aud-primary)}
+.msg.err{border-left-color:var(--aud-danger);background:#FFF1F2;color:var(--aud-danger-text)}
+.msg.warn{border-left-color:var(--aud-warning);background:#FFF8E6}
+.msg.ok{border-left-color:var(--aud-success);background:#EAF6EC;color:#0b4f1a}
+.note{font-size:.82rem;margin:10px 0;padding:8px 12px;border-radius:var(--aud-radius);background:#FFF8E6;border-left:4px solid var(--aud-warning)}
+.note.info{background:#EEF2F8;border-left-color:var(--aud-primary)}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.filters label{display:flex;gap:6px;align-items:center;font-size:.82rem;font-weight:600;color:var(--aud-gray-700)}
+.empty{padding:22px;text-align:center;color:var(--aud-gray-500)}
+.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}
+@media (max-width:575px){html{font-size:15px}.box{padding:12px}}
+@media print{header.top,nav.tabs,.toolbar,.upl,.paste-actions{display:none!important}body{background:#fff}.box{box-shadow:none}section.panel{display:block!important}}
+/* #FIM:ESTILO */
+/* datacom */
+tr.det>td{background:#FBFBFC;padding:10px 12px}
+tr.info td{color:var(--aud-gray-700)}
+.det table{font-size:.78rem}
+.det .tscroll{max-height:380px}
+td.cas{color:var(--aud-gray-500)}
+</style>
+<script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="hub-db.js?v=5"></script>
+<script src="recolher.js?v=3"></script>
+<script src="mes-hub.js?v=3" data-dados="aud-datacom-rel-v1"></script>
+</head>
+<body>
+<!-- #SEC:CABECALHO -->
+<header class="top"><div class="wrap">
+  <div class="eyebrow">Audicon Contadores · Controladoria</div>
+  <h1 id="hdTit">Relatórios do Sankhya × Contabilidade</h1>
+  <p id="hdSub">Saldos bancários, contas a receber e a pagar, consórcios, empréstimos e faturamento contra o balancete do mês</p>
+</div></header>
+<nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
+  <span class="brand" id="brand">Relatórios do Sankhya</span>
+  <button type="button" class="toggler" id="navToggle" aria-expanded="false" aria-controls="menuAbas">Menu</button>
+  <div class="menu" id="menuAbas" role="tablist"></div>
+</div></nav>
+<!-- #FIM:CABECALHO -->
+<main class="wrap">
+<!-- #SEC:IMPORTACAO -->
+<div class="box">
+  <div class="upl" id="impArea" data-recolher="Importar os relatórios do Sankhya do mês">
+    <h3>Relatórios do Sankhya (.xls)</h3>
+    <div class="muted small">Selecione de uma vez <b>todos os relatórios do mês</b> (Saldos Contas, 1360, 1361, 1362, 1363, 1364, 1367 e 1368). Cada um é reconhecido pelo título da 1ª linha e vale para o mês escolhido abaixo; importar de novo o mesmo relatório substitui o anterior. A mesma importação serve para todas as abas da Datacom. Se o balancete do mês ainda não estiver no Book do Hub, importe aqui também o <b>Book da Datacom</b> (.xlsx): é usada a aba <b>Balancete</b>. Tudo fica só neste navegador.</div>
+    <div class="paste-actions">
+      <button class="primary" type="button" onclick="document.getElementById('inRel').click()"><svg class="ic" viewBox="0 0 16 16" fill="none"><path d="M8 11V2M4.5 5.5L8 2l3.5 3.5M2.5 11v2.5h11V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Importar relatórios (.xls)</button>
+      <button class="danger" type="button" onclick="limpar()">Apagar os relatórios do mês</button>
+      <span class="muted small">ou arraste os arquivos para esta área</span>
+    </div>
+    <input type="file" id="inRel" accept=".xls,.xlsx,.xlsm" multiple onchange="importarVarios(this.files);this.value=''">
+    <div id="relStatus" style="margin-top:10px"></div>
+  </div>
+  <div class="toolbar" style="margin-top:12px">
+    <label for="selMes">Mês:</label><select id="selMes" onchange="trocarMes(this.value)"></select>
+    <button type="button" onclick="exportar()"><svg class="ic" viewBox="0 0 16 16" fill="none"><path d="M3 1.5h7l3 3v10H3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.5 7.5l5 5M10.5 7.5l-5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Exportar Excel</button>
+    <span class="muted small" id="stBal"></span>
+  </div>
+  <div id="msgs"></div>
+</div>
+<!-- #FIM:IMPORTACAO -->
+
+<!-- #SEC:PAINEIS (as seções de cada assunto são montadas pelo script) -->
+<section class="panel" id="tab-processo">
+  <div class="box"><h2>Objetivo</h2><p id="prObj"></p></div>
+  <div class="box"><h2>Passo a passo</h2><ol style="padding-left:22px;margin:6px 0" id="prPassos"></ol></div>
+  <div class="box"><h2>Regras</h2><div class="tscroll"><table><thead><tr><th class="left">Regra</th><th class="left">Definição</th></tr></thead><tbody id="prRegras"></tbody></table></div></div>
+</section>
+<div id="secoes"></div>
+<!-- #FIM:PAINEIS -->
+</main>
+
+<script>
+/* #SEC:CONFIG */
+const LS = 'aud-datacom-rel-v1', LS_SUP = 'aud-hub-suportes', TOL = 0.05;
+// cada assunto é uma aba própria no Hub (?sec=...), com a própria fonte de suporte no Book
+const SECOES = {
+  bancos: { nome: 'Saldos bancários', fonte: 'Saldos bancários', rels: ['bancos'] },
+  receber: { nome: 'Contas a receber', fonte: 'Contas a receber', rels: ['receber'] },
+  pagar: { nome: 'Contas a pagar', fonte: 'Contas a pagar', rels: ['pagar'] },
+  consorcios: { nome: 'Consórcios pagos', fonte: 'Consórcios pagos', rels: ['consorcios'] },
+  emprestimos: { nome: 'Empréstimos a pagar', fonte: 'Empréstimos a pagar', rels: ['emprestimos'] },
+  faturamento: { nome: 'Faturamento', fonte: '', rels: ['recibos', 'nfse', 'cancel'] }   // contas de resultado: sem suporte
+};
+const SEC = (location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento)\b/) || [])[1] || '';
+const FONTES = Object.values(SECOES).map(s => s.fonte).filter(Boolean);
+// relatórios do Sankhya: tipo, nome e como reconhecer pelo título da 1ª linha
+const RELS = [
+  { tipo: 'bancos', nome: 'Saldos Contas', re: /^SALDOS? (DE )?CONTAS/ },
+  { tipo: 'pagar', nome: '1360 · Contas a Pagar', re: /^1360\b|CONTAS A PAGAR/ },
+  { tipo: 'receber', nome: '1361 · Contas a Receber', re: /^1361\b|CONTAS A RECEBER/ },
+  { tipo: 'cancel', nome: '1364 · Cancelamento de Recibos', re: /^1364\b|CANCELAMENTO DE FAT/ },
+  { tipo: 'recibos', nome: '1362 · Recibos de Locação', re: /^1362\b|RECIBOS DE LOCACAO/ },
+  { tipo: 'nfse', nome: '1363 · NFEs Serviços', re: /^1363\b|NFES? SERVICOS/ },
+  { tipo: 'consorcios', nome: '1367 · Parcelas Pagas Consórcios', re: /^1367\b|PARCELAS PAGAS CONSORCIO/ },
+  { tipo: 'emprestimos', nome: '1368 · Empréstimos a Pagar', re: /^1368\b|EMPRESTIMOS A PAGAR/ }
+];
+const NOME_REL = Object.fromEntries(RELS.map(r => [r.tipo, r.nome]));
+// colunas lidas (cabeçalho normalizado, sem acento e em maiúsculas)
+const COLS = {
+  data: /^DT\.? ?NEGOC/, fat: /^DT\.? ?FATURAMENTO/, parc: /^(NOME DO PARCEIRO|RAZAO SOCIAL)/, nota: /^NRO\.? ?NOTA$/,
+  nat: /^COD\.? ?NATUREZA/, natDesc: /^DESCRICAO DA NATUREZA/, top: /^COD\.? ?(TIPO OPERACAO|TOP)\b/, topDesc: /^DESCRICAO (DA )?TOP/,
+  desdob: /^VLR\.? ?DESDOB/, juro: /^VLR\.? ?JURO/, venc: /^DT\.? ?VENCTO/, baixa: /^DT\.? ?BAIXA/, vbaixa: /^VLR\.? ?BAIXA/,
+  red: /^CONTA RED/, hist: /^HISTORICO/, prazo: /^PRAZO/, vnota: /^VALOR DA NOTA/, bruto: /^VALOR BRUTO/,
+  conta: /^CONTA$/, sbanco: /^SALDO BANCO$/, sreal: /^SALDO REAL$/, banco: /^BANCO$/
+};
+// Saldos Contas: código da conta no Sankhya -> conta contábil e saldo usado (fórmulas da aba "Sd Banc" do Book)
+const BANCOS_PAD = {
+  '17': { conta: '1.1.1.02.01.00001', campo: 'banco' },
+  '31': { conta: '1.1.1.02.01.00002', campo: 'banco' },
+  '29': { conta: '1.1.1.02.01.00003', campo: 'real' },
+  '33': { conta: '1.1.1.03.01.00002', campo: 'banco' }
+};
+const PREF_BANCOS = '1.1.1.';   // caixa, bancos e aplicações: sem conta no relatório, o saldo deve ser zero
+// Contas a receber (1361), por Vlr. Desdob.
+const REC = { clientes: '1.1.2.01.01.00001', adtoForn: '1.1.2.02.02.00001', devol: '2.1.1.03.02.00001',
+  natAdtoForn: ['2008001001'], natFora: ['2008001005', ''], topsDevol: ['10', '29', '63', '74'] };
+// Contas a pagar (1360), por Vlr. Desdob.; fornecedores pela "Conta Red 2" (código reduzido do balancete)
+const PAG = { prefForn: '2.1.1.03.01.', adtoCli: '2.1.1.04.01.00001', duplDesc: '2.1.1.06.01.00001',
+  natAdtoCli: ['2001002003', '2008001004'], natDuplDesc: ['2005001002'], natFora: ['2004006001', '2004006002'] };
+const CONS = { conta: '1.2.1.01.02.00001', ajuste: 9620 };
+const EMP = { cp: '2.1.1.05.01.00008', lp: '2.2.1.02.01.00003', jurCp: '2.1.1.05.01.00002', jurLp: '2.2.1.02.01.00002' };
+const FAT = { locacao: '3.1.1.01.02.00001', servicos: '3.1.1.01.01.00001', cancel: '3.1.1.02.01.00002' };
+/* #FIM:CONFIG */
+
+/* #SEC:UTIL */
+const $ = id => document.getElementById(id);
+const r2 = v => Math.round((+v || 0) * 100) / 100;
+const fmt = v => (v === null || v === undefined || isNaN(v)) ? '—' : (Math.abs(v) < 0.005 ? 0 : +v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const mesLbl = m => m ? MESES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4) : '';
+const fimMes = m => window.fimDoMesHub ? fimDoMesHub(m) : m + '-28';
+const br = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
+const soma = (L, f) => r2(L.reduce((a, x) => a + (+f(x) || 0), 0));
+const ehNum = v => typeof v === 'number' && isFinite(v);
+const num = v => ehNum(v) ? v : (typeof v === 'string' && v.trim() && !isNaN(+v.replace(/\./g, '').replace(',', '.')) ? +v.replace(/\./g, '').replace(',', '.') : 0);
+const cod = v => { const s = String(v ?? '').trim().replace(/\.0+$/, ''); return s; };
+const ehAnal = c => /^\d(\.\d+){3,}\.\d{5}$/.test(c);
+function lsGet(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
+function isoData(v){
+  if (typeof v === 'number' && v > 20000 && v < 80000){ const d = new Date(Math.round((v - 25569) * 864e5)); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
+  if (v instanceof Date && !isNaN(v)) return v.getFullYear() + '-' + String(v.getMonth() + 1).padStart(2, '0') + '-' + String(v.getDate()).padStart(2, '0');
+  const s = String(v ?? '').trim(); let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : '';
+}
+function msg(t, tipo){ const d = document.createElement('div'); d.className = 'msg ' + (tipo || ''); d.innerHTML = t; $('msgs').appendChild(d); setTimeout(() => d.remove(), tipo === 'err' ? 15000 : 9000); }
+const pill = st => st === 'ok' ? '<span class="pill ok">Conciliada</span>' : st === 'bad' ? '<span class="pill bad">Diferença</span>' : st === 'semconta' ? '<span class="pill warn">Sem conta</span>' : st === 'fora' ? '<span class="pill cinza">Fora da conciliação</span>' : '<span class="pill cinza">Sem balancete</span>';
+const difH = v => isNaN(v) ? '—' : Math.abs(v) <= TOL ? '<span class="dok">' + (Math.abs(v) < 0.005 ? '0,00' : fmt(v)) + '</span>' : '<span class="dbad">' + fmt(v) + '</span>';
+/* #FIM:UTIL */
+
+/* #SEC:ESTADO */
+// D = { meses: { 'aaaa-mm': { tipo: { arq, emissao, em, linhas:[...] } } }, bal: { 'aaaa-mm': { contas, red, arq } },
+//       cfg: { bancos: { codigo: { conta, campo } }, ajCons } }
+let D = lsGet(LS, null) || { meses: {}, bal: {}, cfg: {} };
+D.meses = D.meses || {}; D.bal = D.bal || {}; D.cfg = D.cfg || {};
+let mes = '', BAL = null, RED = {}, BAL_ORIGEM = '', R = null;
+const salvar = () => { if (!lsSet(LS, D)) msg('Não foi possível guardar neste navegador (espaço cheio). Apague os relatórios de meses antigos.', 'err'); };
+const relMes = (m, t) => (D.meses[m] || {})[t] || null;
+const bancosCfg = () => Object.assign({}, BANCOS_PAD, D.cfg.bancos || {});
+const ajCons = () => ehNum(D.cfg.ajCons) ? D.cfg.ajCons : CONS.ajuste;
+/* #FIM:ESTADO */
+
+/* #SEC:LEITURA */
+function tituloRel(rows){
+  for (const r of rows.slice(0, 2)) for (const c of r) if (c !== null && String(c).trim()) return String(c).trim();
+  return '';
+}
+function lerRelatorio(rows, tipo){
+  // cabeçalho: a linha (entre as primeiras) com mais colunas conhecidas
+  let hi = -1, best = 0;
+  rows.slice(0, 8).forEach((r, i) => { const n = r.filter(c => { const s = norm(c); return s && Object.values(COLS).some(re => re.test(s)); }).length; if (n > best){ best = n; hi = i; } });
+  if (hi < 0 || best < 2) throw new Error('não encontrei o cabeçalho das colunas');
+  const H = rows[hi].map(norm), col = {};
+  H.forEach((h, i) => { for (const k of Object.keys(COLS)) if (col[k] === undefined && h && COLS[k].test(h)) col[k] = i; });
+  const g = (r, k) => col[k] === undefined ? null : r[col[k]];
+  const linhas = [];
+  rows.slice(hi + 1).forEach(r => {
+    if (tipo === 'bancos'){
+      const c = String(g(r, 'conta') ?? '').trim(), m = c.match(/^(\d+)\s*-\s*(.*)$/);
+      if (!m) return;
+      linhas.push({ cod: m[1], nome: m[2].trim(), banco: String(g(r, 'banco') ?? '').trim(), sbanco: r2(num(g(r, 'sbanco'))), sreal: r2(num(g(r, 'sreal'))) });
+      return;
+    }
+    const parc = String(g(r, 'parc') ?? '').trim(), nota = cod(g(r, 'nota'));
+    if (!parc && !nota) return;   // linha de total ou em branco
+    const L = { parc, nota, data: isoData(g(r, tipo === 'recibos' || tipo === 'nfse' || tipo === 'cancel' ? 'fat' : 'data')) || isoData(g(r, 'data')) };
+    if (tipo === 'recibos' || tipo === 'cancel' || tipo === 'nfse'){
+      L.vnota = r2(num(g(r, 'vnota'))); if (tipo === 'nfse') L.bruto = r2(num(g(r, 'bruto')));
+      L.top = cod(g(r, 'top')); L.topDesc = String(g(r, 'topDesc') ?? '').trim();
+    } else {
+      Object.assign(L, { nat: cod(g(r, 'nat')), natDesc: String(g(r, 'natDesc') ?? '').trim(), top: cod(g(r, 'top')), topDesc: String(g(r, 'topDesc') ?? '').trim(),
+        desdob: r2(num(g(r, 'desdob'))), venc: isoData(g(r, 'venc')), hist: String(g(r, 'hist') ?? '').trim() });
+      if (tipo === 'pagar') L.red = cod(g(r, 'red'));
+      if (tipo === 'consorcios'){ L.baixa = isoData(g(r, 'baixa')); L.vbaixa = r2(num(g(r, 'vbaixa'))); }
+      if (tipo === 'emprestimos'){ L.juro = r2(num(g(r, 'juro'))); L.prazo = String(g(r, 'prazo') ?? '').trim(); }
+    }
+    linhas.push(L);
+  });
+  return linhas;
+}
+// aba Balancete do Book da Datacom: Conta | Reduzido | Descrição | Saldo anterior | Débito | Crédito | Saldo final
+function lerBalanceteBook(rows){
+  let mesB = ''; const contas = {}, red = {};
+  rows.slice(0, 6).forEach(r => r.forEach(c => { const m = String(c ?? '').match(/(\d{2}\/\d{2}\/\d{4})\s*(?:a|à|até|\S)\s*(\d{2}\/\d{2}\/\d{4})/); if (m) mesB = isoData(m[2]).slice(0, 7); }));
+  rows.forEach(r => {
+    const c = String(r[0] ?? '').trim(); if (!/^\d(\.\d+)+$/.test(c) || !ehNum(r[6])) return;
+    contas[c] = { desc: String(r[2] ?? '').trim(), sa: ehNum(r[3]) ? r[3] : 0, d: ehNum(r[4]) ? r[4] : 0, c: ehNum(r[5]) ? r[5] : 0, sf: r[6] };
+    if (r[1] !== null && r[1] !== '') red[c] = cod(r[1]);
+  });
+  return Object.keys(contas).length ? { mes: mesB, contas, red } : null;
+}
+// mês sugerido quando o Book do Hub ainda não tem mês: o anterior ao da emissão do relatório
+function mesDaEmissao(emissao){ if (!emissao) return ''; const y = +emissao.slice(0, 4), m = +emissao.slice(5, 7); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); }
+async function importarVarios(files){
+  files = [...(files || [])]; if (!files.length) return;
+  if (!window.XLSX){ msg('A biblioteca de planilhas não carregou.', 'err'); return; }
+  const ok = [], ruins = [];
+  for (const file of files){
+    try {
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const nb = wb.SheetNames.find(s => norm(s) === 'BALANCETE');
+      if (nb && wb.SheetNames.length > 1){
+        const b = lerBalanceteBook(XLSX.utils.sheet_to_json(wb.Sheets[nb], { header: 1, raw: true, defval: null }));
+        if (!b) throw new Error('a aba Balancete não tem contas');
+        const m = b.mes || mes; D.bal[m] = { contas: b.contas, red: b.red, arq: file.name }; ok.push('balancete de ' + mesLbl(m) + ' (' + esc(file.name) + ')');
+        continue;
+      }
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+      const tit = tituloRel(rows), nt = norm(tit), rel = RELS.find(x => x.re.test(nt));
+      if (!rel) throw new Error('título “' + tit.slice(0, 60) + '” não é de um relatório conhecido');
+      let emissao = ''; rows.slice(0, 3).forEach(r => r.forEach(c => { const m = String(c ?? '').match(/Emiss\S*\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i); if (m) emissao = isoData(m[1]); }));
+      const linhas = lerRelatorio(rows, rel.tipo);
+      if (!(window.mesDoHub && mesDoHub()) && !Object.keys(D.meses).length && emissao) mes = mesDaEmissao(emissao) || mes;
+      (D.meses[mes] = D.meses[mes] || {})[rel.tipo] = { arq: file.name, emissao, em: new Date().toISOString(), linhas };
+      ok.push(rel.nome + ': ' + linhas.length + ' linhas');
+    } catch(e){ ruins.push('“' + esc(file.name) + '”: ' + esc(e.message || e)); }
+  }
+  salvar();
+  if (ok.length) msg('Importado para ' + mesLbl(mes) + ': ' + ok.join(' · ') + '.', 'ok');
+  if (ruins.length) msg('Não importado: ' + ruins.join(' · '), 'err');
+  await atualizar();
+}
+function limpar(){
+  if (!D.meses[mes] && !D.bal[mes]) return;
+  if (!confirm('Apagar os relatórios de ' + mesLbl(mes) + ' neste navegador?')) return;
+  delete D.meses[mes]; delete D.bal[mes]; salvar();
+  atualizar();
+}
+/* #FIM:LEITURA */
+
+/* #SEC:BALANCETE */
+async function carregarBal(m){
+  BAL = null; RED = {}; BAL_ORIGEM = '';
+  try { if (window.HubDB){
+    // limite de espera: fora do Hub o banco local pode não responder, e a tela segue com o balancete do Book importado aqui
+    const b = await Promise.race([HubDB.getMeta('balancete:' + m), new Promise(r => setTimeout(() => r(null), 4000))]);
+    if (b && b.contas && Object.keys(b.contas).length){ BAL = b.contas; RED = b.red || {}; BAL_ORIGEM = 'Book do Hub (' + (b.origem || 'balancete') + ')'; }
+  } } catch(e){}
+  if (!BAL && D.bal[m]){ BAL = D.bal[m].contas; RED = D.bal[m].red || {}; BAL_ORIGEM = 'aba Balancete de “' + D.bal[m].arq + '”'; }
+  if (BAL && !Object.keys(RED).length){ RED = lsGet('aud-book-red', {}) || {}; Object.keys(BAL).forEach(c => { if (BAL[c].red && !RED[c]) RED[c] = BAL[c].red; }); }
+}
+const sf = c => BAL && BAL[c] ? r2(BAL[c].sf) : (BAL ? 0 : NaN);
+const descConta = c => BAL && BAL[c] ? BAL[c].desc : '';
+const temValor = c => BAL && BAL[c] && [BAL[c].sf, BAL[c].sa, BAL[c].d, BAL[c].c].some(v => Math.abs(+v || 0) >= 0.005);
+/* #FIM:BALANCETE */
+
+/* #SEC:CALCULO */
+// o = { sec, contas, nome, esperado, itens, detalhe, obs, ctb? (contas de resultado), fora? }
+function linha(o){
+  const contas = [].concat(o.contas || []);
+  const ctb = o.ctb !== undefined ? o.ctb : (BAL && contas.length ? r2(contas.reduce((a, c) => a + sf(c), 0)) : NaN);
+  const dif = isNaN(ctb) || isNaN(o.esperado) ? NaN : r2(ctb - o.esperado);
+  const st = o.st || (o.fora ? 'fora' : !BAL ? 'sem' : Math.abs(dif) <= TOL ? 'ok' : 'bad');
+  return Object.assign({}, o, { contas, ctb, dif, st, nome: o.nome || descConta(contas[0]) });
+}
+const itemT = (x, sinal) => ({ data: x.data, venc: x.venc, parc: x.parc, nota: x.nota, nat: x.nat ? x.nat + (x.natDesc ? ' · ' + x.natDesc : '') : '', top: x.top ? x.top + (x.topDesc ? ' · ' + x.topDesc : '') : '', hist: x.hist || '', valor: r2(sinal * (x.desdob || 0)) });
+function calcBancos(){
+  const rel = relMes(mes, 'bancos'); if (!rel) return null;
+  const cfg = bancosCfg(), por = {}, soltos = [];
+  rel.linhas.forEach(l => {
+    const v = cfg[l.cod];
+    if (!v || !v.conta){ soltos.push(l); return; }
+    const p = por[v.conta] = por[v.conta] || { itens: [], esperado: 0 };
+    const val = v.campo === 'real' ? l.sreal : l.sbanco;
+    p.esperado = r2(p.esperado + val); p.itens.push({ parc: l.cod + ' - ' + l.nome, hist: 'Saldo ' + (v.campo === 'real' ? 'real' : 'banco') + (l.banco ? ' · banco ' + l.banco : ''), valor: val });
+  });
+  if (BAL) Object.keys(BAL).filter(c => c.indexOf(PREF_BANCOS) === 0 && ehAnal(c) && !por[c] && temValor(c)).forEach(c => { por[c] = { itens: [], esperado: 0, zero: true }; });
+  const L = Object.keys(por).sort().map(c => linha({ sec: 'bancos', contas: c, esperado: por[c].esperado, itens: por[c].itens,
+    detalhe: por[c].zero ? 'Sem conta no relatório Saldos Contas: saldo esperado zero' : 'Saldos Contas (Sankhya): ' + por[c].itens.map(i => i.parc.split(' - ')[0]).map(x => 'conta ' + x).join(', '),
+    obs: por[c].zero ? 'Conta sem vínculo no relatório: deveria estar zerada.' : '' }));
+  return { linhas: L, soltos, rel };
+}
+function calcReceber(){
+  const rel = relMes(mes, 'receber'); if (!rel) return null;
+  const g = { cli: [], adto: [], devol: [], fora: [] };
+  rel.linhas.forEach(x => {
+    if (REC.topsDevol.includes(x.top)) g.devol.push(x);
+    else if (REC.natAdtoForn.includes(x.nat)) g.adto.push(x);
+    else if (REC.natFora.includes(x.nat)) g.fora.push(x);
+    else g.cli.push(x);
+  });
+  const fim = br(fimMes(mes));
+  const L = [
+    linha({ sec: 'receber', contas: REC.clientes, nome: 'Clientes', esperado: soma(g.cli, x => x.desdob), itens: g.cli.map(x => itemT(x, 1)), detalhe: 'Contas a receber (1361) em ' + fim + ': títulos de clientes (' + g.cli.length + '), sem adiantamentos e devoluções' }),
+    linha({ sec: 'receber', contas: REC.adtoForn, nome: 'Adiantamento a fornecedores', esperado: soma(g.adto, x => x.desdob), itens: g.adto.map(x => itemT(x, 1)), detalhe: 'Contas a receber (1361) em ' + fim + ': natureza ' + REC.natAdtoForn.join(', ') }),
+    linha({ sec: 'receber', contas: REC.devol, nome: 'Devolução de fornecedores a compensar', esperado: soma(g.devol, x => x.desdob), itens: g.devol.map(x => itemT(x, 1)), detalhe: 'Contas a receber (1361) em ' + fim + ': TOP ' + REC.topsDevol.join(', ') })
+  ];
+  if (g.fora.length) L.push(linha({ sec: 'receber', contas: [], nome: 'Natureza ' + [...new Set(g.fora.map(x => x.nat || 'em branco'))].join(', ') + ' (o Book não soma)', esperado: soma(g.fora, x => x.desdob), itens: g.fora.map(x => itemT(x, 1)), fora: true }));
+  return { linhas: L, rel };
+}
+function calcPagar(){
+  const rel = relMes(mes, 'pagar'); if (!rel) return null;
+  const red2conta = {}; Object.keys(RED).forEach(c => { if (RED[c] !== '' && RED[c] !== null) red2conta[cod(RED[c])] = c; });
+  const g = { adto: [], dupl: [], fora: [], forn: {}, semConta: [] };
+  rel.linhas.forEach(x => {
+    if (PAG.natAdtoCli.includes(x.nat)) g.adto.push(x);
+    else if (PAG.natDuplDesc.includes(x.nat)) g.dupl.push(x);
+    else if (PAG.natFora.includes(x.nat)) g.fora.push(x);
+    else { const c = red2conta[x.red]; if (c) (g.forn[c] = g.forn[c] || []).push(x); else g.semConta.push(x); }
+  });
+  if (BAL) Object.keys(BAL).filter(c => c.indexOf(PAG.prefForn) === 0 && ehAnal(c) && !g.forn[c] && temValor(c)).forEach(c => { g.forn[c] = []; });
+  const fim = br(fimMes(mes));
+  const L = Object.keys(g.forn).sort().map(c => linha({ sec: 'pagar', grupo: 'forn', contas: c, esperado: -soma(g.forn[c], x => x.desdob), itens: g.forn[c].map(x => itemT(x, -1)),
+    detalhe: g.forn[c].length ? 'Contas a pagar (1360) em ' + fim + ': ' + g.forn[c].length + ' título(s) com Conta Red ' + (RED[c] || '') : 'Sem títulos no relatório: saldo esperado zero',
+    obs: g.forn[c].length ? '' : 'Sem títulos no relatório: deveria estar zerada.' }));
+  if (g.semConta.length){
+    const reds = [...new Set(g.semConta.map(x => x.red || 'em branco'))];
+    L.push(linha({ sec: 'pagar', grupo: 'forn', contas: [], nome: 'Títulos sem conta contábil (Conta Red ' + reds.join(', ') + ')', esperado: -soma(g.semConta, x => x.desdob), itens: g.semConta.map(x => itemT(x, -1)), st: 'semconta',
+      obs: Object.keys(RED).length ? 'O código reduzido não está no balancete do mês.' : 'O balancete do mês não tem os códigos reduzidos: importe o Book da Datacom (aba Balancete) no Book do Hub ou aqui.' }));
+  }
+  L.push(linha({ sec: 'pagar', contas: PAG.adtoCli, nome: 'Adiantamento de clientes', esperado: -soma(g.adto, x => x.desdob), itens: g.adto.map(x => itemT(x, -1)), detalhe: 'Contas a pagar (1360) em ' + fim + ': natureza ' + PAG.natAdtoCli.join(', ') }));
+  L.push(linha({ sec: 'pagar', contas: PAG.duplDesc, nome: 'Duplicatas descontadas', esperado: -soma(g.dupl, x => x.desdob), itens: g.dupl.map(x => itemT(x, -1)), detalhe: 'Contas a pagar (1360) em ' + fim + ': natureza ' + PAG.natDuplDesc.join(', ') }));
+  if (g.fora.length) L.push(linha({ sec: 'pagar', contas: [], nome: 'Natureza ' + [...new Set(g.fora.map(x => x.nat))].join(', ') + ' (o Book não soma nos fornecedores)', esperado: -soma(g.fora, x => x.desdob), itens: g.fora.map(x => itemT(x, -1)), fora: true }));
+  const forn = L.filter(x => x.grupo === 'forn');
+  return { linhas: L, rel, totForn: { rel: soma(forn, x => x.esperado), ctb: BAL ? soma(Object.keys(BAL).filter(c => c.indexOf(PAG.prefForn) === 0 && ehAnal(c)), sf) : NaN } };
+}
+function calcConsorcios(){
+  const rel = relMes(mes, 'consorcios'); if (!rel) return null;
+  const fim = fimMes(mes), pagas = rel.linhas.filter(x => x.vbaixa && (!x.baixa || x.baixa <= fim)), depois = rel.linhas.filter(x => x.vbaixa && x.baixa && x.baixa > fim);
+  const tot = -soma(pagas, x => x.vbaixa), aj = ajCons();
+  const L = [linha({ sec: 'consorcios', contas: CONS.conta, nome: 'Consórcios', esperado: r2(tot - aj),
+    itens: pagas.map(x => ({ data: x.baixa, venc: x.venc, parc: x.parc, nota: x.nota, hist: x.hist, valor: -x.vbaixa })),
+    detalhe: 'Parcelas pagas de consórcios (1367) até ' + br(fim) + ': ' + fmt(tot) + ' menos o ajuste do Book de ' + fmt(aj) })];
+  return { linhas: L, rel, tot, aj, depois };
+}
+function calcEmprestimos(){
+  const rel = relMes(mes, 'emprestimos'); if (!rel) return null;
+  const lp = x => /SUPERIOR/i.test(norm(x.prazo));
+  const tot = soma(rel.linhas, x => x.desdob + x.juro), totCp = soma(rel.linhas.filter(x => !lp(x)), x => x.desdob + x.juro), totLp = r2(tot - totCp);
+  const L = [linha({ sec: 'emprestimos', contas: [EMP.cp, EMP.lp], nome: 'Empréstimos e financiamentos (curto + longo prazo)', esperado: -tot,
+    itens: rel.linhas.map(x => ({ data: x.data, venc: x.venc, parc: x.parc, nota: x.nota, hist: (lp(x) ? 'LP · ' : 'CP · ') + 'parcela ' + fmt(x.desdob) + ' + juro ' + fmt(x.juro), valor: -r2(x.desdob + x.juro) })),
+    detalhe: 'Empréstimos a pagar (1368) em ' + br(fimMes(mes)) + ': Vlr. Desdob. + Vlr. Juro (' + rel.linhas.length + ' parcelas); curto e longo prazo conferidos juntos' })];
+  const contratos = {};
+  rel.linhas.forEach(x => { const k = x.parc + (x.nota ? ' · ' + x.nota : ''); const c = contratos[k] = contratos[k] || { parc: k, n: 0, cp: 0, lp: 0, juro: 0 }; c.n++; c[lp(x) ? 'lp' : 'cp'] = r2(c[lp(x) ? 'lp' : 'cp'] + x.desdob + x.juro); c.juro = r2(c.juro + x.juro); });
+  return { linhas: L, rel, tot, totCp, totLp, contratos: Object.values(contratos) };
+}
+function calcFaturamento(){
+  const rc = relMes(mes, 'recibos'), nf = relMes(mes, 'nfse'), ca = relMes(mes, 'cancel');
+  if (!rc && !nf && !ca) return null;
+  const mov = (c, lado) => !BAL ? NaN : !BAL[c] ? 0 : lado === 'c' ? r2(Math.abs(+BAL[c].c || 0)) : lado === 'd' ? r2(Math.abs(+BAL[c].d || 0)) : r2(Math.abs(+BAL[c].c || 0) - Math.abs(+BAL[c].d || 0));
+  const it = (L, f) => L.map(x => ({ data: x.data, parc: x.parc, nota: x.nota, top: x.top ? x.top + (x.topDesc ? ' · ' + x.topDesc : '') : '', valor: f(x) }));
+  const L = [];
+  if (rc) L.push(linha({ sec: 'faturamento', contas: FAT.locacao, nome: 'Receita de locação · créditos do mês', esperado: soma(rc.linhas, x => x.vnota), ctb: mov(FAT.locacao, 'c'), itens: it(rc.linhas, x => x.vnota), detalhe: 'Recibos de locação (1362): Valor da Nota' }));
+  if (nf){ const N = nf.linhas.filter(x => x.bruto); L.push(linha({ sec: 'faturamento', contas: FAT.servicos, nome: 'Receita de serviços · créditos − débitos do mês', esperado: soma(N, x => x.bruto), ctb: mov(FAT.servicos, 'cd'), itens: it(N, x => x.bruto), detalhe: 'NFEs de serviços (1363): Valor Bruto (1ª linha de cada nota)' })); }
+  if (ca) L.push(linha({ sec: 'faturamento', contas: FAT.cancel, nome: 'Cancelamentos de recibos · débitos do mês', esperado: soma(ca.linhas, x => x.vnota), ctb: mov(FAT.cancel, 'd'), itens: it(ca.linhas, x => x.vnota), detalhe: 'Cancelamento de recibos (1364): Valor da Nota' }));
+  return { linhas: L, rc, nf, ca };
+}
+function calcular(){
+  return { bancos: calcBancos(), receber: calcReceber(), pagar: calcPagar(), consorcios: calcConsorcios(), emprestimos: calcEmprestimos(), faturamento: calcFaturamento() };
+}
+/* #FIM:CALCULO */
+
+/* #SEC:SUPORTES */
+// todas as abas publicam tudo (a importação é uma só); faturamento não vai (contas de resultado)
+function publicarSuportes(){
+  if (!R || !BAL) return 0;
+  const data = fimMes(mes), sup = {};
+  Object.keys(SECOES).forEach(sc => {
+    const fonte = SECOES[sc].fonte; if (!fonte || !R[sc]) return;
+    R[sc].linhas.forEach(x => {
+      if (x.fora || x.st === 'semconta' || !x.contas.length || isNaN(x.esperado)) return;
+      if (x.contas.length === 1){ sup[x.contas[0]] = { saldo: x.esperado, data, fonte, detalhe: x.detalhe }; return; }
+      // contas conferidas em conjunto (empréstimos CP + LP): cada uma vai com o próprio saldo só se o conjunto fechar
+      if (x.st === 'ok') x.contas.forEach(c => { if (BAL[c]) sup[c] = { saldo: sf(c), data, fonte, detalhe: x.detalhe + ' · conferido em conjunto (' + x.contas.join(' + ') + ')' }; });
+    });
+  });
+  const s = lsGet(LS_SUP, {}); Object.keys(s).forEach(k => { if (s[k] && FONTES.includes(s[k].fonte)) delete s[k]; }); Object.assign(s, sup); lsSet(LS_SUP, s);
+  return Object.keys(sup).length;
+}
+/* #FIM:SUPORTES */
+
+/* #SEC:TELA */
+const ABERTOS = new Set();
+const icAbrir = '<svg class="ic" viewBox="0 0 16 16" fill="none"><path d="M5 3l5 5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function itensH(L){
+  if (!L || !L.length) return '<div class="muted small">Nenhum título no relatório.</div>';
+  const temNat = L.some(x => x.nat), temTop = L.some(x => x.top), temVenc = L.some(x => x.venc);
+  const ord = L.slice().sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
+  return '<div class="tscroll"><table><thead><tr><th class="left">Data</th>' + (temVenc ? '<th class="left">Vencimento</th>' : '') + '<th class="left">Parceiro</th><th class="left">Nota</th>' + (temNat ? '<th class="left">Natureza</th>' : '') + (temTop ? '<th class="left">TOP</th>' : '') + '<th class="left">Histórico</th><th>Valor</th></tr></thead><tbody>' +
+    ord.map(x => '<tr><td class="left">' + br(x.data) + '</td>' + (temVenc ? '<td class="left">' + br(x.venc) + '</td>' : '') + '<td class="wrap">' + esc(x.parc) + '</td><td class="left">' + esc(x.nota) + '</td>' + (temNat ? '<td class="wrap">' + esc(x.nat) + '</td>' : '') + (temTop ? '<td class="wrap">' + esc(x.top) + '</td>' : '') + '<td class="wrap">' + esc(x.hist) + '</td><td>' + fmt(x.valor) + '</td></tr>').join('') +
+    '</tbody><tfoot><tr><td class="left" colspan="' + (4 + (temVenc ? 1 : 0) + (temNat ? 1 : 0) + (temTop ? 1 : 0)) + '">' + L.length + ' título(s)</td><td>' + fmt(soma(L, x => x.valor)) + '</td></tr></tfoot></table></div>';
+}
+function tabela(L, chave, rotRel){
+  if (!L.length) return '<div class="empty">Nenhuma conta a conferir.</div>';
+  let h = '<div class="tscroll"><table><thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>' + (rotRel || 'Relatório') + '</th><th>Contábil</th><th>Diferença</th><th class="left">Títulos</th><th class="left">Status</th></tr></thead><tbody>';
+  L.forEach((x, i) => {
+    const id = chave + i, n = (x.itens || []).length;
+    h += '<tr' + (x.fora ? ' class="info"' : '') + '><td class="left">' + (x.contas.length ? x.contas.map(esc).join('<br>') : '—') + '</td><td class="wrap">' + esc(x.nome) + (x.obs ? '<div class="muted small">' + esc(x.obs) + '</div>' : '') + '</td><td>' + fmt(x.esperado) + '</td><td>' + (x.fora || x.st === 'semconta' ? '—' : fmt(x.ctb)) + '</td><td>' + (x.fora || x.st === 'semconta' ? '—' : difH(x.dif)) + '</td>' +
+      '<td class="left">' + (n ? n + ' <button class="lk" type="button" onclick="alternar(\'' + id + '\')">' + (ABERTOS.has(id) ? 'fechar' : 'ver') + '</button>' : '<span class="muted small">—</span>') + '</td><td class="left">' + pill(x.st) + '</td></tr>';
+    if (ABERTOS.has(id)) h += '<tr class="det"><td colspan="7"><div class="det">' + (x.detalhe ? '<div class="muted small" style="margin-bottom:6px">' + esc(x.detalhe) + '</div>' : '') + itensH(x.itens) + '</div></td></tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+function alternar(id){ ABERTOS.has(id) ? ABERTOS.delete(id) : ABERTOS.add(id); render(); }
+function kpis(L, extra){
+  const c = L.filter(x => !x.fora && x.contas.length);
+  return '<div class="kpis"><div class="kpi"><div class="t">Contas conferidas</div><div class="v">' + c.length + '</div></div><div class="kpi"><div class="t">Conciliadas</div><div class="v">' + c.filter(x => x.st === 'ok').length + '</div></div><div class="kpi"><div class="t">Com diferença</div><div class="v">' + c.filter(x => x.st === 'bad').length + '</div></div>' + (extra || '') + '</div>';
+}
+const kpi = (t, v) => '<div class="kpi"><div class="t">' + t + '</div><div class="v">' + v + '</div></div>';
+const semRel = sc => '<div class="empty">Importe ' + SECOES[sc].rels.map(t => 'o relatório <b>' + esc(NOME_REL[t]) + '</b>').join(', ') + ' de ' + mesLbl(mes) + ' na etapa “1 · Processo mensal”.</div>';
+const origemRel = rel => rel ? '<div class="muted small" style="margin-bottom:8px">Relatório “' + esc(rel.arq) + '”' + (rel.emissao ? ', emitido em ' + br(rel.emissao) : '') + ' · ' + rel.linhas.length + ' linhas.</div>' : '';
+function renderBancos(){
+  const X = R.bancos; if (!X) return semRel('bancos');
+  const cfg = bancosCfg(), contas = BAL ? Object.keys(BAL).filter(c => c.indexOf(PREF_BANCOS) === 0 && ehAnal(c)) : [];
+  Object.values(cfg).forEach(v => { if (v.conta && !contas.includes(v.conta)) contas.push(v.conta); });   // vinculada mas fora do balancete do mês
+  contas.sort();
+  const opc = cod => '<select onchange="vincular(\'' + cod + '\',this.value)"><option value="">não vincular</option>' + contas.map(c => '<option value="' + c + '"' + (cfg[cod] && cfg[cod].conta === c ? ' selected' : '') + '>' + c + ' · ' + esc(descConta(c)) + '</option>').join('') + '</select>';
+  const opcCampo = cod => cfg[cod] && cfg[cod].conta ? '<select onchange="vincularCampo(\'' + cod + '\',this.value)"><option value="banco"' + (cfg[cod].campo !== 'real' ? ' selected' : '') + '>Saldo banco</option><option value="real"' + (cfg[cod].campo === 'real' ? ' selected' : '') + '>Saldo real</option></select>' : '';
+  return origemRel(X.rel) + kpis(X.linhas) + tabela(X.linhas, 'b') +
+    '<h3>Contas do relatório Saldos Contas</h3><div class="muted small" style="margin-bottom:6px">Vínculo de cada conta do Sankhya com a conta contábil e o saldo usado (padrão do Book: Espresso pelo saldo real, as demais pelo saldo banco; PDD e ajuste gerencial sem vínculo). A mudança fica guardada neste navegador.</div>' +
+    '<div class="tscroll"><table><thead><tr><th class="left">Conta no Sankhya</th><th class="left">Banco</th><th>Saldo banco</th><th>Saldo real</th><th class="left">Conta contábil</th><th class="left">Saldo usado</th></tr></thead><tbody>' +
+    X.rel.linhas.map(l => '<tr><td class="left">' + esc(l.cod + ' - ' + l.nome) + '</td><td class="left">' + esc(l.banco) + '</td><td>' + fmt(l.sbanco) + '</td><td>' + fmt(l.sreal) + '</td><td class="left">' + (BAL ? opc(l.cod) : esc((cfg[l.cod] || {}).conta || '—')) + '</td><td class="left">' + opcCampo(l.cod) + '</td></tr>').join('') + '</tbody></table></div>' +
+    (X.soltos.some(l => Math.abs(l.sbanco) >= 0.005 || Math.abs(l.sreal) >= 0.005) ? '<div class="note">Contas do Sankhya sem vínculo e com saldo: ' + X.soltos.filter(l => Math.abs(l.sbanco) >= 0.005 || Math.abs(l.sreal) >= 0.005).map(l => esc(l.cod + ' - ' + l.nome) + ' (' + fmt(l.sbanco) + ')').join('; ') + '. No Book elas não entram na conciliação.</div>' : '');
+}
+function vincular(c, conta){ D.cfg.bancos = D.cfg.bancos || {}; D.cfg.bancos[c] = conta ? { conta, campo: (bancosCfg()[c] || {}).campo || 'banco' } : { conta: '', campo: 'banco' }; salvar(); atualizar(); }
+function vincularCampo(c, campo){ D.cfg.bancos = D.cfg.bancos || {}; const v = bancosCfg()[c] || {}; D.cfg.bancos[c] = { conta: v.conta || '', campo }; salvar(); atualizar(); }
+function renderReceber(){
+  const X = R.receber; if (!X) return semRel('receber');
+  return origemRel(X.rel) + kpis(X.linhas, kpi('Total do relatório', fmt(soma(X.rel.linhas, x => x.desdob)))) + tabela(X.linhas, 'r') +
+    '<div class="note info">A PCLD (perda estimada com clientes) não sai deste relatório: no Book ela vem de planilha própria e é conferida lá.</div>';
+}
+function renderPagar(){
+  const X = R.pagar; if (!X) return semRel('pagar');
+  const nf = X.linhas.filter(x => x.grupo === 'forn' && x.contas.length);
+  return origemRel(X.rel) + kpis(X.linhas, kpi('Fornecedores · relatório', fmt(X.totForn.rel)) + kpi('Fornecedores · contábil', fmt(X.totForn.ctb)) + kpi('Diferença', isNaN(X.totForn.ctb) ? '—' : difH(r2(X.totForn.ctb - X.totForn.rel)))) +
+    (!Object.keys(RED).length && BAL ? '<div class="note">O balancete de ' + mesLbl(mes) + ' não tem os códigos reduzidos (coluna “Reduzido” da aba Balancete do Book): sem eles os títulos não chegam às contas de cada fornecedor. Importe o Book da Datacom no Book do Hub ou aqui.</div>' : '') +
+    '<div class="muted small" style="margin-bottom:6px">' + nf.length + ' contas de fornecedores (' + PAG.prefForn + '*): a conta de cada título vem da coluna “Conta Red 2 (Fornecedor)”, o código reduzido do balancete.</div>' + tabela(X.linhas, 'p');
+}
+function renderConsorcios(){
+  const X = R.consorcios; if (!X) return semRel('consorcios');
+  return origemRel(X.rel) + kpis(X.linhas, kpi('Parcelas pagas', fmt(X.tot))) +
+    '<div class="filters"><label for="inAj">Ajuste do Book (descontado das parcelas pagas):</label><input type="number" id="inAj" step="0.01" style="width:140px" value="' + X.aj + '" onchange="trocarAjuste(this.value)"><span class="muted small">padrão ' + fmt(CONS.ajuste) + ' (valor fixo da fórmula da aba Consórcios do Book)</span></div>' +
+    tabela(X.linhas, 'c') + (X.depois.length ? '<div class="note info">' + X.depois.length + ' parcela(s) paga(s) depois de ' + br(fimMes(mes)) + ' (' + fmt(-soma(X.depois, x => x.vbaixa)) + ') ficaram fora do saldo do mês.</div>' : '');
+}
+function trocarAjuste(v){ const n = +String(v).replace(',', '.'); D.cfg.ajCons = isFinite(n) ? n : CONS.ajuste; salvar(); atualizar(); }
+function renderEmprestimos(){
+  const X = R.emprestimos; if (!X) return semRel('emprestimos');
+  const ctb = c => BAL ? fmt(sf(c)) : '—';
+  return origemRel(X.rel) + kpis(X.linhas, kpi('Total do relatório', fmt(-X.tot))) + tabela(X.linhas, 'e') +
+    '<h3>Curto e longo prazo</h3><div class="tscroll"><table><thead><tr><th class="left">Prazo</th><th>Relatório (coluna Prazo CP_LP)</th><th>Contábil</th><th class="left">Conta</th></tr></thead><tbody>' +
+    '<tr><td class="left">Curto prazo</td><td>' + fmt(-X.totCp) + '</td><td>' + ctb(EMP.cp) + '</td><td class="left">' + EMP.cp + '</td></tr><tr><td class="left">Longo prazo</td><td>' + fmt(-X.totLp) + '</td><td>' + ctb(EMP.lp) + '</td><td class="left">' + EMP.lp + '</td></tr></tbody></table></div>' +
+    '<div class="note info">A separação entre curto e longo prazo do relatório não é a da contabilidade (o Book mantém 12 parcelas fixas no curto prazo); por isso a conciliação é pelo total e a divisão fica só como informação. Juros a transcorrer (curto ' + ctb(EMP.jurCp) + ', longo ' + ctb(EMP.jurLp) + ') vêm da tabela Price do Book e não deste relatório.</div>' +
+    '<h3>Por contrato</h3><div class="tscroll"><table><thead><tr><th class="left">Parceiro · nota</th><th>Parcelas</th><th>Curto prazo</th><th>Longo prazo</th><th>Juros</th><th>Total</th></tr></thead><tbody>' +
+    X.contratos.map(c => '<tr><td class="wrap">' + esc(c.parc) + '</td><td>' + c.n + '</td><td>' + fmt(c.cp) + '</td><td>' + fmt(c.lp) + '</td><td>' + fmt(c.juro) + '</td><td>' + fmt(r2(c.cp + c.lp)) + '</td></tr>').join('') + '</tbody></table></div>';
+}
+function renderFaturamento(){
+  const X = R.faturamento; if (!X) return semRel('faturamento');
+  const falta = SECOES.faturamento.rels.filter(t => !relMes(mes, t));
+  return [X.rc, X.nf, X.ca].filter(Boolean).map(origemRel).join('') + kpis(X.linhas) + tabela(X.linhas, 'f', 'Relatório') +
+    (falta.length ? '<div class="note">Sem ' + falta.map(t => esc(NOME_REL[t])).join(', ') + ' de ' + mesLbl(mes) + '.</div>' : '') +
+    '<div class="note info">Contas de resultado: a conferência é do movimento do mês (créditos ou débitos do balancete) e não vai ao Book como suporte.</div>';
+}
+const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPagar, consorcios: renderConsorcios, emprestimos: renderEmprestimos, faturamento: renderFaturamento };
+function renderStatusRel(){
+  const M = D.meses[mes] || {};
+  $('relStatus').innerHTML = '<div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Relatório</th><th class="left">Arquivo</th><th class="left">Emissão</th><th>Linhas</th><th class="left">Aba</th></tr></thead><tbody>' +
+    RELS.map(r => { const x = M[r.tipo], sc = Object.keys(SECOES).find(s => SECOES[s].rels.includes(r.tipo)); return '<tr><td class="left">' + esc(r.nome) + '</td><td class="left">' + (x ? esc(x.arq) : '<span class="muted">não importado</span>') + '</td><td class="left">' + (x ? br(x.emissao) : '') + '</td><td>' + (x ? x.linhas.length : '') + '</td><td class="left">' + esc(SECOES[sc].nome) + '</td></tr>'; }).join('') +
+    '<tr><td class="left">Balancete (aba do Book)</td><td class="left">' + (D.bal[mes] ? esc(D.bal[mes].arq) : '<span class="muted">' + (BAL ? 'usa o do Book do Hub' : 'não importado') + '</span>') + '</td><td></td><td>' + (D.bal[mes] ? Object.keys(D.bal[mes].contas).length : '') + '</td><td class="left">todas</td></tr></tbody></table></div>';
+}
+function render(){
+  renderStatusRel();
+  Object.keys(SECOES).forEach(sc => { const el = $('c-' + sc); if (el) el.innerHTML = R ? RENDER[sc]() : ''; });
+}
+function abrir(t){
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t ? 'true' : 'false'));
+  document.querySelectorAll('section.panel').forEach(s => s.classList.toggle('active', s.id === 'tab-' + t));
+  if (!SEC) try { sessionStorage.setItem('datacom:etapa', t); } catch(e){}
+  const m = $('menuAbas'); if (m) m.classList.remove('open');
+}
+function montarMeses(){
+  const ms = new Set(Object.keys(D.meses).concat(Object.keys(D.bal))); if (mes) ms.add(mes);
+  $('selMes').innerHTML = [...ms].filter(m => /^\d{4}-\d{2}$/.test(m)).sort().reverse().map(m => '<option value="' + m + '"' + (m === mes ? ' selected' : '') + '>' + mesLbl(m) + '</option>').join('');
+}
+function trocarMes(m){ mes = m; if (window.publicarMesHub) publicarMesHub(m); atualizar(); }
+async function atualizar(){
+  montarMeses();
+  await carregarBal(mes);
+  const emp = window.HubEmpresa && HubEmpresa.info ? HubEmpresa.info.nome : '';
+  $('hdSub').textContent = (emp ? emp + ' · ' : '') + 'relatórios do Sankhya contra o balancete de ' + mesLbl(mes);
+  $('stBal').innerHTML = BAL ? 'Balancete: ' + esc(BAL_ORIGEM) : '<span class="dbad">Sem balancete de ' + mesLbl(mes) + ': importe-o no Book de conciliação do Hub (ou o Book da Datacom aqui).</span>';
+  R = calcular();
+  render();
+  const area = $('impArea');
+  if (area && area.hidden && !D.meses[mes]){ const bar = area.previousElementSibling; if (bar && bar.classList.contains('rec-bar')) bar.click(); else area.hidden = false; }
+  const n = BAL ? publicarSuportes() : 0;
+  if (n) $('stBal').innerHTML += ' · ' + n + ' contas enviadas ao Book como suporte';
+}
+/* #FIM:TELA */
+
+/* #SEC:PROCESSO (textos da etapa 1 de cada assunto) */
+const PROC = {
+  geral: { obj: 'Conferir todo mês, conta a conta, que o saldo contábil das contas da Nuvem Datacom seja igual ao dos relatórios do Sankhya, com as mesmas regras das abas de conciliação do Book.',
+    regras: [['G1', 'Cada relatório é reconhecido pelo título da 1ª linha (ex.: “1360 - AUDICON - Relatório de Contas a Pagar”) e vale para o mês escolhido; importar de novo substitui o anterior.'],
+      ['G2', 'Sinal do balancete: devedor positivo, credor negativo. Diferença até R$ 0,05 é tratada como arredondamento.'],
+      ['G3', 'O saldo de cada conta pelo relatório vai sozinho ao Book do Hub como suporte (fonte de cada assunto). Faturamento não vai (contas de resultado).']] },
+  bancos: { passo: 'Emitir no Sankhya o relatório <b>Saldos Contas</b> na posição do último dia do mês.',
+    regras: [['B1', 'Bradesco (conta 17), Itaú (31) e aplicação Itaú (33) pelo <b>Saldo banco</b>; Espresso (29) pelo <b>Saldo real</b> (fórmulas da aba Sd Banc do Book). PDD (24) e ajuste gerencial (30) não entram.'],
+      ['B2', 'Contas de caixa, bancos e aplicações (1.1.1.*) sem conta no relatório devem estar zeradas.'],
+      ['B3', 'O vínculo de cada conta do Sankhya pode ser mudado na tabela da etapa 2.']] },
+  receber: { passo: 'Emitir o relatório <b>1361 - Contas a Receber</b> com os títulos em aberto no último dia do mês.',
+    regras: [['R1', 'Clientes (1.1.2.01.01.00001) = soma do Vlr. Desdob., sem as naturezas 2008001001, 2008001005 e em branco e sem as TOP 10, 29, 63 e 74.'],
+      ['R2', 'Adiantamento a fornecedores (1.1.2.02.02.00001) = natureza 2008001001.'],
+      ['R3', 'Devolução de fornecedores a compensar (2.1.1.03.02.00001) = TOP 10, 29, 63 e 74.'],
+      ['R4', 'Natureza 2008001005 e em branco ficam fora (o Book não soma). A PCLD é conferida no Book, por planilha própria.']] },
+  pagar: { passo: 'Emitir o relatório <b>1360 - Contas a Pagar</b> com os títulos em aberto no último dia do mês.',
+    regras: [['P1', 'Fornecedores: cada título vai para a conta do balancete cujo código reduzido é a “Conta Red 2 (Fornecedor)”; saldo esperado = −soma do Vlr. Desdob. Contas de fornecedores (2.1.1.03.01.*) sem título devem estar zeradas.'],
+      ['P2', 'Adiantamento de clientes (2.1.1.04.01.00001) = −naturezas 2001002003 e 2008001004; duplicatas descontadas (2.1.1.06.01.00001) = −natureza 2005001002.'],
+      ['P3', 'Naturezas 2004006001 e 2004006002 ficam fora (o Book não soma nos fornecedores).'],
+      ['P4', 'Os códigos reduzidos vêm do balancete do Book da Datacom (coluna Reduzido da aba Balancete).']] },
+  consorcios: { passo: 'Emitir o relatório <b>1367 - Parcelas Pagas Consórcios</b>.',
+    regras: [['C1', 'Consórcios (1.2.1.01.02.00001) = soma do Vlr. Baixa das parcelas pagas até o fim do mês, menos o ajuste fixo do Book (R$ 9.620,00, editável na etapa 2).']] },
+  emprestimos: { passo: 'Emitir o relatório <b>1368 - Empréstimos a Pagar</b> com as parcelas em aberto no último dia do mês.',
+    regras: [['E1', 'Empréstimos (2.1.1.05.01.00008 + 2.2.1.02.01.00003) = −soma de Vlr. Desdob. + Vlr. Juro, conferidos pelo total. Se o total fechar, cada conta vai ao Book com o próprio saldo.'],
+      ['E2', 'A coluna Prazo CP_LP do relatório não segue a separação da contabilidade (12 parcelas fixas no curto prazo): fica só como informação. Juros a transcorrer vêm da tabela Price do Book.']] },
+  faturamento: { passo: 'Emitir os relatórios <b>1362 - Recibos de Locação</b>, <b>1363 - NFEs Serviços</b> e <b>1364 - Cancelamento de Recibos</b> do mês.',
+    regras: [['F1', 'Receita de locação (3.1.1.01.02.00001): créditos do mês = soma do Valor da Nota dos recibos (1362).'],
+      ['F2', 'Receita de serviços (3.1.1.01.01.00001): créditos − débitos do mês = soma do Valor Bruto das NFEs (1363), contando a 1ª linha de cada nota.'],
+      ['F3', 'Cancelamentos (3.1.1.02.01.00002): débitos do mês = soma do Valor da Nota dos cancelamentos (1364).']] }
+};
+function montarProcesso(){
+  const secs = SEC ? [SEC] : Object.keys(SECOES);
+  $('prObj').textContent = PROC.geral.obj;
+  $('prPassos').innerHTML = ['Importar no <b>Book de conciliação</b> do Hub o balancete do mês (o Book da Datacom traz os códigos reduzidos usados nos fornecedores).']
+    .concat(secs.map(s => PROC[s].passo), ['Importar aqui os relatórios (.xls) do mês: pode selecionar todos de uma vez.', 'Na etapa 2, ver as contas com diferença e abrir “ver” para os títulos que formam o saldo.', 'Corrigir o Sankhya ou a contabilidade e importar de novo. O saldo vai sozinho ao Book do Hub como suporte.'])
+    .map(t => '<li>' + t + '</li>').join('');
+  $('prRegras').innerHTML = secs.flatMap(s => PROC[s].regras).concat(PROC.geral.regras).map(r => '<tr><td class="left">' + r[0] + '</td><td class="wrap">' + r[1] + '</td></tr>').join('');
+}
+/* #FIM:PROCESSO */
+
+/* #SEC:EXPORTACAO */
+function exportar(){
+  if (!R) return;
+  const wb = XLSX.utils.book_new(), add = (nome, aoa) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), nome);
+  add('Resumo', [['Relatórios do Sankhya × contabilidade', mesLbl(mes)], ['Balancete', BAL_ORIGEM || 'não carregado']].concat(RELS.map(r => { const x = relMes(mes, r.tipo); return [r.nome, x ? x.arq : 'não importado']; })));
+  const secs = SEC ? [SEC] : Object.keys(SECOES);
+  secs.forEach(sc => {
+    if (!R[sc]) return;
+    add(SECOES[sc].nome.slice(0, 31), [['Conta', 'Descrição', 'Relatório', 'Contábil', 'Diferença', 'Títulos', 'Status']].concat(
+      R[sc].linhas.map(x => [x.contas.join(' + '), x.nome, x.esperado, x.fora ? '' : x.ctb, x.fora ? '' : x.dif, (x.itens || []).length, { ok: 'Conciliada', bad: 'Diferença', semconta: 'Sem conta', fora: 'Fora da conciliação' }[x.st] || 'Sem balancete'])));
+    const T = [['Conta', 'Data', 'Vencimento', 'Parceiro', 'Nota', 'Natureza', 'TOP', 'Histórico', 'Valor']];
+    R[sc].linhas.forEach(x => (x.itens || []).forEach(i => T.push([x.contas.join(' + ') || x.nome, br(i.data), br(i.venc), i.parc, i.nota, i.nat || '', i.top || '', i.hist || '', i.valor])));
+    add(('Títulos ' + SECOES[sc].nome).slice(0, 31), T);
+  });
+  XLSX.writeFile(wb, 'Datacom-Sankhya-' + (SEC || 'todos') + '-' + mes + '.xlsx');
+}
+/* #FIM:EXPORTACAO */
+
+/* #SEC:INICIO */
+(function(){
+  // abas: 1 · Processo mensal e, para cada assunto, a conferência (no Hub cada assunto abre só a dele)
+  const secs = SEC ? [SEC] : Object.keys(SECOES);
+  $('secoes').innerHTML = secs.map(sc => '<section class="panel" id="tab-' + sc + '"><div class="box"><h2>' + esc(SECOES[sc].nome) + ' × contabilidade</h2><div id="c-' + sc + '"></div></div></section>').join('');
+  $('menuAbas').innerHTML = '<button type="button" role="tab" data-tab="processo" aria-selected="false">1 · Processo mensal</button>' +
+    secs.map((sc, i) => '<button type="button" role="tab" data-tab="' + sc + '" aria-selected="false">' + (i + 2) + ' · ' + (SEC ? 'Conferência' : esc(SECOES[sc].nome)) + '</button>').join('');
+  if (SEC){
+    $('hdTit').textContent = SECOES[SEC].nome + ' × Contabilidade';
+    $('brand').textContent = SECOES[SEC].nome;
+    document.title = SECOES[SEC].nome + ' · Audicon';
+  }
+  montarProcesso();
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.addEventListener('click', () => abrir(b.dataset.tab)));
+  const tg = $('navToggle'); if (tg) tg.addEventListener('click', () => { const m = $('menuAbas'); const o = m.classList.toggle('open'); tg.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+  let et = null; if (!SEC) try { et = sessionStorage.getItem('datacom:etapa'); } catch(e){}
+  abrir(et && (et === 'processo' || SECOES[et]) ? et : secs[0]);
+  // os relatórios importados numa aba valem para as outras
+  window.addEventListener('storage', e => { const k = window.HubEmpresa && HubEmpresa.chave ? HubEmpresa.chave(LS) : LS; if (e.key === k){ D = lsGet(LS, null) || { meses: {}, bal: {}, cfg: {} }; D.meses = D.meses || {}; D.bal = D.bal || {}; D.cfg = D.cfg || {}; atualizar(); } });
+  const area = $('impArea');
+  ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); area.classList.add('arrastando'); }));
+  ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || !e.relatedTarget) area.classList.remove('arrastando'); }));
+  document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) importarVarios(e.dataTransfer.files); });
+  mes = (window.mesDoHub && mesDoHub()) || Object.keys(D.meses).sort().pop() || new Date().toISOString().slice(0, 7);
+  if (window.aoMudarMesHub) aoMudarMesHub(m => { mes = m; atualizar(); });   // mês trocado no Book
+  window.focoConta = function(c){
+    const sc = R && Object.keys(SECOES).find(s => R[s] && R[s].linhas.some(x => x.contas.includes(c)));
+    if (sc && (!SEC || sc === SEC)){ abrir(sc); const i = R[sc].linhas.findIndex(x => x.contas.includes(c)), id = sc.charAt(0) + i; if (i >= 0 && !ABERTOS.has(id)){ ABERTOS.add(id); render(); } }
+  };
+  atualizar();
+})();
+/* #FIM:INICIO */
+</script>
+</body>
+</html>
