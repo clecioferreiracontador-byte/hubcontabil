@@ -175,7 +175,7 @@ const SECOES = {
   pagar: { nome: 'Contas a pagar', fonte: 'Contas a pagar', rels: ['pagar'] },
   consorcios: { nome: 'Consórcios pagos', fonte: 'Consórcios pagos', rels: ['consorcios'] },
   emprestimos: { nome: 'Empréstimos a pagar', fonte: 'Empréstimos a pagar', rels: ['emprestimos'] },
-  faturamento: { nome: 'Faturamento', fonte: '', rels: ['recibos', 'nfse', 'cancel'] },   // contas de resultado: sem suporte
+  faturamento: { nome: 'Faturamento', fonte: 'Faturamento Sankhya', rels: ['recibos', 'nfse', 'cancel'] },   // contas de resultado: o Book confere o movimento do mês
   pdd: { nome: 'PDD', fonte: 'PDD', rels: ['pdd'] },
   viagem: { nome: 'Adiantamento de viagem', fonte: 'Adiantamento de viagem', rels: ['viagem'] }
 };
@@ -640,7 +640,7 @@ function calcFaturamento(){
   const mov = (c, lado) => !BAL ? NaN : !BAL[c] ? 0 : lado === 'c' ? r2(Math.abs(+BAL[c].c || 0)) : lado === 'd' ? r2(Math.abs(+BAL[c].d || 0)) : r2(Math.abs(+BAL[c].c || 0) - Math.abs(+BAL[c].d || 0));
   const it = (L, f) => L.map(x => ({ data: x.data, parc: x.parc, nota: x.nota, top: x.top ? x.top + (x.topDesc ? ' · ' + x.topDesc : '') : '', valor: f(x) }));
   const L = [];
-  if (rc) L.push(linha({ sec: 'faturamento', contas: FAT.locacao, nome: 'Receita de locação · créditos do mês', esperado: soma(rc.linhas, x => x.vnota), ctb: mov(FAT.locacao, 'c'), itens: it(rc.linhas, x => x.vnota), detalhe: 'Recibos de locação (1362): Valor da Nota' }));
+  if (rc) L.push(linha({ sec: 'faturamento', lado: 1, contas: FAT.locacao, nome: 'Receita de locação · créditos do mês', esperado: soma(rc.linhas, x => x.vnota), ctb: mov(FAT.locacao, 'c'), itens: it(rc.linhas, x => x.vnota), detalhe: 'Recibos de locação (1362): Valor da Nota' }));
   let notas = null, dups = 0;
   if (nf){
     // NFEs de serviços (1363): uma linha por item da nota. Valor Bruto = soma dos itens (sem as linhas repetidas);
@@ -654,12 +654,12 @@ function calcFaturamento(){
     });
     notas = Object.values(por).sort((a, b) => (+a.nota || 0) - (+b.nota || 0));
     const grupo = BAL ? Object.keys(BAL).filter(c => c.indexOf(FAT.servicos) === 0 && ehAnal(c)) : [];
-    L.push(linha({ sec: 'faturamento', contas: grupo.length ? grupo : [FAT.servicos.replace(/\.$/, '')], nome: 'Receita de serviços (grupo ' + FAT.servicos.replace(/\.$/, '') + ') · créditos − débitos do mês', esperado: soma(notas, o => o.bruto),
+    L.push(linha({ sec: 'faturamento', lado: 1, contas: grupo.length ? grupo : [FAT.servicos.replace(/\.$/, '')], nome: 'Receita de serviços (grupo ' + FAT.servicos.replace(/\.$/, '') + ') · créditos − débitos do mês', esperado: soma(notas, o => o.bruto),
       ctb: BAL ? soma(grupo, c => mov(c, 'cd')) : NaN, itens: it(notas, o => o.bruto), detalhe: 'NFEs de serviços (1363): Valor Bruto de cada nota (soma dos itens, ' + notas.length + ' notas' + (dups ? ', sem ' + dups + ' linha(s) repetida(s)' : '') + ') × todas as contas do grupo ' + FAT.servicos.replace(/\.$/, '') }));
     if (notas.some(o => o.iss) || (BAL && BAL[FAT.iss] && BAL[FAT.iss].d))
-      L.push(linha({ sec: 'faturamento', contas: FAT.iss, nome: 'ISS sobre serviços · débitos do mês', esperado: soma(notas, o => o.iss || 0), ctb: mov(FAT.iss, 'd'), itens: it(notas.filter(o => o.iss), o => o.iss), detalhe: 'NFEs de serviços (1363): Valor do ISS, uma vez por nota' }));
+      L.push(linha({ sec: 'faturamento', lado: -1, contas: FAT.iss, nome: 'ISS sobre serviços · débitos do mês', esperado: soma(notas, o => o.iss || 0), ctb: mov(FAT.iss, 'd'), itens: it(notas.filter(o => o.iss), o => o.iss), detalhe: 'NFEs de serviços (1363): Valor do ISS, uma vez por nota' }));
   }
-  if (ca) L.push(linha({ sec: 'faturamento', contas: FAT.cancel, nome: 'Cancelamentos de recibos · débitos do mês', esperado: soma(ca.linhas, x => x.vnota), ctb: mov(FAT.cancel, 'd'), itens: it(ca.linhas, x => x.vnota), detalhe: 'Cancelamento de recibos (1364): Valor da Nota' }));
+  if (ca) L.push(linha({ sec: 'faturamento', lado: -1, contas: FAT.cancel, nome: 'Cancelamentos de recibos · débitos do mês', esperado: soma(ca.linhas, x => x.vnota), ctb: mov(FAT.cancel, 'd'), itens: it(ca.linhas, x => x.vnota), detalhe: 'Cancelamento de recibos (1364): Valor da Nota' }));
   return { linhas: L, rc, nf, ca, notas, dups };
 }
 // data de inclusão no PDD escrita no histórico ("INCLUÍDO EM PDD 24/11/2026", "COLOCADO EM PDD 22/12/2025")
@@ -694,6 +694,14 @@ function publicarSuportes(){
     const fonte = SECOES[sc].fonte; if (!fonte || !R[sc]) return;
     R[sc].linhas.forEach(x => {
       if (x.fora || x.st === 'semconta' || !x.contas.length || isNaN(x.esperado)) return;
+      // faturamento confere o MOVIMENTO do mês: o Book recebe o saldo final esperado (saldo atual corrigido pela
+      // diferença; lado +1 = créditos, −1 = débitos). Grupo de contas (serviços): cada conta leva a diferença do grupo.
+      if (x.lado && !isNaN(x.dif)){
+        if (x.contas.length === 1){ const c = x.contas[0]; sup[c] = { saldo: r2(sf(c) + x.lado * x.dif), data, fonte, detalhe: x.detalhe }; return; }
+        x.contas.forEach(c => { if (!BAL[c]) return; sup[c] = { saldo: sf(c), data, fonte, detalhe: x.detalhe + ' · conferido em conjunto (' + x.contas.join(' + ') + ')' + (x.st === 'ok' ? '' : ' · diferença do grupo: ' + fmt(-x.lado * x.dif)) };
+          if (x.st !== 'ok') sup[c].difConj = r2(-x.lado * x.dif); });
+        return;
+      }
       if (x.contas.length === 1){ sup[x.contas[0]] = { saldo: x.esperado, data, fonte, detalhe: x.detalhe }; return; }
       // contas conferidas em conjunto (empréstimos CP + LP): cada uma vai com o próprio saldo só se o conjunto fechar
       if (x.st === 'ok') x.contas.forEach(c => { if (BAL[c]) sup[c] = { saldo: sf(c), data, fonte, detalhe: x.detalhe + ' · conferido em conjunto (' + x.contas.join(' + ') + ')' }; });

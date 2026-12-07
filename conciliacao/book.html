@@ -223,6 +223,14 @@ a.lnk-lanc:hover{color:var(--aud-primary);text-decoration:underline}
 .tag-nova{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid var(--aud-primary);border-radius:8px;font-size:10px;color:var(--aud-primary);white-space:nowrap}
 tr.grp0 td{background:#0C182B;color:#fff;font-weight:700}
 tr.grp0 td .dsc{color:#CD9A56}
+/* grupos do Book: clique na linha para recolher/expandir as contas do grupo */
+#bkBody tr[data-pre]{cursor:pointer}
+#bkBody tr[data-pre] td:first-child{white-space:nowrap}
+#bkBody tr.oculta{display:none}
+.tg{display:inline-block;width:7px;height:7px;margin:0 8px 2px 1px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);transition:transform .15s;vertical-align:middle}
+tr.fechado .tg{transform:rotate(-45deg)}
+#bkTopo .filters .exp{display:flex;gap:6px;align-items:end}
+#bkTopo .filters .exp button{height:30px;padding:0 10px;font-size:.74rem}
 /* diferença zerada: bolinha verde com check, como no Book original */
 td.c-ok{text-align:center}
 /* volta para a linha que estava sendo conciliada */
@@ -386,6 +394,7 @@ table.bk td.mes-res{font-size:.62rem}
         <label>Status<select id="fStatus" onchange="renderBook()"><option value="">Todos</option><option value="ok">Conciliada</option><option value="div">Divergente</option><option value="pend">Pendente</option><option value="just">Justificada</option><option value="zero">Sem saldo</option><option value="atencao">! Atenção (resultado fora da média)</option></select></label>
         <label>Buscar<input type="text" id="fBusca" oninput="renderBook()" placeholder="conta, descrição, observação"></label>
         <label class="ck"><input type="checkbox" id="fSaldo" checked onchange="renderBook()"> só contas com saldo ou movimento</label>
+        <div class="exp"><button class="ghost" type="button" onclick="recolherTudo(false)" title="Mostra todas as contas de todos os grupos">Expandir tudo</button><button class="ghost" type="button" onclick="recolherTudo(true)" title="Fecha todos os grupos; clique numa linha de grupo para abrir">Recolher tudo</button></div>
       </div>
       </div>
       <div class="tscroll"><table class="bk">
@@ -613,7 +622,9 @@ function linhaConta(conta){
   // saldo devedor (ex.: ajustes de exercícios anteriores, prejuízos acumulados) ou o valor venha com "+"
   if (r.sup !== undefined && r.sup !== '') { suporte = num(r.sup); if (/^2/.test(conta) && suporte > 0 && !/^\s*\+/.test(r.sup) && !(c.sf > 0)) suporte = -suporte; fonte = 'manual'; }
   else if (sup && sup.data === fimMes(mesAtual) && !isNaN(sup.saldo)) { suporte = sup.saldo; fonte = sup.fonte; }
-  const dif = isNaN(suporte) ? (b.dif !== null && b.dif !== undefined ? b.dif : NaN) : r2(c.sf - suporte);
+  // contas conferidas em grupo por um painel (ex.: receitas de serviços no Faturamento): a diferença é a do grupo
+  const difConj = fonte && fonte !== 'manual' && sup && typeof sup.difConj === 'number' ? sup.difConj : null;
+  const dif = difConj !== null ? difConj : isNaN(suporte) ? (b.dif !== null && b.dif !== undefined ? b.dif : NaN) : r2(c.sf - suporte);
   const difDoBook = isNaN(suporte) && b.dif !== null && b.dif !== undefined;
   const agg = raz && raz.agg[mesAtual] ? raz.agg[mesAtual][conta] : null;
   let razOk = null;
@@ -868,7 +879,7 @@ function toggleFech(){ const b = $('fechBox'), min = !b.classList.contains('min'
 
 // ===================== conta → painel de conciliação =====================
 // Clicar na conta abre o painel que concilia aquela conta (dentro do dash; fora dele, em nova aba).
-const PAINEL_FONTE = { 'Conciliação bancária': 'bancos', 'Consórcios': 'consorcios', 'Parcelamentos federais': 'parcelamentos-federais', 'Patrimonial': 'imobilizado', 'Imobilizado': 'imobilizado', 'Tributos a pagar': 'tributos', 'Provisões Trab.': 'provisoes', 'PIS/COFINS': 'pis-cofins', 'ICMS DIFAL/ST': 'icms', 'ICMS': 'icms', 'Fol. Pag.': 'folha', 'Controle diferido': 'ctl-diferido', 'Controle patrimonial': 'ctl-patrimonial', 'Provisões e contingências': 'ctl-provisoes', 'Despesas antecipadas': 'ctl-antecipadas', 'Controles do Book': 'ctl-diferido', 'Folha e encargos': 'folhaldx', 'Subvenção': 'subvencao', 'DCTFWeb': 'dctfweb', 'Inventário': 'inventario', 'Saldos bancários': 'dtc-bancos', 'Contas a receber': 'dtc-receber', 'Contas a pagar': 'dtc-pagar', 'Consórcios pagos': 'dtc-consorcios', 'Empréstimos a pagar': 'dtc-emprestimos', 'PDD': 'dtc-pdd', 'Adiantamento de viagem': 'dtc-viagem' };
+const PAINEL_FONTE = { 'Conciliação bancária': 'bancos', 'Consórcios': 'consorcios', 'Parcelamentos federais': 'parcelamentos-federais', 'Patrimonial': 'imobilizado', 'Imobilizado': 'imobilizado', 'Tributos a pagar': 'tributos', 'Provisões Trab.': 'provisoes', 'PIS/COFINS': 'pis-cofins', 'ICMS DIFAL/ST': 'icms', 'ICMS': 'icms', 'Fol. Pag.': 'folha', 'Controle diferido': 'ctl-diferido', 'Controle patrimonial': 'ctl-patrimonial', 'Provisões e contingências': 'ctl-provisoes', 'Despesas antecipadas': 'ctl-antecipadas', 'Controles do Book': 'ctl-diferido', 'Folha e encargos': 'folhaldx', 'Subvenção': 'subvencao', 'DCTFWeb': 'dctfweb', 'Inventário': 'inventario', 'Saldos bancários': 'dtc-bancos', 'Contas a receber': 'dtc-receber', 'Contas a pagar': 'dtc-pagar', 'Consórcios pagos': 'dtc-consorcios', 'Empréstimos a pagar': 'dtc-emprestimos', 'PDD': 'dtc-pdd', 'Adiantamento de viagem': 'dtc-viagem', 'Faturamento Sankhya': 'dtc-faturamento' };
 const PAINEL_REGRA = [[/^1\.1\.01\.[23]|^1\.1\.1\.0[23]\./, 'bancos'],
   // Landix: contas das abas de controle do Book (diferido, patrimonial, provisões e despesas antecipadas)
   [/^1\.1\.2\.01\.99999$|^2\.1\.3\.03\.000(01|5[0-3])$/, 'ctl-diferido'], [/^1\.3\.3\.1[67]\.|^1\.3\.6\./, 'ctl-patrimonial'], [/^2\.1\.3\.02\.0000[23]$/, 'ctl-provisoes'], [/^1\.1\.2\.09\./, 'ctl-antecipadas'],
@@ -876,7 +887,7 @@ const PAINEL_REGRA = [[/^1\.1\.01\.[23]|^1\.1\.1\.0[23]\./, 'bancos'],
   [/^2\.1\.1\.0[236]\.|^1\.1\.2\.05\.|^2\.1\.1\.04\.(?!0000[34]$)/, 'folhaldx'], [/^1\.2\.02\.1002$|^2\.[12]\.02\.1003$/, 'consorcios'], [/^2\.1\.15\.101[23]$|^2\.2\.03\.100[24]$/, 'parcelamentos-federais'],
   [/^2\.2\.03\.100[35]$/, 'parcelamentos-estaduais'], [/^1\.2\.(05|10)\./, 'imobilizado'],
   [/^2\.1\.15\.100[23]$|^1\.1\.03\.100[67]$/, 'pis-cofins'], [/^2\.1\.15\.200[146]$|^3\.1\.01\.200[89]$/, 'icms'], [/^2\.1\.15\.(1001|1006|1007|1011)$/, 'dctfweb'], [/^2\.1\.15\.(100[89]|3001)$/, 'tributos'], [/^2\.1\.10\.2/, 'provisoes'], [/^2\.1\.10\.1|^1\.1\.02\.200[23]$/, 'folha'], [/^3\.3\.01\.1004$|^3\.1\.01\.20(07|10)$/, 'subvencao'], [/^1\.1\.10\.100[1-6]$/, 'inventario']];
-const NOME_PAINEL = { bancos: 'Conciliação bancária', consorcios: 'Consórcios', 'parcelamentos-federais': 'Parcelamentos federais', 'parcelamentos-estaduais': 'Parcelamentos estaduais', imobilizado: 'Patrimonial', tributos: 'Tributos a pagar', provisoes: 'Provisões Trab.', 'pis-cofins': 'PIS/COFINS', icms: 'ICMS', folha: 'Fol. Pag.', subvencao: 'Subvenção', dctfweb: 'DCTFWeb', 'ctl-diferido': 'Controle diferido', 'ctl-patrimonial': 'Controle patrimonial', 'ctl-provisoes': 'Provisões e contingências', 'ctl-antecipadas': 'Despesas antecipadas', folhaldx: 'Folha e encargos', inventario: 'Inventário', 'dtc-bancos': 'Saldos bancários', 'dtc-receber': 'Contas a receber', 'dtc-pagar': 'Contas a pagar', 'dtc-consorcios': 'Consórcios pagos', 'dtc-emprestimos': 'Empréstimos a pagar', 'dtc-pdd': 'PDD', 'dtc-viagem': 'Adiantamento de viagem' };
+const NOME_PAINEL = { bancos: 'Conciliação bancária', consorcios: 'Consórcios', 'parcelamentos-federais': 'Parcelamentos federais', 'parcelamentos-estaduais': 'Parcelamentos estaduais', imobilizado: 'Patrimonial', tributos: 'Tributos a pagar', provisoes: 'Provisões Trab.', 'pis-cofins': 'PIS/COFINS', icms: 'ICMS', folha: 'Fol. Pag.', subvencao: 'Subvenção', dctfweb: 'DCTFWeb', 'ctl-diferido': 'Controle diferido', 'ctl-patrimonial': 'Controle patrimonial', 'ctl-provisoes': 'Provisões e contingências', 'ctl-antecipadas': 'Despesas antecipadas', folhaldx: 'Folha e encargos', inventario: 'Inventário', 'dtc-bancos': 'Saldos bancários', 'dtc-receber': 'Contas a receber', 'dtc-pagar': 'Contas a pagar', 'dtc-consorcios': 'Consórcios pagos', 'dtc-emprestimos': 'Empréstimos a pagar', 'dtc-pdd': 'PDD', 'dtc-viagem': 'Adiantamento de viagem', 'dtc-faturamento': 'Faturamento Sankhya' };
 function painelDaConta(c){ const s = (mesAtual && suporteDoMes(c, mesAtual)) || suportes()[c]; if (s && PAINEL_FONTE[s.fonte]) return PAINEL_FONTE[s.fonte]; const r = PAINEL_REGRA.find(x => x[0].test(c)); return r ? r[1] : ''; }
 // ---- volta para a linha: ao sair para os lançamentos ou para um painel de conciliação, o Book guarda a conta
 // e, quando ele volta a aparecer, rola até a linha dela e a destaca por um instante
@@ -887,6 +898,7 @@ function voltarLinha(){
   const v = VOLTA; VOLTA = null;
   setTimeout(() => {
     const tr = [...$('bkBody').querySelectorAll('tr')].find(t => t.cells[0] && t.cells[0].textContent.trim() === v.conta);
+    if (tr) abrirAteConta(v.conta);
     if (tr){ tr.scrollIntoView({ block: 'center' }); tr.classList.remove('volta'); void tr.offsetWidth; tr.classList.add('volta'); }
     else window.scrollTo(0, v.y);
   }, 60);
@@ -916,7 +928,8 @@ function renderBook(){
   const anal = codigos.filter(c => ehAnalitica(c)).map(c => {
     const l = linhaConta(c);
     // contas de resultado: sem suporte/status de conciliação (o fechamento delas é o resultado do mês)
-    if (ehResultado(c)){ l.res = true; l.st = l.stAuto = (Math.abs(l.c.sf) < 0.005 && Math.abs(l.c.d) < 0.005 && Math.abs(l.c.c) < 0.005) ? 'zero' : 'res'; l.alerta = alertaMov(c, l.c.desc); }
+    // conta de resultado com suporte (painel de Faturamento ou digitado) entra com status, como as patrimoniais
+    if (ehResultado(c) && isNaN(l.suporte)){ l.res = true; l.st = l.stAuto = (Math.abs(l.c.sf) < 0.005 && Math.abs(l.c.d) < 0.005 && Math.abs(l.c.c) < 0.005) ? 'zero' : 'res'; l.alerta = alertaMov(c, l.c.desc); }
     return l;
   });
   const K = { tot: 0, ok: 0, div: 0, pend: 0, just: 0 };
@@ -930,20 +943,21 @@ function renderBook(){
     && (!fb || norm(l.conta + ' ' + l.c.desc + ' ' + l.obs).indexOf(fb) >= 0));
   let h = '', grpAtual = '', grp1 = '', grp0 = '', grp4 = '', grpVistos = new Set();
   const TM = totaisMatriz(bal);
-  const linhaMatriz = (g, extra) => { const s = TM[g]; return s ? `<tr class="grp0"><td>${g}</td><td><div class="dsc">${esc(s.desc)}</div></td><td>${fmt(s.sa)}</td><td>${fmt(s.d)}</td><td>${fmt(s.c)}</td><td>${fmt(s.sf)}</td><td colspan="5">${extra || ''}</td></tr>` : ''; };
+  const TG = '<span class="tg"></span>';
+  const linhaMatriz = (g, extra) => { const s = TM[g]; return s ? `<tr class="grp0" data-c="${g}" data-pre="${g}."><td>${TG}${g}</td><td><div class="dsc">${esc(s.desc)}</div></td><td>${fmt(s.sa)}</td><td>${fmt(s.d)}</td><td>${fmt(s.c)}</td><td>${fmt(s.sf)}</td><td colspan="5">${extra || ''}</td></tr>` : ''; };
   vis.forEach(l => {
     // grupos pelos níveis da conta (NHD 1.1.01.1001 › 1 · 1.1 · 1.1.01 · 1.1.01.1; Landix/Sankhya 1.1.1.02.01.00001 › 1 · 1.1 · 1.1.1 · 1.1.1.02 · 1.1.1.02.01)
     const sg = l.conta.split('.'), nhd = /^\d\.\d\.\d{2}\.\d{4}$/.test(l.conta);
     const g0 = sg[0], g1 = sg.slice(0, 2).join('.'), g = sg.slice(0, 3).join('.'), g4 = nhd ? l.conta.slice(0, 8) : '';
     if (g0 !== grp0){ grp0 = g0; const t = TM[g0], rm = t ? r2(t.c - t.d) : 0; h += linhaMatriz(g0, g0 === '3' && t ? `${rm >= 0 ? 'Lucro' : 'Prejuízo'} do mês: ${fmt(Math.abs(rm))}` : ''); }
-    if (g1 !== grp1){ grp1 = g1; const s = bal.contas[g1]; h += `<tr class="grp1"><td>${g1}</td><td><div class="dsc">${esc(s ? s.desc : '')}</div></td><td>${fmt(s && s.sa)}</td><td>${fmt(s && s.d)}</td><td>${fmt(s && s.c)}</td><td>${fmt(s && s.sf)}</td><td colspan="5"></td></tr>`; }
-    if (g !== grpAtual){ grpAtual = g; grp4 = ''; grpVistos = new Set(); const s = bal.contas[g]; h += `<tr class="grp"><td>${g}</td><td><div class="dsc">${esc(s ? s.desc : '')}</div></td><td>${fmt(s && s.sa)}</td><td>${fmt(s && s.d)}</td><td>${fmt(s && s.c)}</td><td>${fmt(s && s.sf)}</td><td colspan="5"></td></tr>`; }
+    if (g1 !== grp1){ grp1 = g1; const s = bal.contas[g1]; h += `<tr class="grp1" data-c="${g1}" data-pre="${g1}."><td>${TG}${g1}</td><td><div class="dsc">${esc(s ? s.desc : '')}</div></td><td>${fmt(s && s.sa)}</td><td>${fmt(s && s.d)}</td><td>${fmt(s && s.c)}</td><td>${fmt(s && s.sf)}</td><td colspan="5"></td></tr>`; }
+    if (g !== grpAtual){ grpAtual = g; grp4 = ''; grpVistos = new Set(); const s = bal.contas[g]; h += `<tr class="grp" data-c="${g}" data-pre="${g}."><td>${TG}${g}</td><td><div class="dsc">${esc(s ? s.desc : '')}</div></td><td>${fmt(s && s.sa)}</td><td>${fmt(s && s.d)}</td><td>${fmt(s && s.c)}</td><td>${fmt(s && s.sf)}</td><td colspan="5"></td></tr>`; }
     // subgrupo (ex.: 1.2.05.1 imobilizado em operação × 1.2.05.2 depreciação acumulada), como no Book original
     const sub = nhd ? [g4] : sg.slice(3, -1).map((x, i) => sg.slice(0, 4 + i).join('.'));
-    sub.forEach(gx => { if (gx === l.conta || !bal.contas[gx] || (nhd ? gx === grp4 : grpVistos.has(gx))) return; grp4 = gx; grpVistos.add(gx); const s = bal.contas[gx]; h += `<tr class="grp4"><td>${gx}</td><td><div class="dsc">${esc(s.desc)}</div></td><td>${fmt(s.sa)}</td><td>${fmt(s.d)}</td><td>${fmt(s.c)}</td><td>${fmt(s.sf)}</td><td colspan="5"></td></tr>`; });
+    sub.forEach(gx => { if (gx === l.conta || !bal.contas[gx] || (nhd ? gx === grp4 : grpVistos.has(gx))) return; grp4 = gx; grpVistos.add(gx); const s = bal.contas[gx]; h += `<tr class="grp4" data-c="${gx}" data-pre="${nhd ? gx : gx + '.'}"><td>${TG}${gx}</td><td><div class="dsc">${esc(s.desc)}</div></td><td>${fmt(s.sa)}</td><td>${fmt(s.d)}</td><td>${fmt(s.c)}</td><td>${fmt(s.sf)}</td><td colspan="5"></td></tr>`; });
     const k = mesAtual + '|' + l.conta;
     if (l.res){
-      h += `<tr class="res">${celConta(l.conta)}<td class="desc"><div class="dsc">${descConta(l)}</div></td><td><b>${fmt(l.c.sa)}</b></td><td>${fmt(l.c.d)}</td><td>${fmt(l.c.c)}</td><td><b>${fmt(l.c.sf)}</b></td>
+      h += `<tr class="res" data-c="${l.conta}">${celConta(l.conta)}<td class="desc"><div class="dsc">${descConta(l)}</div></td><td><b>${fmt(l.c.sa)}</b></td><td>${fmt(l.c.d)}</td><td>${fmt(l.c.c)}</td><td><b>${fmt(l.c.sf)}</b></td>
       <td class="c-raz" title="${l.razOk === null ? 'Razão do mês não importado' : 'Razão: D ' + fmt(l.agg ? l.agg.d : 0) + ' / C ' + fmt(l.agg ? l.agg.c : 0)}">${l.razOk === null ? '' : (l.razOk ? '<span class="dok">✔</span>' : '<span class="dbad">✗</span>')}</td>
       <td class="muted small mes-res${l.alerta ? ' mov-alerta' : ''}" colspan="3">Mês: ${fmt(r2(l.c.d - l.c.c))}${l.alerta ? `<span class="mov-med" title="${esc(l.alerta.txt)}"><span class="ex">!</span>${esc(l.alerta.curto)}</span>` : ''}</td>
       <td class="obs"><textarea class="obs" rows="1" onchange="setRev('${k}','obs',this.value)" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${esc(l.obs)}</textarea></td>
@@ -958,7 +972,7 @@ function renderBook(){
       .concat(Object.keys(ST).filter(s => s !== 'zero' && s !== l.st).map(s => [s, ST[s][1]]))
       .concat(manual ? [['', '↺ Automático (' + ST[l.stAuto][1] + ')']] : []);
     const stSel = `<select class="stsel ${st[0]}${manual ? ' manual' : ''}" title="${manual ? 'Definido manualmente — clique para mudar' : 'Automático — clique para mudar'}" onchange="setRev('${k}','st',this.value)">${opcoes.map((o, i) => `<option value="${o[0]}" ${i === 0 ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`;
-    h += `<tr>${celConta(l.conta)}<td class="desc"><div class="dsc">${descConta(l)}</div></td><td><b>${fmt(l.c.sa)}</b></td><td>${fmt(l.c.d)}</td><td>${fmt(l.c.c)}</td><td><b>${fmt(l.c.sf)}</b></td>
+    h += `<tr data-c="${l.conta}">${celConta(l.conta)}<td class="desc"><div class="dsc">${descConta(l)}</div></td><td><b>${fmt(l.c.sa)}</b></td><td>${fmt(l.c.d)}</td><td>${fmt(l.c.c)}</td><td><b>${fmt(l.c.sf)}</b></td>
       <td class="c-raz" title="${l.razOk === null ? 'Razão do mês não importado' : 'Razão: D ' + fmt(l.agg ? l.agg.d : 0) + ' / C ' + fmt(l.agg ? l.agg.c : 0)}">${l.razOk === null ? '' : (l.razOk ? '<span class="dok">✔</span>' : '<span class="dbad">✗</span>')}</td>
       <td><input type="text" value="${esc(supTxt)}" placeholder="${l.fonte && l.fonte !== 'manual' ? fmt(l.suporte) : '0,00'}" onchange="setRev('${k}','sup',this.value)">${l.fonte && l.fonte !== 'manual' ? `<div class="auto">automático: ${esc(l.fonte)}</div>` : ''}${l.aviso ? `<div class="auto" style="color:#8a5a00" title="O status do fechamento continua pelo suporte salvo no mês. Se o valor do painel for o certo, digite-o no suporte ou ajuste o painel.">⚠︎ ${esc(l.aviso.fonte)} mostra agora ${fmt(l.aviso.saldo)}</div>` : ''}</td>
       <td class="${isNaN(l.dif) ? '' : (Math.abs(l.dif) < 0.015 ? 'c-ok' : 'dbad')}">${isNaN(l.dif) ? '—' : (Math.abs(l.dif) < 0.015 ? '<span class="okc" title="Sem diferença' + (Math.abs(l.dif) >= 0.005 ? ' (arredondamento de ' + fmt(l.dif) + ')' : '') + '">✓</span>' : fmt(l.dif))}${l.difDoBook ? '<div class="auto">do Book</div>' : ''}</td>
@@ -968,10 +982,36 @@ function renderBook(){
   });
   $('bkBody').innerHTML = h || '<tr><td colspan="11" class="muted">Nenhuma conta com esses filtros.</td></tr>';
   if (LEITURA) $('bkBody').querySelectorAll('input,textarea,select').forEach(e => { e.disabled = true; e.tabIndex = -1; });
+  aplicarRecolhe();
   atualizarCadeado();
   renderFechamento();
   $('stTopo').textContent = bal ? 'Book de ' + mesLbl(mesAtual) + ' · origem: ' + (bal.origem || '') : '';
 }
+// ===================== recolher / expandir grupos =====================
+// guarda os prefixos dos grupos fechados (ex.: '2.1.' ou, no subgrupo NHD, '1.2.05.1'); vale para todas as empresas
+const LS_RECOLHE = 'aud-book-recolhe-v1';
+let RECOLHE = new Set(lsGet(LS_RECOLHE, []));
+function escondeRow(c, pres){ return pres.some(p => c !== p && c + '.' !== p && c.indexOf(p) === 0); }
+function aplicarRecolhe(){
+  const busca = !!($('fBusca') && $('fBusca').value.trim());   // com busca, mostra tudo o que foi encontrado
+  const pres = busca ? [] : [...RECOLHE];
+  $('bkBody').querySelectorAll('tr[data-c]').forEach(tr => {
+    tr.classList.toggle('oculta', escondeRow(tr.dataset.c, pres));
+    if (tr.dataset.pre) tr.classList.toggle('fechado', pres.indexOf(tr.dataset.pre) >= 0);
+  });
+}
+function alternarGrupo(pre){ RECOLHE.has(pre) ? RECOLHE.delete(pre) : RECOLHE.add(pre); lsSet(LS_RECOLHE, [...RECOLHE]); aplicarRecolhe(); }
+function recolherTudo(fechar){
+  RECOLHE = new Set(fechar ? [...$('bkBody').querySelectorAll('tr[data-pre]')].map(t => t.dataset.pre).concat([...RECOLHE]) : []);
+  lsSet(LS_RECOLHE, [...RECOLHE]); aplicarRecolhe();
+}
+// abre os grupos que escondem uma conta (ex.: ao voltar de um painel de conciliação)
+function abrirAteConta(c){ let mud = false; [...RECOLHE].forEach(p => { if (escondeRow(c, [p])){ RECOLHE.delete(p); mud = true; } }); if (mud){ lsSet(LS_RECOLHE, [...RECOLHE]); aplicarRecolhe(); } }
+$('bkBody').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-pre]');
+  if (!tr || e.target.closest('a,input,select,textarea,button')) return;
+  alternarGrupo(tr.dataset.pre);
+});
 function setRev(k, campo, v){ if (LEITURA || periodoFechado()) return; rev[k] = rev[k] || {}; if (v === '' && campo !== 'obs') delete rev[k][campo]; else rev[k][campo] = v; lsSet(LS_REV, rev); renderBook(); }
 
 // ===================== lançamentos =====================
