@@ -2008,7 +2008,7 @@ async function importarRazaoHub(files){
       if(!x.linhas.length)throw new Error('não encontrei lançamentos (esperado o relatório “Lançamentos Contábeis” do Protheus ou o razão do Sankhya, Relatorio_RAZAO_PRINC)');
       var primeiro=x.linhas.map(function(l){return l.mes;}).sort()[0],sa={};sa[primeiro]=x.saTot;
       var r=await HubDB.gravarRazao(x.linhas,sa,x.desc,f.name);
-      var dm=window.ICV&&CFG.icv?ICV.agregarRazao(x.linhas):null;
+      var dm=window.ICV&&(CFG&&CFG.icv)?ICV.agregarRazao(x.linhas):null;
       var mm=r.meses.map(function(m){return M[+m.slice(5)-1]+'/'+m.slice(0,4);}).join(', ');
       var t='✓ “'+relEsc(f.name)+'”: '+r.linhas.toLocaleString('pt-BR')+' lançamentos de '+r.contas+' conta(s) em '+mm+'.';
       if(dm){t+=' ICV: '+dm.cc+' centro(s) de resultado e '+dm.pj+' projeto(s).';algumDim=true;}
@@ -3095,7 +3095,7 @@ async function loadRemoteBase(){
     if(IS_ADMIN){try{local=JSON.parse(localStorage.getItem('nhdDashBase')||'null');}catch(e){}}
     if(local&&local.savedAt&&remote.savedAt&&local.savedAt>remote.savedAt)return;
     applyBaseState(remote);
-    if(CFG.icv){try{var dm=await HubAuth.lerDoc('icvdim');if(dm&&dm.dim)ICV_DIM=dm.dim;}catch(e){}}
+    if((CFG&&CFG.icv)){try{var dm=await HubAuth.lerDoc('icvdim');if(dm&&dm.dim)ICV_DIM=dm.dim;}catch(e){}}
     rebuildMonthSelectors();updateOV();buildDRE();buildAV();buildInd();buildBal();
   }catch(err){console.warn('Base indisponível',err);}
 }
@@ -3720,7 +3720,7 @@ function buildRelatorio(){
   if(temCmp&&cmp&&cmp.checked){
     var aA=String(+DRE_ANO-1);
     secs.push(['Comparativo '+DRE_ANO+' × '+aA+' — Resultado',relSecCmpRes],['Indicadores, gastos por grupo e recomendações — '+DRE_ANO+' × '+aA,relSecCmpInd],['Naturezas de gasto — '+DRE_ANO+' × '+aA,relSecCmpNat]);
-    if(CFG.icv)secs.push(['ICV dos gestores',relSecCmpICV]);
+    if((CFG&&CFG.icv))secs.push(['ICV dos gestores',relSecCmpICV]);
     secs.push(['Anexo — Todas as naturezas de saída'+(CFG.glossario?' e glossário':''),relSecCmpAnexo]);
   }
   d.secNames=secs.map(function(x){return x[0].split(' — ')[0];});
@@ -4629,7 +4629,7 @@ function compSecoesExtras(ate,nat,rb,rbA,per,ano,anoA){
   h+='<div class="comp-sec">Peso de cada grupo de despesa sobre a receita bruta — '+per+'</div><div class="comp-ch" style="height:300px"><canvas id="compGrupos"></canvas></div>';
   h+='<div class="comp-sec">Naturezas que mais subiram e mais caíram (R$ mil, '+ano+' − '+anoA+')</div><div class="comp-ch" style="height:360px"><canvas id="compAltas"></canvas></div>';
   // ICV: tela própria (icv.js); aqui só a referência do glossário
-  var IC=CFG.icv;
+  var IC=(CFG&&CFG.icv);
   // ajustes (com ajuste)
   var mesesOp=M.map(function(m,i){return '<option value="'+i+'"'+(i===ate?' selected':'')+'>'+m+'</option>';}).join('');
   h+='<div class="comp-sec">Ajustes da visão "com ajuste"</div><div class="comp-nota" style="margin:-4px 0 8px">Cada ajuste muda só a visão "com ajuste" (DRE, indicadores, naturezas e ICV); a contabilidade e a visão "sem ajuste" ficam como estão.</div>'+
@@ -4729,7 +4729,7 @@ function relDirDados(){
   var ano=DRE_ANO,anoA=String(+DRE_ANO-1),a=function(r){return compAtual(r,ate);},p=function(r){return compAnt(r,ate);};
   var nat=compNatAll(ate),rb=a(6),rbA=p(6);
   var lista=Object.keys(nat).map(function(c){return {c:c,n:CONTA_NOMES[c]||c,g:compGrupoNat(c),a:nat[c].a,b:nat[c].b};}).filter(function(x){return x.a>0.5||x.b>0.5;}).sort(function(x,y){return y.a-x.a;});
-  var IC=CFG.icv,icv=null;
+  var IC=(CFG&&CFG.icv),icv=null;
   if(IC){var ta=0,tb=0,li=icvContas().map(function(c){var x=nat[c]||{a:0,b:0};ta+=x.a;tb+=x.b;return {c:c,n:CONTA_NOMES[c]||c,g:compGrupoNat(c),a:x.a,b:x.b};}).sort(function(x,y){return y.a-x.a;});
     icv={lin:li,ta:ta,tb:tb,a:rb?ta/rb:null,b:rbA?tb/rbA:null,meta:ICV_META};}
   return {ate:ate,ano:ano,anoA:anoA,per:compPer(ate),perC:compPer(ate)+'/'+String(ano).slice(2),a:a,p:p,rb:rb,rbA:rbA,nat:nat,lista:lista,icv:icv,
@@ -5202,7 +5202,7 @@ function aplicarCfgEmpresa(){
   document.querySelectorAll('[data-rot]').forEach(function(el){el.textContent=rot(el.getAttribute('data-rot'));});
   if(CFG.analiseResultado)montarPaginaARes();
   if(CFG.comparativo)montarPaginaComp();
-  if(CFG.icv&&window.ICV)ICV.montar();
+  if((CFG&&CFG.icv)&&window.ICV)ICV.montar();
   // páginas que a empresa não usa (ex.: mercado e mapa de vendas)
   (CFG.ocultarPaginas||[]).forEach(function(pg){
     document.querySelectorAll('.nav-item[onclick*="setPage(\''+pg+'\'"]').forEach(function(el){el.style.display='none';});

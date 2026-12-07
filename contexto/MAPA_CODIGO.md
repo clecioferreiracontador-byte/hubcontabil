@@ -119,6 +119,9 @@ PDF do P7 (etapa 4): `linhasPdf(f)` (pdf.js, agrupa por altura e separa as linha
 ## index.html — barras de rolagem
 `::-webkit-scrollbar` 10px; puxador `rgba(201,168,76,.32)` (claro: `rgba(26,58,107,.28)`), borda transparente de 2px com `background-clip:padding-box`, mínimo 40px, mais forte no `:hover`. `.conc-tabs::-webkit-scrollbar{display:none}` continua valendo.
 
+## index.html — CFG nulo na NHD
+`var CFG=(window.EMP_CFG&&EMP_CFG.id===EMP_ID)?EMP_CFG:null` › na NHD `CFG` é `null`. Toda leitura de opção da empresa fora de bloco `if(CFG)` usa `(CFG&&CFG.x)`; `loadRemoteBase` em especial: um erro ali impede o redesenho e os clientes ficam com os dados do código.
+
 ## index.html — hubFavicon (auto)
 `CFG.favicon.auto` (empresas genéricas com logo): procura nas colunas da logo o 1º bloco com conteúdo seguido de um vão ≥ 4% da largura; se o bloco tem < 60% da largura e proporção entre 0,4 e 2,5, o ícone da aba usa só esse bloco (o símbolo). Senão, a logo inteira.
 

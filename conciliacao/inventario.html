@@ -441,7 +441,7 @@ async function carregarNuvem(){
   if (!HUB){ stNuvem('Base guardada neste navegador (abra pelo Hub para salvar no Firebase).'); return; }
   try {
     const d = await HUB.lerDoc(DOC_NUVEM);
-    if (d && d.meses && (!dados.savedAt || (d.savedAt || '') > dados.savedAt)){ dados = d; lsSet(LS, dados); stNuvem('Base carregada do Firebase (salva em ' + new Date(d.savedAt).toLocaleString('pt-BR') + ').', 'ok'); }
+    if (d && d.meses && (!dados.savedAt || (d.savedAt || '') > dados.savedAt)){ dados = d; if (!dados.pdf || typeof dados.pdf !== 'object') dados.pdf = {}; lsSet(LS, dados); stNuvem('Base carregada do Firebase (salva em ' + new Date(d.savedAt).toLocaleString('pt-BR') + ').', 'ok'); }
     else if (dados.savedAt && (!d || (d.savedAt || '') < dados.savedAt)) agendarNuvem();
     else if (d) stNuvem('Base em dia com o Firebase.', 'ok');
   } catch(e){ stNuvem('⚠︎ Não foi possível ler a base no Firebase: ' + ((e && e.message) || e) + ' — usando a deste navegador.', 'err'); }
@@ -622,7 +622,7 @@ async function carregarMeses(){
   if (!mesAtual) mesAtual = Object.keys(dados.meses).sort().pop() || todos[todos.length - 1] || new Date().toISOString().slice(0, 7);
   if (!todos.includes(mesAtual)) todos.push(mesAtual);
   todos.sort();
-  $('selMes').innerHTML = todos.slice().reverse().map(m => `<option value="${m}" ${m === mesAtual ? 'selected' : ''}>${mesLbl(m)}${dados.meses[m] ? ' · conferência' : ''}${dados.pdf[m] ? ' · PDF P7' : ''}${mesesBal.includes(m) ? '' : ' (sem balancete)'}</option>`).join('');
+  $('selMes').innerHTML = todos.slice().reverse().map(m => `<option value="${m}" ${m === mesAtual ? 'selected' : ''}>${mesLbl(m)}${dados.meses[m] ? ' · conferência' : ''}${(dados.pdf || {})[m] ? ' · PDF P7' : ''}${mesesBal.includes(m) ? '' : ' (sem balancete)'}</option>`).join('');
 }
 async function getBal(m){ try { return window.HubDB ? await HubDB.getMeta('balancete:' + m) : null; } catch(e){ return null; } }
 const saldoBook = c => balMes && balMes.contas && balMes.contas[c] ? r2(+balMes.contas[c].sf || 0) : NaN;
