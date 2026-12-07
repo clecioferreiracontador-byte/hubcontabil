@@ -100,6 +100,12 @@
     var t = String(nome || '').slice(0, 26), w = Math.max(220, 34 * t.length);
     return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' 90"><text x="4" y="62" font-family="Segoe UI,Calibri,Arial,sans-serif" font-size="56" font-weight="700" fill="#FFFFFF">' + esc(t) + '</text></svg>');
   }
+  /* nome da aba: o nome fantasia (ou curto); se vier todo em maiúsculas, fica só com as iniciais maiúsculas */
+  function nomeAba(n){
+    n = String(n || '').trim();
+    if (n === n.toUpperCase() && /[A-ZÀ-Ú]{2}/.test(n)) n = rotulo(n.replace(/\s+(LTDA|S\/?A|EIRELI|ME|EPP)\.?$/i, ''));
+    return n;
+  }
   function rotulo(d, c){
     var n = String(d || c).toLowerCase().replace(/\s+/g, ' ').trim(), i = 0, MIN = ['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o', 'para', 'com', 'sem', 'na', 'no', 's/'];
     return n.replace(/[a-zà-ú0-9\/]+/g, function(w){ var p = i++; if (/^(pis|cofins|icms|ipi|iss|inss|fgts|irpj|csll|cmv|cpv|ir|cs)$/.test(w)) return w.toUpperCase(); if (p > 0 && MIN.indexOf(w) >= 0) return w; return w.charAt(0).toUpperCase() + w.slice(1); });
@@ -153,6 +159,7 @@
     return {
       id: sv.id, generica: true,
       titulo: sv.titulo || sv.id, sub: sv.sub || '', rodape: sv.titulo || sv.id,
+      aba: nomeAba(sv.fantasia || sv.curto || sv.titulo || sv.id),   // nome curto da aba do navegador
       logo: sv.logo || logoTexto(sv.curto || sv.titulo || sv.id), logoAltura: 40,
       logoSeloClaro: semLogo ? true : !!sv.logoSeloClaro,
       favicon: { x0: 0, x1: semLogo ? 0.2 : 1, bg: '#0D1B2E' },

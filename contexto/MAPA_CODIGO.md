@@ -106,3 +106,6 @@ PDF do P7 (etapa 4): `linhasPdf(f)` (pdf.js, agrupa por altura e separa as linha
 
 ## conciliacao/recolher.js (v3)
 Áreas `[data-recolher]` ganham a barra “▸ título” (recolhe/abre, estado em `aud-recolher:<página>:<id>`). Se o painel tem `section#tab-processo`, um MutationObserver na classe `active` dela põe `body.fora-processo` nas outras etapas, e o CSS esconde a barra, a área e qualquer elemento com a classe `.so-processo` (botões de importar soltos na barra de cima, como em consórcios e parcelamentos): importação só no Processo mensal. Imobilizado: a caixa “Importar a planilha” fica dentro de `#tab-processo`.
+
+## empresas/generica.js — nome da aba
+`nomeAba(n)` (fantasia › curto › título; maiúsculas viram iniciais maiúsculas, sem LTDA/ME/EPP) vira `CFG.aba`; em `index.html` `document.title=(CFG.aba||CFG.titulo)+' · Hub Contábil'`.
