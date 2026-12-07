@@ -112,3 +112,6 @@ PDF do P7 (etapa 4): `linhasPdf(f)` (pdf.js, agrupa por altura e separa as linha
 
 ## index.html — logo do topo
 `.tb-logo.logo-selo` (classe posta por `CFG.logoSeloClaro`) tem `padding:5px 10px` e `border-radius` nos dois temas (no celular 3px 7px, altura 28px); `html[data-theme=light]` só acrescenta o fundo `#0F2035`. Assim a logo não muda de tamanho ao trocar o tema.
+
+## index.html — hubFavicon (auto)
+`CFG.favicon.auto` (empresas genéricas com logo): procura nas colunas da logo o 1º bloco com conteúdo seguido de um vão ≥ 4% da largura; se o bloco tem < 60% da largura e proporção entre 0,4 e 2,5, o ícone da aba usa só esse bloco (o símbolo). Senão, a logo inteira.

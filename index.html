@@ -9,7 +9,7 @@
 <script>try{if(localStorage.getItem('hubTema')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
 <script>if(window.HubEmpresa&&HubEmpresa.id!=='nhd'&&!(HubEmpresa.info&&HubEmpresa.info.dinamica))document.write('<script src="empresas/'+HubEmpresa.id+'.js?v=28"><\/script>');</script>
 <!-- empresas cadastradas pelo Hub (Área técnica › Nova empresa): configuração montada a partir do cadastro -->
-<script src="empresas/generica.js?v=2"></script>
+<script src="empresas/generica.js?v=3"></script>
 <script>/* o painel só carrega os dados depois do login (auth/hub-auth.js resolve esta promessa) */
 window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
 <script type="module" src="auth/hub-auth.js?v=17"></script>
@@ -4854,7 +4854,15 @@ function hubFavicon(){
     try{
       var W=600,H=Math.max(1,Math.round(W*(im.naturalHeight||145)/(im.naturalWidth||600)));
       var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');x.drawImage(im,0,0,W,H);
-      var a=Math.floor(F.x0*W),b=Math.ceil(F.x1*W),d=x.getImageData(a,0,b-a,H).data,top=H,bot=-1,lef=b-a,rig=-1;
+      var a=Math.floor(F.x0*W),b=Math.ceil(F.x1*W);
+      if(F.auto){   // logo com símbolo + nome: o ícone da aba fica só com o símbolo (o 1º bloco antes de um vão largo)
+        var D0=x.getImageData(0,0,W,H).data,col=[],ini=-1,fimS=-1,vao=0;
+        for(var i0=0;i0<W;i0++){var t=0;for(var j0=0;j0<H;j0++)if(D0[(j0*W+i0)*4+3]>40){t=1;break;}col.push(t);}
+        for(i0=0;i0<W;i0++){if(col[i0]){if(ini<0)ini=i0;if(vao>=W*0.04&&fimS<0){fimS=i0-vao;break;}vao=0;}else if(ini>=0)vao++;}
+        if(ini>=0&&fimS>ini&&fimS-ini<W*0.6){var tp=H,bt=-1;for(var j1=0;j1<H;j1++)for(var i1=ini;i1<fimS;i1++)if(D0[(j1*W+i1)*4+3]>40){if(j1<tp)tp=j1;if(j1>bt)bt=j1;}
+          var ar=(fimS-ini)/Math.max(1,bt-tp+1);if(ar>0.4&&ar<2.5){a=ini;b=fimS+1;}}
+      }
+      var d=x.getImageData(a,0,b-a,H).data,top=H,bot=-1,lef=b-a,rig=-1;
       for(var j=0;j<H;j++)for(var i=0;i<b-a;i++)if(d[(j*(b-a)+i)*4+3]>40){if(j<top)top=j;if(j>bot)bot=j;if(i<lef)lef=i;if(i>rig)rig=i;}
       if(bot<0)return;
       var cw=rig-lef+1,ch=bot-top+1,S=64,pad=S*(F.pad||0.16),k=Math.min((S-2*pad)/cw,(S-2*pad)/ch);

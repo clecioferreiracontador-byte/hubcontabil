@@ -162,7 +162,7 @@
       aba: nomeAba(sv.fantasia || sv.curto || sv.titulo || sv.id),   // nome curto da aba do navegador
       logo: sv.logo || logoTexto(sv.curto || sv.titulo || sv.id), logoAltura: 40,
       logoSeloClaro: semLogo ? true : !!sv.logoSeloClaro,
-      favicon: { x0: 0, x1: semLogo ? 0.2 : 1, bg: '#0D1B2E' },
+      favicon: { x0: 0, x1: semLogo ? 0.2 : 1, auto: !semLogo, bg: '#0D1B2E' },   // auto: logo com símbolo + nome › só o símbolo na aba
       // personalização posterior: LALUR, mercado/mapa de vendas e as conciliações próprias da empresa
       ocultarPaginas: ['mercado', 'mapa', 'lalur'],
       paineis: ['book'],
