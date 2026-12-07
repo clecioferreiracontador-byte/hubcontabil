@@ -27,8 +27,35 @@
   const req = r => new Promise((ok, err) => { r.onsuccess = () => ok(r.result); r.onerror = () => err(r.error); });
   const fim = t => new Promise((ok, err) => { t.oncomplete = () => ok(); t.onerror = () => err(t.error); t.onabort = () => err(t.error); });
   async function getMeta(k){ const d = await db(); return req(d.transaction('meta').objectStore('meta').get(k)); }
-  async function setMeta(k, v){ const d = await db(); const t = d.transaction('meta', 'readwrite'); t.objectStore('meta').put(v, k); return fim(t); }
-  async function delMeta(k){ const d = await db(); const t = d.transaction('meta', 'readwrite'); t.objectStore('meta').delete(k); return fim(t); }
+  async function setMeta(k, v){ const d = await db(); const t = d.transaction('meta', 'readwrite'); t.objectStore('meta').put(v, k); await fim(t); avisarBal(k); }
+  async function delMeta(k){ const d = await db(); const t = d.transaction('meta', 'readwrite'); t.objectStore('meta').delete(k); await fim(t); avisarBal(k); }
+  /* Balancete novo (importado no Book, completado pelo razão ou removido): avisa as outras telas pelo localStorage
+     (evento "storage", que chega aos painéis do Hub abertos em segundo plano e a outras abas). Cada painel da
+     Conciliação recarrega e passa a usar o balancete novo; quem quiser tratar sem recarregar registra
+     HubDB.aoMudarBalancete(fn). */
+  const KB = 'aud-hub-balancete-ver';
+  function avisarBal(k){
+    if (String(k).indexOf('balancete:') !== 0) return;
+    try { localStorage.setItem(KB, JSON.stringify({ mes: String(k).slice(10), t: Date.now() })); } catch(e){}
+  }
+  const ouvintes = [];
+  function aoMudarBalancete(fn){ if (typeof fn === 'function') ouvintes.push(fn); }
+  window.addEventListener('storage', e => {
+    if (e.key !== KB || !e.newValue || e.newValue === e.oldValue) return;
+    let x = {}; try { x = JSON.parse(e.newValue) || {}; } catch(er){}
+    if (ouvintes.length){ ouvintes.forEach(fn => { try { fn(x.mes); } catch(er){} }); return; }
+    if (!/\/conciliacao\//.test(location.pathname)) return;   // o painel principal do Hub não recarrega
+    // várias gravações seguidas (balancete + meses completados pelo razão) viram uma recarga só;
+    // trava de segurança: no máximo 3 recargas em 20 s por painel
+    clearTimeout(window.__recargaBal);
+    window.__recargaBal = setTimeout(() => {
+      const kr = 'recarga-bal:' + location.pathname + location.search, agora = Date.now(); let r = [];
+      try { r = JSON.parse(sessionStorage.getItem(kr) || '[]').filter(t => agora - t < 20000); } catch(er){}
+      if (r.length >= 3) return;
+      r.push(agora); try { sessionStorage.setItem(kr, JSON.stringify(r)); } catch(er){}
+      location.reload();
+    }, 600);
+  });
   async function metaKeys(){ const d = await db(); return req(d.transaction('meta').objectStore('meta').getAllKeys()); }
   // substitui os lançamentos dos meses/contas presentes no arquivo e grava os novos
   async function gravarRazao(linhas, saldoAnt, desc, arquivo){
@@ -102,5 +129,5 @@
     await completarComRazao(meses, info);   // tira dos balancetes as contas que só existiam nesse razão
   }
   async function limparRazao(){ const d = await db(); const t = d.transaction('lanc', 'readwrite'); t.objectStore('lanc').clear(); await fim(t); const info = await getMeta('razao'); await delMeta('razao'); if (info) await completarComRazao(Object.keys(info.agg || {}), { agg: {} }); }
-  window.HubDB = { getMeta, setMeta, delMeta, metaKeys, gravarRazao, completarComRazao, lancamentos, lancamentosConta, limparRazao, removerRazaoMeses };
+  window.HubDB = { getMeta, setMeta, delMeta, metaKeys, aoMudarBalancete, gravarRazao, completarComRazao, lancamentos, lancamentosConta, limparRazao, removerRazaoMeses };
 })();

@@ -114,7 +114,7 @@ tr.info td{color:var(--aud-gray-700)}
 td.cas{color:var(--aud-gray-500)}
 </style>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
-<script src="hub-db.js?v=5"></script>
+<script src="hub-db.js?v=6"></script>
 <script src="razao-leitor.js?v=2"></script>
 <script src="recolher.js?v=3"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-datacom-rel-v1"></script>
@@ -865,7 +865,7 @@ function exportar(){
   let et = null; if (!SEC) try { et = sessionStorage.getItem('datacom:etapa'); } catch(e){}
   abrir(et && (et === 'processo' || SECOES[et]) ? et : secs[0]);
   // os relatórios importados numa aba valem para as outras
-  window.addEventListener('storage', e => { const k = window.HubEmpresa && HubEmpresa.chave ? HubEmpresa.chave(LS) : LS; if (e.key === k) carregarD().then(atualizar); });
+  window.addEventListener('storage', e => { if (e.key === LS) carregarD().then(atualizar); });
   const area = $('impArea');
   ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); area.classList.add('arrastando'); }));
   ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || !e.relatedTarget) area.classList.remove('arrastando'); }));
