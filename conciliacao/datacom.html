@@ -259,7 +259,7 @@ const difH = v => isNaN(v) ? '—' : Math.abs(v) <= TOL ? '<span class="dok">' +
 // configuração (cfg) e a hora da última gravação (ver), que avisa as outras abas da Datacom (evento "storage").
 const IDB_K = 'datacom-rel';
 let D = { meses: {}, bal: {}, cfg: {} };
-let mes = '', BAL = null, RED = {}, BAL_ORIGEM = '', R = null;
+let mes = '', BAL = null, RED = {}, BAL_ORIGEM = '', RED_ORIGEM = '', R = null;
 const comLimite = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(undefined), ms))]);
 async function carregarD(){
   const loc = lsGet(LS, null) || {};
@@ -376,6 +376,12 @@ async function importarVarios(files){
         continue;
       }
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+      // balancete do Sankhya (Conta Contábil | Red. | Título da Conta | Saldo Ant. | Débitos | Créditos | Saldo Atual): mesmas colunas da aba Balancete do Book
+      if (rows.slice(0, 8).some(r => /^CONTA ?CONTABIL$/.test(norm(r[0])) && /^RED\b/.test(norm(r[1])) && /^SALDO AT/.test(norm(r[6])))){
+        const b = lerBalanceteBook(rows); if (!b) throw new Error('o balancete não tem contas');
+        const m = b.mes || mes; D.bal[m] = { contas: b.contas, red: b.red, arq: file.name }; ok.push('balancete de ' + mesLbl(m) + ' (' + esc(file.name) + ', com os códigos reduzidos)');
+        continue;
+      }
       // razão do Sankhya (Relatorio_RAZAO_PRINC, blocos "Conta Contábil:"): lido pelo razao-leitor.js do Hub
       if (window.HubRazaoLeitor && rows.slice(0, 400).some(r => r.some(c => /^CONTA CONTABIL:?$/.test(norm(c))))){
         if (!RELS_SEC.some(r => r.tipo === 'razcli')) throw new Error('é um razão contábil: importe-o na aba Contas a receber');
@@ -422,14 +428,23 @@ function limpar(){
 
 /* #SEC:BALANCETE */
 async function carregarBal(m){
-  BAL = null; RED = {}; BAL_ORIGEM = '';
+  BAL = null; RED = {}; BAL_ORIGEM = ''; RED_ORIGEM = '';
   try { if (window.HubDB){
     // limite de espera: fora do Hub o banco local pode não responder, e a tela segue com o balancete do Book importado aqui
     const b = await Promise.race([HubDB.getMeta('balancete:' + m), new Promise(r => setTimeout(() => r(null), 4000))]);
     if (b && b.contas && Object.keys(b.contas).length){ BAL = b.contas; RED = b.red || {}; BAL_ORIGEM = 'Book do Hub (' + (b.origem || 'balancete') + ')'; }
   } } catch(e){}
   if (!BAL && D.bal[m]){ BAL = D.bal[m].contas; RED = D.bal[m].red || {}; BAL_ORIGEM = 'aba Balancete de “' + D.bal[m].arq + '”'; }
-  if (BAL && !Object.keys(RED).length){ RED = lsGet('aud-book-red', {}) || {}; Object.keys(BAL).forEach(c => { if (BAL[c].red && !RED[c]) RED[c] = BAL[c].red; }); }
+  // códigos reduzidos: do balancete do Book do Hub; se ele não os tiver (balancete importado antes de o Book ler a coluna
+  // Red.), do balancete importado aqui no mesmo mês ou no mais recente; só por último o mapa antigo do navegador.
+  // Ficam só as contas do balancete do mês.
+  if (BAL && !Object.keys(RED).length){
+    const ms = Object.keys(D.bal).filter(k => D.bal[k].red && Object.keys(D.bal[k].red).length).sort((a, b) => (a === m ? -1 : b === m ? 1 : b.localeCompare(a)));
+    const fonte = ms.length ? D.bal[ms[0]].red : (lsGet('aud-book-red', {}) || {});
+    RED = {}; Object.keys(fonte).forEach(c => { if (BAL[c]) RED[c] = cod(fonte[c]); });
+    Object.keys(BAL).forEach(c => { if (BAL[c].red && !RED[c]) RED[c] = cod(BAL[c].red); });
+    RED_ORIGEM = ms.length ? 'balancete importado aqui (' + mesLbl(ms[0]) + ')' : Object.keys(RED).length ? 'mapa antigo guardado no navegador' : '';
+  } else if (BAL) RED_ORIGEM = 'balancete do mês';
 }
 const sf = c => BAL && BAL[c] ? r2(BAL[c].sf) : (BAL ? 0 : NaN);
 const descConta = c => BAL && BAL[c] ? BAL[c].desc : '';
@@ -698,7 +713,9 @@ function renderPagar(){
   const X = R.pagar; if (!X) return semRel('pagar');
   const nf = X.linhas.filter(x => x.grupo === 'forn' && x.contas.length);
   return origemRel(X.rel) + kpis(X.linhas, kpi('Fornecedores · relatório', fmt(X.totForn.rel)) + kpi('Fornecedores · contábil', fmt(X.totForn.ctb)) + kpi('Diferença', isNaN(X.totForn.ctb) ? '—' : difH(r2(X.totForn.ctb - X.totForn.rel)))) +
-    (!Object.keys(RED).length && BAL ? '<div class="note">O balancete de ' + mesLbl(mes) + ' não tem os códigos reduzidos (coluna “Reduzido” da aba Balancete do Book): sem eles os títulos não chegam às contas de cada fornecedor. Importe o Book da Datacom no Book do Hub ou aqui.</div>' : '') +
+    (!Object.keys(RED).length && BAL ? '<div class="note">O balancete de ' + mesLbl(mes) + ' não tem os códigos reduzidos (coluna “Red.”): sem eles os títulos não chegam às contas de cada fornecedor. Importe aqui o balancete do Sankhya do mês (ou importe-o de novo no Book do Hub).</div>' : '') +
+    (BAL && /antigo/.test(RED_ORIGEM) ? '<div class="note">O balancete de ' + mesLbl(mes) + ' do Book do Hub veio sem os códigos reduzidos e a tela está usando um mapa antigo guardado no navegador, que pode não ser o da Datacom deste mês: títulos podem cair na conta errada. Importe aqui o <b>balancete do Sankhya de ' + mesLbl(mes) + '</b> (coluna Red.) ou importe-o de novo no Book do Hub.</div>' : '') +
+    (BAL && RED_ORIGEM && !/antigo/.test(RED_ORIGEM) ? '<div class="muted small" style="margin-bottom:6px">Códigos reduzidos: ' + esc(RED_ORIGEM) + '.</div>' : '') +
     '<div class="muted small" style="margin-bottom:6px">' + nf.length + ' contas de fornecedores (' + PAG.prefForn + '*): a conta de cada título vem da coluna “Conta Red 2 (Fornecedor)”, o código reduzido do balancete.</div>' + tabela(X.linhas, 'p');
 }
 function renderConsorcios(){

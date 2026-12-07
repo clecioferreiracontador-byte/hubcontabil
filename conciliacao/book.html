@@ -550,19 +550,20 @@ function lerBalanceteProtheus(wb){
     const hi = rows.findIndex(r => { if (!r || !/^CONTA ?(CONTABIL)?$/.test(norm(r[0])) || !(/DESCRI/.test(norm(r[1])) || /DESCRI|TITULO/.test(norm(r[2])))) return false;
       return r.some(x => /^(SALDO|SD\b|DEBITO|CREDITO)/.test(norm(x))); });
     if (hi < 0) continue;
-    const contas = {};
+    const contas = {}, red = {};
     const H = rows[hi].map(norm), col = (re, d) => { const i = H.findIndex(h => re.test(h)); return i >= 0 ? i : d; };
-    const cDesc = col(/^(DESCRI|TITULO)/, 1);
+    const cDesc = col(/^(DESCRI|TITULO)/, 1), cRed = col(/^RED\b/, -1);   // código reduzido (Sankhya e Landix): usado na conciliação de fornecedores da Datacom
     const cSA = col(/^SALDO ANT/, 2), cD = col(/^DEBITO/, 3), cC = col(/^CREDITO/, 4), cSF = col(/^SALDO (ATUAL|FINAL)/, 5);
     for (let i = hi + 1; i < rows.length; i++){
       const r = rows[i]; if (!r || r[0] === null) continue;
       const conta = fmtConta(r[0]); if (!/^\d(\.\d+)*$/.test(conta)) continue;
       contas[conta] = { desc: String(r[cDesc] ?? '').trim(), sa: num(r[cSA]) || 0, d: num(r[cD]) || 0, c: num(r[cC]) || 0, sf: num(r[cSF]) || 0 };
+      if (cRed >= 0 && r[cRed] !== null && String(r[cRed]).trim() !== '') red[conta] = String(r[cRed]).trim().replace(/\.0+$/, '');
     }
     let mes = ''; const m = sn.match(/(\d{2})[._/-](\d{4})/); if (m) mes = m[2] + '-' + m[1];
     // "Período: 01/10/2026 a 31/10/2026" no cabeçalho do relatório
     if (!mes) rows.slice(0, hi).forEach(r => (r || []).forEach(c => { const p = String(c ?? '').match(/(\d{2})\/(\d{2})\/(\d{4})\s*(?:A|À|a|à)\s*\d{2}\/(\d{2})\/(\d{4})/); if (p && !mes) mes = p[5] + '-' + p[4]; }));
-    return { mes, contas, book: null };
+    return Object.keys(red).length ? { mes, contas, book: null, red } : { mes, contas, book: null };
   }
   return null;
 }
