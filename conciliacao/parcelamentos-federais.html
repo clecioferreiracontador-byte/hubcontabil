@@ -157,7 +157,7 @@ footer{display:none}
 <header class="top"><div class="wrap">
   <div class="eyebrow">Audicon Contadores · Controladoria</div>
   <h1>Conciliação de Parcelamentos Federais — RFB/PGFN x Razão</h1>
-  <p>NHD Foods · Extratos dos parcelamentos federais confrontados com os saldos contábeis (valor líquido, juros a apropriar, curto e longo prazo)</p>
+  <p><span id="parcEmp">NHD Foods</span> · Extratos dos parcelamentos federais confrontados com os saldos contábeis (valor líquido, juros a apropriar, curto e longo prazo)</p>
 </div></header>
 <nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
   <span class="brand">Parcelamentos Federais</span>
@@ -1340,12 +1340,24 @@ function gerarRelatorioPDF(){
 // ---------- conferência com a contabilidade ----------
 // Contas do balancete ligadas automaticamente aos totais dos parcelamentos federais.
 // Saldos no padrão do balancete: credor negativo (parcelamentos), devedor positivo (juros a apropriar).
-const CONTAS_PARC = [
-  { conta: '2.1.15.1012', desc: 'Parcelamentos federais CP', campo: 'curto', sinal: -1 },
-  { conta: '2.1.15.1013', desc: '(−) Juros a apropriar parcelamentos federais CP', campo: 'jurosCurto', sinal: 1 },
-  { conta: '2.2.03.1002', desc: 'Parcelamentos federais LP', campo: 'longo', sinal: -1 },
-  { conta: '2.2.03.1004', desc: '(−) Juros a apropriar parcelamentos federais LP', campo: 'jurosLongo', sinal: 1 }
-];
+// Contas de cada empresa (a NHD é o padrão). Nuvem Datacom: as mesmas 4 colunas da aba "Levant Parcelamentos Ativos" do
+// Book dela (G curto prazo, I juros CP, H longo prazo, J juros LP), com os juros na conta de atualização monetária.
+const CONTAS_PARC_EMP = {
+  nhd: [
+    { conta: '2.1.15.1012', desc: 'Parcelamentos federais CP', campo: 'curto', sinal: -1 },
+    { conta: '2.1.15.1013', desc: '(−) Juros a apropriar parcelamentos federais CP', campo: 'jurosCurto', sinal: 1 },
+    { conta: '2.2.03.1002', desc: 'Parcelamentos federais LP', campo: 'longo', sinal: -1 },
+    { conta: '2.2.03.1004', desc: '(−) Juros a apropriar parcelamentos federais LP', campo: 'jurosLongo', sinal: 1 }
+  ],
+  datacom: [
+    { conta: '2.1.1.05.02.00099', desc: 'Parcelamento de tributos federais CP', campo: 'curto', sinal: -1 },
+    { conta: '2.1.1.05.02.00080', desc: 'Atualização monetária parcelamentos CP (juros a apropriar)', campo: 'jurosCurto', sinal: 1 },
+    { conta: '2.2.1.02.02.00099', desc: 'Parcelamento de tributos federais LP', campo: 'longo', sinal: -1 },
+    { conta: '2.2.1.02.02.00080', desc: 'Atualização monetária parcelamentos LP (juros a apropriar)', campo: 'jurosLongo', sinal: 1 }
+  ]
+};
+const CONTAS_PARC = (function(){ const i = window.HubEmpresa && HubEmpresa.info; return /datacom/i.test(((i && i.id) || '') + ' ' + ((i && i.nome) || '')) ? CONTAS_PARC_EMP.datacom : CONTAS_PARC_EMP.nhd; })();
+const CP_ = k => CONTAS_PARC.find(x => x.campo === k).conta, curtoC = c => c.split('.').pop();
 const LS_SUP_HUB = 'aud-hub-suportes', FONTE_PARC = 'Parcelamentos federais';
 let balContabil = null, balMesContabil = '';
 const fimDoMes = ym => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m, 0); return ym + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -1375,8 +1387,8 @@ function renderContabil(totals){
     <td>${isNaN(l.dif) ? '<span class="tag">sem balancete</span>' : (Math.abs(l.dif) < 1 ? '<span class="tag" style="color:#1e7b34">Conciliada</span>' : '<span class="tag" style="color:#c00000">Divergente</span>')}</td></tr>`).join('');
   const liqCP = (totals.curto || 0) - (totals.jurosCurto || 0), liqLP = (totals.longo || 0) - (totals.jurosLongo || 0);
   const salLiq = (a, b) => (balContabil && balContabil.contas && balContabil.contas[a] && balContabil.contas[b]) ? -(balContabil.contas[a].sf + balContabil.contas[b].sf) : NaN;
-  document.getElementById('contFoot').innerHTML = `<tr><td colspan="2">Valor líquido CP (1012 − 1013)</td><td>${isNaN(salLiq('2.1.15.1012', '2.1.15.1013')) ? '—' : fmtBRL(salLiq('2.1.15.1012', '2.1.15.1013'))}</td><td>${fmtBRL(liqCP)}</td><td colspan="2"></td></tr>
-    <tr><td colspan="2">Valor líquido LP (1002 − 1004)</td><td>${isNaN(salLiq('2.2.03.1002', '2.2.03.1004')) ? '—' : fmtBRL(salLiq('2.2.03.1002', '2.2.03.1004'))}</td><td>${fmtBRL(liqLP)}</td><td colspan="2"></td></tr>`;
+  document.getElementById('contFoot').innerHTML = `<tr><td colspan="2">Valor líquido CP (${curtoC(CP_('curto'))} − ${curtoC(CP_('jurosCurto'))})</td><td>${isNaN(salLiq(CP_('curto'), CP_('jurosCurto'))) ? '—' : fmtBRL(salLiq(CP_('curto'), CP_('jurosCurto')))}</td><td>${fmtBRL(liqCP)}</td><td colspan="2"></td></tr>
+    <tr><td colspan="2">Valor líquido LP (${curtoC(CP_('longo'))} − ${curtoC(CP_('jurosLongo'))})</td><td>${isNaN(salLiq(CP_('longo'), CP_('jurosLongo'))) ? '—' : fmtBRL(salLiq(CP_('longo'), CP_('jurosLongo')))}</td><td>${fmtBRL(liqLP)}</td><td colspan="2"></td></tr>`;
   let info = !competencia ? 'Escolha a data-base (último dia do mês) para conferir com o balancete do mesmo mês e enviar os saldos ao Book.'
     : (!balContabil ? 'Importe no Book de conciliação o balancete ou Book de ' + MESES[+base.slice(5) - 1] + '/' + base.slice(0, 4) + ' para comparar.' : '');
   // extratos emitidos antes da data-base: o que aconteceu entre a emissão e a data-base fica de fora
@@ -1402,6 +1414,7 @@ function renderContabil(totals){
 }
 
 // ---------- init ----------
+{ const i = window.HubEmpresa && HubEmpresa.info, el = document.getElementById('parcEmp'); if (el && i && i.nome) el.textContent = i.nome; }
 if (!load() || cards.length === 0) {
   cards = [blankCard()];
 }

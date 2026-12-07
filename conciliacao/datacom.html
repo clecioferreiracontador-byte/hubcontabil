@@ -175,9 +175,11 @@ const SECOES = {
   pagar: { nome: 'Contas a pagar', fonte: 'Contas a pagar', rels: ['pagar'] },
   consorcios: { nome: 'Consórcios pagos', fonte: 'Consórcios pagos', rels: ['consorcios'] },
   emprestimos: { nome: 'Empréstimos a pagar', fonte: 'Empréstimos a pagar', rels: ['emprestimos'] },
-  faturamento: { nome: 'Faturamento', fonte: '', rels: ['recibos', 'nfse', 'cancel'] }   // contas de resultado: sem suporte
+  faturamento: { nome: 'Faturamento', fonte: '', rels: ['recibos', 'nfse', 'cancel'] },   // contas de resultado: sem suporte
+  pdd: { nome: 'PDD', fonte: 'PDD', rels: ['pdd'] },
+  viagem: { nome: 'Adiantamento de viagem', fonte: 'Adiantamento de viagem', rels: ['viagem'] }
 };
-const SEC = (location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento)\b/) || [])[1] || '';
+const SEC = (location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento|pdd|viagem)\b/) || [])[1] || '';
 const FONTES = Object.values(SECOES).map(s => s.fonte).filter(Boolean);
 // relatórios do Sankhya: tipo, nome e como reconhecer pelo título da 1ª linha
 const RELS = [
@@ -190,7 +192,10 @@ const RELS = [
   { tipo: 'consorcios', nome: '1367 · Parcelas Pagas Consórcios', re: /^1367\b|PARCELAS PAGAS CONSORCIO/ },
   { tipo: 'emprestimos', nome: '1368 · Empréstimos a Pagar', re: /^1368\b|EMPRESTIMOS A PAGAR/ },
   // razão da conta Clientes (Sankhya, "Lançamentos Contábeis"): usado só para explicar a diferença nota a nota
-  { tipo: 'razcli', nome: 'Lançamentos Contábeis · razão de Clientes', re: /^LANCAMENTOS CONTABEIS/ }
+  { tipo: 'razcli', nome: 'Lançamentos Contábeis · razão de Clientes', re: /^LANCAMENTOS CONTABEIS/ },
+  // planilhas sem título: reconhecidas pelo cabeçalho (lerPlanilhaControle)
+  { tipo: 'pdd', nome: 'Empresas em PDD (planilha de controle)', re: /(?!)/ },
+  { tipo: 'viagem', nome: 'Adiantamentos exportados (Expresso)', re: /(?!)/ }
 ];
 const NOME_REL = Object.fromEntries(RELS.map(r => [r.tipo, r.nome]));
 // relatórios desta aba: no Hub cada aba importa só os dela (sem ?sec=, todos)
@@ -202,8 +207,12 @@ const COLS = {
   nat: /^COD\.? ?NATUREZA/, natDesc: /^DESCRICAO DA NATUREZA/, top: /^COD\.? ?(TIPO OPERACAO|TOP)\b/, topDesc: /^DESCRICAO (DA )?TOP/,
   desdob: /^VLR\.? ?DESDOB/, juro: /^VLR\.? ?JURO/, venc: /^DT\.? ?VENCTO/, baixa: /^DT\.? ?BAIXA/, vbaixa: /^VLR\.? ?BAIXA/,
   red: /^CONTA RED/, hist: /^HISTORICO/, prazo: /^PRAZO/, vnota: /^VALOR DA NOTA/, bruto: /^VALOR BRUTO/,
-  conta: /^CONTA$/, sbanco: /^SALDO BANCO$/, sreal: /^SALDO REAL$/, banco: /^BANCO$/, nufin: /^NRO\.? ?FINANCEIRO/
+  conta: /^CONTA$/, sbanco: /^SALDO BANCO$/, sreal: /^SALDO REAL$/, banco: /^BANCO$/, nufin: /^NRO\.? ?FINANCEIRO/,
+  // impostos das NFEs de serviços (1363): na linha da nota, uma vez por nota
+  iss: /^VALOR DO ISS$/, issRet: /^VALOR DO ISS RETIDO/, pisRet: /^VALOR DO PIS RETIDO/, cofRet: /^VALOR DO COFINS RETIDO/,
+  irrf: /^VALOR IRRF/, irRet: /^VALOR DO IR RETIDO/, csllRet: /^VALOR DO CSLL RETIDO/
 };
+const IMP_NF = [['iss', 'ISS'], ['issRet', 'ISS retido'], ['pisRet', 'PIS retido'], ['cofRet', 'COFINS retido'], ['irrf', 'IRRF'], ['irRet', 'IR retido'], ['csllRet', 'CSLL retido']];
 // Saldos Contas: código da conta no Sankhya -> conta contábil e saldo usado (fórmulas da aba "Sd Banc" do Book)
 const BANCOS_PAD = {
   '17': { conta: '1.1.1.02.01.00001', campo: 'banco' },
@@ -220,7 +229,10 @@ const PAG = { prefForn: '2.1.1.03.01.', adtoCli: '2.1.1.04.01.00001', duplDesc: 
   natAdtoCli: ['2001002003', '2008001004'], natDuplDesc: ['2005001002'], natFora: ['2004006001', '2004006002'] };
 const CONS = { conta: '1.2.1.01.02.00001', ajuste: 9620 };
 const EMP = { cp: '2.1.1.05.01.00008', lp: '2.2.1.02.01.00003', jurCp: '2.1.1.05.01.00002', jurLp: '2.2.1.02.01.00002' };
-const FAT = { locacao: '3.1.1.01.02.00001', servicos: '3.1.1.01.01.00001', cancel: '3.1.1.02.01.00002' };
+// PDD: a conta redutora = −(soma do Valor Líquido dos títulos da planilha "Empresas em PDD"), como a aba Controle PDD do Book
+// Adiantamento de viagem: a conta = soma do Saldo Remanescente do relatório da Expresso (aba Adto de Viagem do Book)
+const PDD = { conta: '1.1.2.01.01.00002' }, VIAGEM = { conta: '1.1.2.03.01.00004' };
+const FAT = { locacao: '3.1.1.01.02.00001', servicos: '3.1.1.01.01.', iss: '3.1.1.02.02.00003', cancel: '3.1.1.02.01.00002' };   // servicos: o grupo inteiro
 /* #FIM:CONFIG */
 
 /* #SEC:UTIL */
@@ -298,7 +310,7 @@ function lerRelatorio(rows, tipo){
   const H = rows[hi].map(norm), col = {};
   H.forEach((h, i) => { for (const k of Object.keys(COLS)) if (col[k] === undefined && h && COLS[k].test(h)) col[k] = i; });
   const g = (r, k) => col[k] === undefined ? null : r[col[k]];
-  const linhas = [];
+  const linhas = [], vistas = new Set();
   rows.slice(hi + 1).forEach(r => {
     if (tipo === 'bancos'){
       const c = String(g(r, 'conta') ?? '').trim(), m = c.match(/^(\d+)\s*-\s*(.*)$/);
@@ -310,7 +322,12 @@ function lerRelatorio(rows, tipo){
     if (!parc && !nota) return;   // linha de total ou em branco
     const L = { parc, nota, data: isoData(g(r, tipo === 'recibos' || tipo === 'nfse' || tipo === 'cancel' ? 'fat' : 'data')) || isoData(g(r, 'data')) };
     if (tipo === 'recibos' || tipo === 'cancel' || tipo === 'nfse'){
-      L.vnota = r2(num(g(r, 'vnota'))); if (tipo === 'nfse') L.bruto = r2(num(g(r, 'bruto')));
+      L.vnota = r2(num(g(r, 'vnota')));
+      if (tipo === 'nfse'){
+        L.bruto = r2(num(g(r, 'bruto'))); IMP_NF.forEach(([k]) => { const v = r2(num(g(r, k))); if (v) L[k] = v; });
+        // o Sankhya repete linhas idênticas de algumas notas: ficam marcadas e fora das somas
+        const s = JSON.stringify(r); if (vistas.has(s)) L.dup = true; else vistas.add(s);
+      }
       L.top = cod(g(r, 'top')); L.topDesc = String(g(r, 'topDesc') ?? '').trim();
     } else {
       Object.assign(L, { nat: cod(g(r, 'nat')), natDesc: String(g(r, 'natDesc') ?? '').trim(), top: cod(g(r, 'top')), topDesc: String(g(r, 'topDesc') ?? '').trim(),
@@ -358,6 +375,35 @@ function guardarRazCli(lin, arq, emissao, ok){
   const pm = {}; lin.forEach(l => (pm[l.data.slice(0, 7)] = pm[l.data.slice(0, 7)] || []).push(l));
   Object.keys(pm).sort().forEach(m => { (D.meses[m] = D.meses[m] || {}).razcli = { arq, emissao, em: new Date().toISOString(), linhas: pm[m] }; ok.push('razão de Clientes de ' + mesLbl(m) + ': ' + pm[m].length + ' lançamentos'); });
 }
+// PDD ("Empresas em PDD": Dt. Negociação | Provisão | Nome Parceiro | ... | Valor Líquido | ...) e adiantamentos da Expresso
+// (# Adiantamento | Status | Usuário | Moeda | Valor | Saldo Remanescente | ...). Na PDD valem os títulos do bloco de cima, até
+// a 1ª linha sem parceiro (a linha de total da planilha); linhas com parceiro abaixo do total ficam à parte, como no Book.
+function lerPlanilhaControle(rows){
+  for (let hi = 0; hi < Math.min(rows.length, 6); hi++){
+    const H = (rows[hi] || []).map(norm), c = re => H.findIndex(h => re.test(h));
+    if (c(/^SALDO REMANESCENTE/) >= 0 && c(/ADIANTAMENTO/) >= 0){
+      const k = { num: c(/ADIANTAMENTO/), st: c(/^STATUS/), us: c(/^USUARIO/), v: c(/^VALOR$/), s: c(/^SALDO REMANESCENTE/), d: c(/^DATA/), t: c(/^TIPO/), rel: c(/^RELATORIO/), cr: c(/^CENTRO DE RESULTADO/) };
+      const linhas = rows.slice(hi + 1).filter(r => r && String(r[k.num] ?? '').trim() && !isNaN(+String(r[k.num]).trim())).map(r => ({
+        num: cod(r[k.num]), status: String(r[k.st] ?? '').trim(), parc: String(r[k.us] ?? '').trim(), valor: r2(num(r[k.v])), saldo: r2(num(r[k.s])),
+        data: isoData(r[k.d]), tipo: String(r[k.t] ?? '').trim(), rel: k.rel >= 0 ? cod(r[k.rel]) : '', cr: k.cr >= 0 ? String(r[k.cr] ?? '').trim() : '' }));
+      return { tipo: 'viagem', linhas };
+    }
+    if (c(/^VALOR LIQUIDO/) >= 0 && c(/^PROVISAO/) >= 0 && c(/^NOME PARCEIRO/) >= 0){
+      const k = { dn: c(/^DT\.? ?NEGOC/), parc: c(/^NOME PARCEIRO/), venc: c(/^DT\.? ?VENC/), bx: c(/^DATA BAIXA/), des: c(/^VLR DO DESDOB/), vb: c(/^VLR BAIXA/), liq: c(/^VALOR LIQUIDO/),
+        nota: c(/^NRO NOTA/), un: c(/^NRO UNICO/), nat: c(/^DESCRICAO \(?NATUREZA/), hist: c(/^HISTORICO/), ref: c(/^MES DE REF/) };
+      const lin = r => ({ data: isoData(r[k.dn]), parc: String(r[k.parc] ?? '').trim(), venc: isoData(r[k.venc]), baixa: isoData(r[k.bx]), desdob: r2(num(r[k.des])), vbaixa: r2(num(r[k.vb])),
+        liq: r2(num(r[k.liq])), nota: cod(r[k.nota]), nunico: cod(r[k.un]), nat: String(r[k.nat] ?? '').trim(), hist: String(r[k.hist] ?? '').trim(), ref: String(r[k.ref] ?? '').trim() });
+      const linhas = [], fora = []; let i = hi + 1;
+      for (; i < rows.length && rows[i] && String(rows[i][k.parc] ?? '').trim(); i++) linhas.push(lin(rows[i]));
+      let sa = NaN;
+      for (; i < rows.length; i++){ const r = rows[i] || [], p = String(r[k.parc] ?? '').trim(); if (!p) continue;
+        if (/^SALDO ANTERIOR/i.test(norm(p))){ const v = r.find((x, j) => j > k.parc && ehNum(x)); if (v !== undefined) sa = r2(v); }
+        else if (!/^SALDO/i.test(norm(p)) && ehNum(r[k.liq])) fora.push(lin(r)); }
+      return { tipo: 'pdd', linhas, extra: { fora, sa } };
+    }
+  }
+  return null;
+}
 const mesAnterior = m => { const y = +m.slice(0, 4), mm = +m.slice(5, 7); return mm === 1 ? (y - 1) + '-12' : y + '-' + String(mm - 1).padStart(2, '0'); };
 // mês sugerido quando o Book do Hub ainda não tem mês: o anterior ao da emissão do relatório
 function mesDaEmissao(emissao){ if (!emissao) return ''; const y = +emissao.slice(0, 4), m = +emissao.slice(5, 7); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); }
@@ -376,6 +422,14 @@ async function importarVarios(files){
         continue;
       }
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+      // planilhas de controle (PDD, adiantamentos da Expresso): sem título, reconhecidas pelo cabeçalho
+      const pc = lerPlanilhaControle(rows);
+      if (pc){
+        if (!RELS_SEC.some(r => r.tipo === pc.tipo)) throw new Error('é a planilha ' + NOME_REL[pc.tipo] + ': importe-a na aba ' + SECOES[secDoRel(pc.tipo)].nome);
+        (D.meses[mes] = D.meses[mes] || {})[pc.tipo] = { arq: file.name, emissao: '', em: new Date().toISOString(), linhas: pc.linhas, extra: pc.extra || null };
+        ok.push(NOME_REL[pc.tipo] + ': ' + pc.linhas.length + ' linhas');
+        continue;
+      }
       // balancete do Sankhya (Conta Contábil | Red. | Título da Conta | Saldo Ant. | Débitos | Créditos | Saldo Atual): mesmas colunas da aba Balancete do Book
       if (rows.slice(0, 8).some(r => /^CONTA ?CONTABIL$/.test(norm(r[0])) && /^RED\b/.test(norm(r[1])) && /^SALDO AT/.test(norm(r[6])))){
         const b = lerBalanceteBook(rows); if (!b) throw new Error('o balancete não tem contas');
@@ -587,12 +641,47 @@ function calcFaturamento(){
   const it = (L, f) => L.map(x => ({ data: x.data, parc: x.parc, nota: x.nota, top: x.top ? x.top + (x.topDesc ? ' · ' + x.topDesc : '') : '', valor: f(x) }));
   const L = [];
   if (rc) L.push(linha({ sec: 'faturamento', contas: FAT.locacao, nome: 'Receita de locação · créditos do mês', esperado: soma(rc.linhas, x => x.vnota), ctb: mov(FAT.locacao, 'c'), itens: it(rc.linhas, x => x.vnota), detalhe: 'Recibos de locação (1362): Valor da Nota' }));
-  if (nf){ const N = nf.linhas.filter(x => x.bruto); L.push(linha({ sec: 'faturamento', contas: FAT.servicos, nome: 'Receita de serviços · créditos − débitos do mês', esperado: soma(N, x => x.bruto), ctb: mov(FAT.servicos, 'cd'), itens: it(N, x => x.bruto), detalhe: 'NFEs de serviços (1363): Valor Bruto (1ª linha de cada nota)' })); }
+  let notas = null, dups = 0;
+  if (nf){
+    // NFEs de serviços (1363): uma linha por item da nota. Valor Bruto = soma dos itens (sem as linhas repetidas);
+    // Valor da Nota e impostos se repetem nas linhas da nota: contam uma vez só.
+    const por = {};
+    nf.linhas.forEach(x => {
+      if (x.dup){ dups++; return; }
+      const o = por[x.nota] = por[x.nota] || { nota: x.nota, data: x.data, parc: x.parc, top: x.top, topDesc: x.topDesc, linhas: 0, bruto: 0, vnota: 0 };
+      o.linhas++; o.bruto = r2(o.bruto + (x.bruto || 0)); o.vnota = Math.max(o.vnota, x.vnota || 0);
+      IMP_NF.forEach(([k]) => { if (x[k]) o[k] = Math.max(o[k] || 0, x[k]); });
+    });
+    notas = Object.values(por).sort((a, b) => (+a.nota || 0) - (+b.nota || 0));
+    const grupo = BAL ? Object.keys(BAL).filter(c => c.indexOf(FAT.servicos) === 0 && ehAnal(c)) : [];
+    L.push(linha({ sec: 'faturamento', contas: grupo.length ? grupo : [FAT.servicos.replace(/\.$/, '')], nome: 'Receita de serviços (grupo ' + FAT.servicos.replace(/\.$/, '') + ') · créditos − débitos do mês', esperado: soma(notas, o => o.bruto),
+      ctb: BAL ? soma(grupo, c => mov(c, 'cd')) : NaN, itens: it(notas, o => o.bruto), detalhe: 'NFEs de serviços (1363): Valor Bruto de cada nota (soma dos itens, ' + notas.length + ' notas' + (dups ? ', sem ' + dups + ' linha(s) repetida(s)' : '') + ') × todas as contas do grupo ' + FAT.servicos.replace(/\.$/, '') }));
+    if (notas.some(o => o.iss) || (BAL && BAL[FAT.iss] && BAL[FAT.iss].d))
+      L.push(linha({ sec: 'faturamento', contas: FAT.iss, nome: 'ISS sobre serviços · débitos do mês', esperado: soma(notas, o => o.iss || 0), ctb: mov(FAT.iss, 'd'), itens: it(notas.filter(o => o.iss), o => o.iss), detalhe: 'NFEs de serviços (1363): Valor do ISS, uma vez por nota' }));
+  }
   if (ca) L.push(linha({ sec: 'faturamento', contas: FAT.cancel, nome: 'Cancelamentos de recibos · débitos do mês', esperado: soma(ca.linhas, x => x.vnota), ctb: mov(FAT.cancel, 'd'), itens: it(ca.linhas, x => x.vnota), detalhe: 'Cancelamento de recibos (1364): Valor da Nota' }));
-  return { linhas: L, rc, nf, ca };
+  return { linhas: L, rc, nf, ca, notas, dups };
+}
+// data de inclusão no PDD escrita no histórico ("INCLUÍDO EM PDD 24/11/2026", "COLOCADO EM PDD 22/12/2025")
+const dataPdd = h => { const m = norm(h).match(/(?:INCLU\w*|COLOCAD\w*)\s+(?:EM|NO|NA)\s+(?:PDD|PCLD)\s*(?:EM\s*)?(\d{2}\/\d{2}\/\d{4})/); return m ? isoData(m[1]) : ''; };
+function calcPdd(){
+  const rel = relMes(mes, 'pdd'); if (!rel) return null;
+  const tot = soma(rel.linhas, x => x.liq), novos = rel.linhas.filter(x => dataPdd(x.hist).slice(0, 7) === mes);
+  const L = [linha({ sec: 'pdd', contas: PDD.conta, nome: '( - ) PCLD · perda estimada com clientes', esperado: -tot,
+    itens: rel.linhas.map(x => ({ data: x.data, venc: x.venc, parc: x.parc, nota: x.nota, nat: x.nat, hist: x.hist, valor: -x.liq })),
+    detalhe: 'Planilha Empresas em PDD: soma do Valor Líquido dos ' + rel.linhas.length + ' títulos (aba Controle PDD do Book)' })];
+  return { linhas: L, rel, tot, novos, sa: rel.extra ? rel.extra.sa : NaN, fora: rel.extra ? rel.extra.fora || [] : [] };
+}
+function calcViagem(){
+  const rel = relMes(mes, 'viagem'); if (!rel) return null;
+  const tot = soma(rel.linhas, x => x.saldo);
+  const L = [linha({ sec: 'viagem', contas: VIAGEM.conta, nome: 'Adiantamento de viagem', esperado: tot,
+    itens: rel.linhas.filter(x => x.saldo).map(x => ({ data: x.data, parc: x.parc, nota: '#' + x.num, hist: x.status + (x.valor ? ' · valor ' + fmt(x.valor) : '') + (x.rel ? ' · relatório ' + x.rel : '') + (x.cr ? ' · ' + x.cr : ''), valor: x.saldo })),
+    detalhe: 'Adiantamentos exportados da Expresso: soma do Saldo Remanescente (aba Adto de Viagem do Book)' })];
+  return { linhas: L, rel, tot };
 }
 function calcular(){
-  return { bancos: calcBancos(), receber: calcReceber(), pagar: calcPagar(), consorcios: calcConsorcios(), emprestimos: calcEmprestimos(), faturamento: calcFaturamento() };
+  return { bancos: calcBancos(), receber: calcReceber(), pagar: calcPagar(), consorcios: calcConsorcios(), emprestimos: calcEmprestimos(), faturamento: calcFaturamento(), pdd: calcPdd(), viagem: calcViagem() };
 }
 /* #FIM:CALCULO */
 
@@ -735,14 +824,43 @@ function renderEmprestimos(){
     '<h3>Por contrato</h3><div class="tscroll"><table><thead><tr><th class="left">Parceiro · nota</th><th>Parcelas</th><th>Curto prazo</th><th>Longo prazo</th><th>Juros</th><th>Total</th></tr></thead><tbody>' +
     X.contratos.map(c => '<tr><td class="wrap">' + esc(c.parc) + '</td><td>' + c.n + '</td><td>' + fmt(c.cp) + '</td><td>' + fmt(c.lp) + '</td><td>' + fmt(c.juro) + '</td><td>' + fmt(r2(c.cp + c.lp)) + '</td></tr>').join('') + '</tbody></table></div>';
 }
+// NFEs de serviços por nota: bruto (itens somados), impostos e valor da nota uma vez por nota
+function notasServH(X){
+  if (!X.notas || !X.notas.length) return '';
+  const imps = IMP_NF.filter(([k]) => X.notas.some(o => o[k]));
+  const antigo = !X.nf.linhas.some(x => IMP_NF.some(([k]) => x[k]));
+  let h = '<h3>NFEs de serviços por nota</h3><div class="muted small" style="margin-bottom:6px">O 1363 traz uma linha por item da nota: o Valor Bruto vem repartido entre as linhas e é somado; o Valor da Nota e os impostos se repetem e contam uma vez por nota.' + (X.dups ? ' <b>' + X.dups + ' linha(s) idênticas repetidas</b> no relatório ficaram de fora.' : '') + '</div>';
+  if (antigo) h += '<div class="note">Os impostos das notas não foram lidos (relatório importado numa versão anterior desta tela): importe de novo o 1363 de ' + mesLbl(mes) + '.</div>';
+  h += '<div class="tscroll"><table><thead><tr><th class="left">Nota</th><th class="left">Data</th><th class="left">Parceiro</th><th>Linhas</th><th>Valor bruto</th>' + imps.map(([, n]) => '<th>' + n + '</th>').join('') + '<th>Valor da nota</th></tr></thead><tbody>' +
+    X.notas.map(o => '<tr><td class="left">' + esc(o.nota) + '</td><td class="left">' + br(o.data) + '</td><td class="wrap">' + esc(o.parc) + '</td><td>' + o.linhas + '</td><td>' + fmt(o.bruto) + '</td>' + imps.map(([k]) => '<td>' + (o[k] ? fmt(o[k]) : '') + '</td>').join('') + '<td>' + fmt(o.vnota) + '</td></tr>').join('') +
+    '</tbody><tfoot><tr><td class="left" colspan="4">' + X.notas.length + ' nota(s)</td><td>' + fmt(soma(X.notas, o => o.bruto)) + '</td>' + imps.map(([k]) => '<td>' + fmt(soma(X.notas, o => o[k] || 0)) + '</td>').join('') + '<td>' + fmt(soma(X.notas, o => o.vnota)) + '</td></tr></tfoot></table></div>';
+  return h;
+}
 function renderFaturamento(){
   const X = R.faturamento; if (!X) return semRel('faturamento');
   const falta = SECOES.faturamento.rels.filter(t => !relMes(mes, t));
-  return [X.rc, X.nf, X.ca].filter(Boolean).map(origemRel).join('') + kpis(X.linhas) + tabela(X.linhas, 'f', 'Relatório') +
+  return [X.rc, X.nf, X.ca].filter(Boolean).map(origemRel).join('') + kpis(X.linhas) + tabela(X.linhas, 'f', 'Relatório') + notasServH(X) +
     (falta.length ? '<div class="note">Sem ' + falta.map(t => esc(NOME_REL[t])).join(', ') + ' de ' + mesLbl(mes) + '.</div>' : '') +
     '<div class="note info">Contas de resultado: a conferência é do movimento do mês (créditos ou débitos do balancete) e não vai ao Book como suporte.</div>';
 }
-const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPagar, consorcios: renderConsorcios, emprestimos: renderEmprestimos, faturamento: renderFaturamento };
+function renderPdd(){
+  const X = R.pdd; if (!X) return semRel('pdd');
+  const L = X.linhas[0], mov = isNaN(X.sa) ? NaN : r2(X.tot - X.sa);
+  return origemRel(X.rel) + kpis(X.linhas, kpi('Títulos em PDD', X.rel.linhas.length) + kpi('Total da planilha', fmt(X.tot)) + (isNaN(X.sa) ? '' : kpi('Saldo anterior da planilha', fmt(X.sa)))) + tabela(X.linhas, 'd', 'Planilha') +
+    (X.novos.length ? '<h3>Incluídos no PDD em ' + mesLbl(mes) + '</h3><div class="muted small" style="margin-bottom:6px">Pela data escrita no histórico (“incluído em PDD dd/mm/aaaa”).</div>' + itensH(X.novos.map(x => ({ data: x.data, venc: x.venc, parc: x.parc, nota: x.nota, hist: x.hist, valor: x.liq }))) : '') +
+    (!isNaN(mov) && Math.abs(mov) >= 0.005 ? '<div class="note info">A planilha passou de ' + fmt(X.sa) + ' (saldo anterior) para ' + fmt(X.tot) + ': ' + fmt(mov) + ' no período' + (X.novos.length ? ', ' + fmt(soma(X.novos, x => x.liq)) + ' em títulos incluídos em ' + mesLbl(mes) : '') + '.</div>' : '') +
+    (X.fora.length ? '<div class="note">' + X.fora.length + ' título(s) abaixo da linha de total da planilha ficaram fora da soma, como no Book: ' + X.fora.map(x => esc(x.parc) + ' (' + fmt(x.liq) + ')').join('; ') + '.</div>' : '') +
+    (L && L.st === 'bad' ? '<div class="note">Se a planilha está certa, falta contabilizar ' + fmt(-L.dif) + ' de PCLD (débito em perdas estimadas, crédito na conta ' + PDD.conta + ').</div>' : '');
+}
+function renderViagem(){
+  const X = R.viagem; if (!X) return semRel('viagem');
+  const porSt = {}; X.rel.linhas.forEach(x => { const s = x.status || 'sem status'; porSt[s] = r2((porSt[s] || 0) + x.saldo); });
+  return origemRel(X.rel) + kpis(X.linhas, kpi('Adiantamentos', X.rel.linhas.length) + kpi('Saldo remanescente', fmt(X.tot))) + tabela(X.linhas, 'v', 'Expresso') +
+    '<h3>Por status</h3><div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Status</th><th>Saldo remanescente</th></tr></thead><tbody>' +
+    Object.keys(porSt).sort().map(s => '<tr><td class="left">' + esc(s) + '</td><td>' + fmt(porSt[s]) + '</td></tr>').join('') + '</tbody></table></div>' +
+    (X.rel.linhas.some(x => x.data && x.data < (+mes.slice(0, 4) - 1) + mes.slice(4)) ? '<div class="note">Há adiantamento com mais de um ano em aberto: ' + X.rel.linhas.filter(x => x.data && x.data < (+mes.slice(0, 4) - 1) + mes.slice(4)).map(x => '#' + esc(x.num) + ' ' + esc(x.parc) + ' (' + br(x.data) + ', ' + esc(x.status) + ', ' + fmt(x.saldo) + ')').join('; ') + '. Confira se ele está na contabilidade.</div>' : '');
+}
+const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPagar, consorcios: renderConsorcios, emprestimos: renderEmprestimos, faturamento: renderFaturamento, pdd: renderPdd, viagem: renderViagem };
 function renderStatusRel(){
   const M = D.meses[mes] || {};
   $('relStatus').innerHTML = '<div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Relatório</th><th class="left">Arquivo</th><th class="left">Emissão</th><th>Linhas</th><th class="left">Aba</th></tr></thead><tbody>' +
@@ -805,9 +923,15 @@ const PROC = {
   emprestimos: { passo: 'Emitir o relatório <b>1368 - Empréstimos a Pagar</b> com as parcelas em aberto no último dia do mês.',
     regras: [['E1', 'Empréstimos (2.1.1.05.01.00008 + 2.2.1.02.01.00003) = −soma de Vlr. Desdob. + Vlr. Juro, conferidos pelo total. Se o total fechar, cada conta vai ao Book com o próprio saldo.'],
       ['E2', 'A coluna Prazo CP_LP do relatório não segue a separação da contabilidade (12 parcelas fixas no curto prazo): fica só como informação. Juros a transcorrer vêm da tabela Price do Book.']] },
+  pdd: { passo: 'Atualizar a planilha <b>Empresas em PDD</b> (títulos em perda estimada, com a coluna Valor Líquido) até o fim do mês.',
+    regras: [['D1', '( - ) PCLD (' + PDD.conta + ') = −soma do Valor Líquido dos títulos da planilha (o bloco de cima, até a linha de total), como a aba Controle PDD do Book.'],
+      ['D2', 'Títulos incluídos no mês são os que têm no histórico “incluído em PDD dd/mm/aaaa” com data do mês; linhas abaixo da linha de total ficam fora da soma.']] },
+  viagem: { passo: 'Exportar da <b>Expresso</b> os adiantamentos em aberto no último dia do mês (adiantamentos-exportados.xlsx).',
+    regras: [['V1', 'Adiantamento de viagem (' + VIAGEM.conta + ') = soma do Saldo Remanescente dos adiantamentos exportados, como a aba Adto de Viagem - Saldo Expresso do Book.']] },
   faturamento: { passo: 'Emitir os relatórios <b>1362 - Recibos de Locação</b>, <b>1363 - NFEs Serviços</b> e <b>1364 - Cancelamento de Recibos</b> do mês.',
     regras: [['F1', 'Receita de locação (3.1.1.01.02.00001): créditos do mês = soma do Valor da Nota dos recibos (1362).'],
-      ['F2', 'Receita de serviços (3.1.1.01.01.00001): créditos − débitos do mês = soma do Valor Bruto das NFEs (1363), contando a 1ª linha de cada nota.'],
+      ['F2', 'Receita de serviços (grupo 3.1.1.01.01, todas as contas): créditos − débitos do mês = soma do Valor Bruto das NFEs (1363). O 1363 traz uma linha por item: o bruto dos itens é somado, linhas idênticas repetidas ficam de fora, e o Valor da Nota e os impostos contam uma vez por nota.'],
+      ['F2b', 'ISS (3.1.1.02.02.00003): débitos do mês = soma do Valor do ISS das NFEs (1363), uma vez por nota.'],
       ['F3', 'Cancelamentos (3.1.1.02.01.00002): débitos do mês = soma do Valor da Nota dos cancelamentos (1364).']] }
 };
 function montarProcesso(){
