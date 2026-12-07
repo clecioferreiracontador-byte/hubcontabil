@@ -461,8 +461,8 @@ function isoData(v){
   const m = String(v ?? '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
 }
 function fmtConta(c){ const d = String(c ?? '').replace(/\D/g, ''); if (d.length === 8 && /^\d+$/.test(String(c).trim())) return d[0] + '.' + d[1] + '.' + d.slice(2, 4) + '.' + d.slice(4); return String(c ?? '').trim(); }
-// conta analítica: NHD 1.1.01.1001 · Landix 1.1.1.01.00001
-const ehAnalitica = c => /^\d\.\d\.\d{2}\.\d{4}$/.test(c) || /^\d\.\d\.\d\.\d{2}\.\d{5}$/.test(c);
+// conta analítica: NHD 1.1.01.1001 · Landix 1.1.1.01.00001 · Sankhya (Datacom) 1.1.1.02.01.00001 (último nível com 5 dígitos)
+const ehAnalitica = c => /^\d\.\d\.\d{2}\.\d{4}$/.test(c) || /^\d(\.\d+){2,}\.\d{5}$/.test(c);
 const ehPatrimonial = c => /^[12]\./.test(c) || c === '1' || c === '2';
 const ehResultado = c => /^[3-9]/.test(c); // 3 resultado, 4 apuração: aparecem no Book só para consulta
 
@@ -530,10 +530,14 @@ function lerBook(wb){
   return { mes, contas, book, red, empresa };
 }
 function lerBalanceteProtheus(wb){
-  for (const sn of wb.SheetNames){
+  // a aba "Balancete" primeiro; outras abas com "Conta Contábil | Descrição" (ex.: ajustes da Datacom) não são balancete:
+  // o cabeçalho precisa ter colunas de saldo ou de débito/crédito
+  const ordem = wb.SheetNames.filter(s => /^BALANCETE/.test(norm(s))).concat(wb.SheetNames.filter(s => !/^BALANCETE/.test(norm(s))));
+  for (const sn of ordem){
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null });
-    // NHD: Conta | Descrição | ... · Landix: Conta Contábil | Red. | Título da Conta | ...
-    const hi = rows.findIndex(r => r && /^CONTA( CONTABIL)?$/.test(norm(r[0])) && (/DESCRI/.test(norm(r[1])) || /DESCRI|TITULO/.test(norm(r[2]))));
+    // NHD: Conta | Descrição | ... · Landix: Conta Contábil | Red. | Título da Conta | ... · Sankhya: ContaContabil | Red. | Título da Conta | ...
+    const hi = rows.findIndex(r => { if (!r || !/^CONTA ?(CONTABIL)?$/.test(norm(r[0])) || !(/DESCRI/.test(norm(r[1])) || /DESCRI|TITULO/.test(norm(r[2])))) return false;
+      return r.some(x => /^(SALDO|SD\b|DEBITO|CREDITO)/.test(norm(x))); });
     if (hi < 0) continue;
     const contas = {};
     const H = rows[hi].map(norm), col = (re, d) => { const i = H.findIndex(h => re.test(h)); return i >= 0 ? i : d; };
@@ -912,16 +916,19 @@ function renderBook(){
   if ($('kpis')) $('kpis').innerHTML = KPIS_HTML;
   const vis = anal.filter(l => (!fg || (fg === '12' ? !l.res : l.conta.indexOf(fg) === 0)) && (!fs || (fs === 'atencao' ? !!l.alerta : l.st === fs)) && (!so || l.st !== 'zero' || l.alerta)
     && (!fb || norm(l.conta + ' ' + l.c.desc + ' ' + l.obs).indexOf(fb) >= 0));
-  let h = '', grpAtual = '', grp1 = '', grp0 = '', grp4 = '';
+  let h = '', grpAtual = '', grp1 = '', grp0 = '', grp4 = '', grpVistos = new Set();
   const TM = totaisMatriz(bal);
   const linhaMatriz = (g, extra) => { const s = TM[g]; return s ? `<tr class="grp0"><td>${g}</td><td><div class="dsc">${esc(s.desc)}</div></td><td>${fmt(s.sa)}</td><td>${fmt(s.d)}</td><td>${fmt(s.c)}</td><td>${fmt(s.sf)}</td><td colspan="5">${extra || ''}</td></tr>` : ''; };
   vis.forEach(l => {
-    const g0 = l.conta.charAt(0), g1 = l.conta.slice(0, 3), g = l.conta.slice(0, 6), g4 = l.conta.slice(0, 8);
+    // grupos pelos níveis da conta (NHD 1.1.01.1001 › 1 · 1.1 · 1.1.01 · 1.1.01.1; Landix/Sankhya 1.1.1.02.01.00001 › 1 · 1.1 · 1.1.1 · 1.1.1.02 · 1.1.1.02.01)
+    const sg = l.conta.split('.'), nhd = /^\d\.\d\.\d{2}\.\d{4}$/.test(l.conta);
+    const g0 = sg[0], g1 = sg.slice(0, 2).join('.'), g = sg.slice(0, 3).join('.'), g4 = nhd ? l.conta.slice(0, 8) : '';
     if (g0 !== grp0){ grp0 = g0; const t = TM[g0], rm = t ? r2(t.c - t.d) : 0; h += linhaMatriz(g0, g0 === '3' && t ? `${rm >= 0 ? 'Lucro' : 'Prejuízo'} do mês: ${fmt(Math.abs(rm))}` : ''); }
     if (g1 !== grp1){ grp1 = g1; const s = bal.contas[g1]; h += `<tr class="grp1"><td>${g1}</td><td><div class="dsc">${esc(s ? s.desc : '')}</div></td><td>${fmt(s && s.sa)}</td><td>${fmt(s && s.d)}</td><td>${fmt(s && s.c)}</td><td>${fmt(s && s.sf)}</td><td colspan="5"></td></tr>`; }
-    if (g !== grpAtual){ grpAtual = g; grp4 = ''; const s = bal.contas[g]; h += `<tr class="grp"><td>${g}</td><td><div class="dsc">${esc(s ? s.desc : '')}</div></td><td>${fmt(s && s.sa)}</td><td>${fmt(s && s.d)}</td><td>${fmt(s && s.c)}</td><td>${fmt(s && s.sf)}</td><td colspan="5"></td></tr>`; }
+    if (g !== grpAtual){ grpAtual = g; grp4 = ''; grpVistos = new Set(); const s = bal.contas[g]; h += `<tr class="grp"><td>${g}</td><td><div class="dsc">${esc(s ? s.desc : '')}</div></td><td>${fmt(s && s.sa)}</td><td>${fmt(s && s.d)}</td><td>${fmt(s && s.c)}</td><td>${fmt(s && s.sf)}</td><td colspan="5"></td></tr>`; }
     // subgrupo (ex.: 1.2.05.1 imobilizado em operação × 1.2.05.2 depreciação acumulada), como no Book original
-    if (g4 !== grp4 && bal.contas[g4] && g4 !== l.conta){ grp4 = g4; const s = bal.contas[g4]; h += `<tr class="grp4"><td>${g4}</td><td><div class="dsc">${esc(s.desc)}</div></td><td>${fmt(s.sa)}</td><td>${fmt(s.d)}</td><td>${fmt(s.c)}</td><td>${fmt(s.sf)}</td><td colspan="5"></td></tr>`; }
+    const sub = nhd ? [g4] : sg.slice(3, -1).map((x, i) => sg.slice(0, 4 + i).join('.'));
+    sub.forEach(gx => { if (gx === l.conta || !bal.contas[gx] || (nhd ? gx === grp4 : grpVistos.has(gx))) return; grp4 = gx; grpVistos.add(gx); const s = bal.contas[gx]; h += `<tr class="grp4"><td>${gx}</td><td><div class="dsc">${esc(s.desc)}</div></td><td>${fmt(s.sa)}</td><td>${fmt(s.d)}</td><td>${fmt(s.c)}</td><td>${fmt(s.sf)}</td><td colspan="5"></td></tr>`; });
     const k = mesAtual + '|' + l.conta;
     if (l.res){
       h += `<tr class="res">${celConta(l.conta)}<td class="desc"><div class="dsc">${descConta(l)}</div></td><td><b>${fmt(l.c.sa)}</b></td><td>${fmt(l.c.d)}</td><td>${fmt(l.c.c)}</td><td><b>${fmt(l.c.sf)}</b></td>

@@ -86,6 +86,9 @@ DAPI (MG): `lerDapi(texto, nome)` lê o “Rascunho da Apuração do DAPI” (qu
 ## conciliacao/book.html (Book de conciliação) — trechos já mapeados
 | Onde | O que faz |
 |---|---|
+| `ehAnalitica(c)` | NHD `1.1.01.1001` ou qualquer conta com 4+ níveis e último nível de 5 dígitos (Landix `1.1.1.01.00001`, Datacom/Sankhya `1.1.1.02.01.00001`) |
+| `lerBalanceteProtheus(wb)` | aba “Balancete” primeiro; cabeçalho `Conta`/`Conta Contábil`/`ContaContabil` + Descrição/Título + alguma coluna de saldo/débito/crédito (evita abas de ajustes) |
+| `renderBook()` grupos | pelos níveis da conta: `sg.slice(0,2)`, `sg.slice(0,3)` e cada nível intermediário existente (`grpVistos`); na NHD o subgrupo continua `conta.slice(0,8)` |
 | `importarRazao(files)` | importa o razão (Protheus "Lançamentos Contábeis" pela coluna Conta; Sankhya pelos blocos "Conta Contábil:") e grava no HubDB (`gravarRazao`) |
 | `lerRazaoSankhya(rows)` | leitor do razão do Sankhya: débito, crédito e saldo = três últimos números do lançamento; saldo anterior = 1º cabeçalho da conta |
 | `PAINEL_REGRA` / `PAINEL_FONTE` | conta → painel de conciliação que abre ao clicar |
