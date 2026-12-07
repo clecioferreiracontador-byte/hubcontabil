@@ -234,7 +234,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 </style>
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="hub-db.js?v=5"></script>
-<script src="recolher.js?v=1"></script>
+<script src="recolher.js?v=2"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-folha-v1"></script>
 <style>
 .wrap{max-width:none!important;padding:0 8px}
@@ -729,7 +729,7 @@ function renderConf(L){
 function renderResumo(md){
   $('titRes').textContent = '· ' + mesLbl(mesAtual);
   const blocos = ['geral', 'resc', 'p13'].filter(t => md[t]);
-  if (!blocos.length){ $('resBox').innerHTML = `<div class="empty">Sem resumo da folha de ${mesLbl(mesAtual)}. Importe o PDF no topo.</div>`; return; }
+  if (!blocos.length){ $('resBox').innerHTML = `<div class="empty">Sem resumo da folha de ${mesLbl(mesAtual)}. Importe o PDF em 1 · Processo mensal.</div>`; return; }
   $('resBox').innerHTML = blocos.map(t => { const R = md[t];
     const tab = lado => { const I = R.itens.map((it, i) => [it, i]).filter(([it]) => it.lado === lado);
       return `<div class="tscroll" style="max-height:none"><table class="pc"><thead><tr><th>Cód.</th><th class="left">${lado === 'P' ? 'Proventos' : 'Descontos'}</th><th>N.F.</th><th>Valor</th></tr></thead><tbody>` +

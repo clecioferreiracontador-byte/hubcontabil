@@ -234,7 +234,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 </style>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
 <script src="hub-db.js?v=5"></script>
-<script src="recolher.js?v=1"></script>
+<script src="recolher.js?v=2"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-imob-v1,aud-imob-cfg-v1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
 </head>
@@ -283,6 +283,12 @@ tr.grp0 td .dsc{color:#CD9A56}
     <tr><td>R3</td><td>Aquisições do mês = bens com data no mês e valor positivo; baixas = valores negativos (com a data de aquisição do bem baixado).</td></tr>
     <tr><td>R4</td><td>Diferença até R$ 1,00 é tratada como arredondamento.</td></tr>
   </tbody></table></div>
+  <div class="box">
+    <h2>Importar a planilha (opcional)</h2>
+    <div class="muted small" style="margin-bottom:10px">O controle é mantido aqui, mês a mês (lance as aquisições e baixas na etapa 3 · Bens). Só use se quiser substituir um mês pelo da aba “Controle Patrimonial” do Book NHD.</div>
+    <button type="button" onclick="document.getElementById('inImob').click()">Importar controle patrimonial (.xlsx)</button>
+    <input type="file" id="inImob" accept=".xlsx,.xlsm,.xls" onchange="importarImob(this.files[0]);this.value=''">
+  </div>
 </section>
 
 <section class="panel active" id="tab-conferencia">
@@ -358,12 +364,6 @@ tr.grp0 td .dsc{color:#CD9A56}
       <thead><tr><th>Mês</th><th class="left">Linha da apuração</th><th>PIS</th><th>COFINS</th><th>Crédito</th><th class="left">Conta de custo</th></tr></thead>
       <tbody id="credBody"></tbody><tfoot id="credFoot"></tfoot>
     </table></div>
-  </div>
-  <div class="box">
-    <h2>Importar a planilha (opcional)</h2>
-    <div class="muted small" style="margin-bottom:10px">O controle é mantido aqui, mês a mês (lance as aquisições e baixas na etapa 3 · Bens). Só use se quiser substituir um mês pelo da aba “Controle Patrimonial” do Book NHD.</div>
-    <button type="button" onclick="document.getElementById('inImob').click()">Importar controle patrimonial (.xlsx)</button>
-    <input type="file" id="inImob" accept=".xlsx,.xlsm,.xls" onchange="importarImob(this.files[0]);this.value=''">
   </div>
 </section>
 

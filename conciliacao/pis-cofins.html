@@ -235,7 +235,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="hub-db.js?v=5"></script>
-<script src="recolher.js?v=1"></script>
+<script src="recolher.js?v=2"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-piscofins-v1"></script>
 <style>
 .wrap{max-width:none!important;padding:0 8px}
@@ -901,7 +901,7 @@ function renderMov(C){
 function renderApur(md){
   $('titApur').textContent = '· ' + mesLbl(mesAtual);
   const a = md.apur;
-  if (!a){ $('apurBox').innerHTML = `<div class="empty">Sem planilha de apuração de ${mesLbl(mesAtual)}. Importe no topo.</div>`; return; }
+  if (!a){ $('apurBox').innerHTML = `<div class="empty">Sem planilha de apuração de ${mesLbl(mesAtual)}. Importe em 1 · Processo mensal.</div>`; return; }
   const tab = (tit, L, tot) => `<h3>${tit}</h3><div class="tscroll" style="max-height:none"><table class="pc"><thead><tr><th>Conta</th><th class="left">Descrição</th><th>Base</th><th>PIS</th><th>COFINS</th></tr></thead><tbody>` +
     L.map(l => `<tr><td>${esc(l.conta)}</td><td class="left">${esc(l.desc)}</td><td>${fmt(l.base)}</td><td class="${l.pis < 0 ? 'neg' : ''}">${fmt(l.pis)}</td><td class="${l.cof < 0 ? 'neg' : ''}">${fmt(l.cof)}</td></tr>`).join('') +
     (tot ? `</tbody><tfoot><tr><td colspan="3">Total</td><td>${fmt(tot.pis)}</td><td>${fmt(tot.cof)}</td></tr></tfoot>` : '</tbody>') + '</table></div>';

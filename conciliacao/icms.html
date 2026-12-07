@@ -111,7 +111,7 @@ ol.steps li{margin:7px 0}
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="hub-db.js?v=5"></script>
-<script src="recolher.js?v=1"></script>
+<script src="recolher.js?v=2"></script>
 <script src="mes-hub.js?v=3"></script>
 </head>
 <body>
@@ -855,7 +855,7 @@ function renderNormal(){
   const sit = g => g._pg ? `<span class="pill ok">pago em ${br(g._pg.data)}</span> <span class="muted small">${esc(g._pg.hist)}</span>` : g._sit === 'semraz' ? '<span class="pill bad">sem pagamento no razão</span>' : `<span class="pill info">a pagar · vence ${br(g.venc)}</span>`;
   const G = C.guias.slice().sort((a, b) => (a.fil + a.tipo + a.uf).localeCompare(b.fil + b.tipo + b.uf));
   $('gnnBody').innerHTML = G.length ? G.map(g => `<tr><td>${selF(g)}</td><td class="left">${selT(g)}</td><td>${esc(g.uf)}</td><td>${esc(g.rec)}</td><td>${br(g.venc)}</td><td>${fmt(g.valor)}</td><td class="ex">${sit(g)}</td><td class="ex">${esc(g.arquivo)}</td><td><button type="button" class="lupa" onclick="tirarGuiaN('${g.id}')" aria-label="Remover" title="Remover guia">×</button></td></tr>`).join('')
-    : `<tr><td colspan="9" class="empty">Sem guias geradas de ${mesLbl(C.m)}. Importe os PDFs das guias no topo.</td></tr>`;
+    : `<tr><td colspan="9" class="empty">Sem guias geradas de ${mesLbl(C.m)}. Importe os PDFs das guias em 1 · Processo mensal.</td></tr>`;
   const tt = {}; G.forEach(g => tt[g.tipo] = (tt[g.tipo] || 0) + g.valor);
   $('gnnFoot').innerHTML = G.length ? `<tr><td colspan="5">${G.length} guia(s) · ${Object.keys(tt).map(k => TIPO_G[k] + ' ' + fmt(tt[k])).join(' · ')}</td><td>${fmt(G.reduce((a, g) => a + g.valor, 0))}</td><td colspan="3"></td></tr>` : '';
   // guias × relatório do fiscal
@@ -872,7 +872,7 @@ function renderNormal(){
     else conf = !l.g && l.dapi ? '<span class="dbad">sem guia gerada</span>' : !l.dapi && l.g ? '<span class="dbad">guia sem valor na DAPI</span>' : chk(l.dif, TOLT);
     if (l.tipo === 'st' && !isNaN(l.fis)){ const d2 = r2((l.ret || l.dapi + (l.dev || 0)) - l.fis); extra = ' · <span class="' + (ok(d2, 1) ? 'dok' : 'dbad') + '" title="ST retido nas saídas internas na DAPI (antes das devoluções) − ST + FCP ST das notas para MG no relatório do fiscal">' + (ok(d2, 1) ? '✓ ST retido = notas' : 'ST retido ' + fmt(l.ret) + ' − notas: ' + fmt(d2)) + '</span>'; }
     return `<tr class="${l.tipo === 'total' ? 'res' : l.tipo === 'apur' ? 'sub' : ''}"><td>${filLbl(l.f)}</td><td class="left">${l.item}</td><td>${fmt(l.dapi)}</td><td>${isNaN(l.g) ? '' : fmt(l.g)}</td><td class="${difDapi(l) && l.tipo !== 'apur' ? 'dbad' : ''}">${l.tipo === 'apur' ? '' : fmt(l.dif)}</td><td>${l.tipo === 'st' ? fmt(l.fis) : ''}</td><td class="ex">${conf}${extra}</td></tr>`; }).join('')
-    : `<tr><td colspan="7" class="empty">Sem DAPI de ${mesLbl(C.m)}. Importe o PDF “Rascunho da Apuração do DAPI” de cada filial de MG no topo.</td></tr>`;
+    : `<tr><td colspan="7" class="empty">Sem DAPI de ${mesLbl(C.m)}. Importe o PDF “Rascunho da Apuração do DAPI” de cada filial de MG em 1 · Processo mensal.</td></tr>`;
   $('dapiInfo').innerHTML = 'Diferença = DAPI − guias geradas da competência da filial. No ST, a DAPI manda recolher o valor retido nas saídas internas menos as devoluções; a comparação com o relatório do fiscal usa o valor retido (antes das devoluções) contra o ST + FCP ST das notas para MG.';
   $('spedInfo').innerHTML = 'Diferença = relatório do fiscal − guias geradas − guias Dootax. No relatório do fiscal entram o ST + FCP ST e o DIFAL + FCP de cada nota de saída do mês, pela UF de destino; nas guias Dootax, as guias por nota com período no mês.';
   // saldo esperado

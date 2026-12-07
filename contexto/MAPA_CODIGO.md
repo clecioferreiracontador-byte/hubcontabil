@@ -103,3 +103,6 @@ PDF do P7 (etapa 4): `linhasPdf(f)` (pdf.js, agrupa por altura e separa as linha
 
 ## index.html — faixa de abas da Conciliação
 `#concTabs` (`.conc-tabs`) rola na horizontal sem barra; o script logo após `empresas/cadastro.js` envolve a faixa em `.conc-faixa` com dois `.conc-seta` (‹ ›), arrastar com o mouse, roda do mouse para o lado e `fim()` (ResizeObserver/MutationObserver) que esconde ou apaga as setas. O Book fica `position:sticky` à esquerda; `concTab()` traz a aba ativa para a vista.
+
+## conciliacao/recolher.js (v2)
+Áreas `[data-recolher]` ganham a barra “▸ título” (recolhe/abre, estado em `aud-recolher:<página>:<id>`). Se o painel tem `section#tab-processo`, um MutationObserver na classe `active` dela põe `body.fora-processo` nas outras etapas, e o CSS esconde a barra e a área: importação só no Processo mensal. Imobilizado: a caixa “Importar a planilha” fica dentro de `#tab-processo`.

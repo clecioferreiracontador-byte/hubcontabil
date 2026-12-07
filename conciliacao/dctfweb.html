@@ -235,7 +235,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="hub-db.js?v=5"></script>
-<script src="recolher.js?v=1"></script>
+<script src="recolher.js?v=2"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-dctfweb-v1"></script>
 <style>
 .wrap{max-width:none!important;padding:0 8px}
@@ -771,7 +771,7 @@ function renderRec(){
   const R = dados.recibos[mesAtual];
   $('titRec').textContent = '· ' + mesLbl(mesAtual);
   const inp = (k, c) => `<input type="text" class="gv" value="${R && R.trib[k] ? fmt(R.trib[k][c]) : ''}" placeholder="—" onchange="setTrib('${k}','${c}',this.value)">`;
-  const info = R ? `<div class="muted small" style="margin-bottom:8px">${R.arquivo ? 'Arquivo “' + esc(R.arquivo) + '”' : 'Valores digitados'}${R.numero ? ' · recibo nº ' + esc(R.numero) : ''}${R.transm ? ' · transmitida em ' + br(R.transm) : ''}${R.retif ? ' · <b>retificadora</b>' : ''}${R.editado ? ' · <b>valores editados aqui</b>' : ''}</div>` : `<div class="muted small" style="margin-bottom:8px">Sem recibo de ${mesLbl(mesAtual)}: importe o PDF no topo ou digite os valores.</div>`;
+  const info = R ? `<div class="muted small" style="margin-bottom:8px">${R.arquivo ? 'Arquivo “' + esc(R.arquivo) + '”' : 'Valores digitados'}${R.numero ? ' · recibo nº ' + esc(R.numero) : ''}${R.transm ? ' · transmitida em ' + br(R.transm) : ''}${R.retif ? ' · <b>retificadora</b>' : ''}${R.editado ? ' · <b>valores editados aqui</b>' : ''}</div>` : `<div class="muted small" style="margin-bottom:8px">Sem recibo de ${mesLbl(mesAtual)}: importe o PDF em 1 · Processo mensal ou digite os valores.</div>`;
   const sd = R ? soma(Object.values(R.trib).map(x => x.saldo)) : 0;
   $('recBox').innerHTML = info + `<div class="tscroll" style="max-height:none"><table class="pc"><thead><tr><th class="left">Tributo</th><th>Débitos apurados</th><th>Saldo a pagar</th><th class="left">Grupo / conta</th></tr></thead><tbody>` +
     TRIB.map(t => `<tr><td>${t[1]}</td><td>${inp(t[0], 'deb')}</td><td>${inp(t[0], 'saldo')}</td><td class="ex">${t[3] === 'outros' ? 'Tributos a pagar' : INFO[t[3]] ? INFO[t[3]] + ' · não conciliado aqui (painel PIS/COFINS)' : GR[t[3]].nome + ' → ' + C_DCTF}</td></tr>`).join('') +

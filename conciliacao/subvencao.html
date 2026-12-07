@@ -235,7 +235,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="hub-db.js?v=5"></script>
-<script src="recolher.js?v=1"></script>
+<script src="recolher.js?v=2"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-subvencao-v1"></script>
 <style>
 .wrap{max-width:none!important;padding:0 8px}
@@ -801,7 +801,7 @@ async function renderAcum(){
 function renderApur(){
   $('titApur').textContent = '· ' + mesLbl(mesAtual);
   const a = (dados.meses[mesAtual] || {}).apur;
-  if (!a){ $('apurBox').innerHTML = `<div class="empty">Sem apuração do regime especial de ${mesLbl(mesAtual)}. Importe no topo.</div>`; return; }
+  if (!a){ $('apurBox').innerHTML = `<div class="empty">Sem apuração do regime especial de ${mesLbl(mesAtual)}. Importe em 1 · Processo mensal.</div>`; return; }
   const L = (t, x, ex) => `<tr><td>${t}</td><td>${fmt(x)}</td><td class="ex">${ex || ''}</td></tr>`;
   $('apurBox').innerHTML = `<div class="muted small" style="margin-bottom:8px">Planilha “${esc(a.arquivo)}”, importada em ${new Date(a.em).toLocaleString('pt-BR')}.</div><div class="tscroll" style="max-height:none"><table class="pc"><thead><tr><th>Item</th><th>Valor</th><th class="left">Observação</th></tr></thead><tbody>` +
     (a.saidas ? L('Total de saídas no mês — ICMS destacado', a.saidas.icms, 'Valor total ' + fmt(a.saidas.vc) + ' · base ' + fmt(a.saidas.bc)) : '') +
@@ -818,7 +818,7 @@ function renderApur(){
 }
 function renderPlan(){
   const P = dados.plan;
-  $('infoPlan').innerHTML = P ? 'Planilha “' + esc(P.arquivo) + '”, importada em ' + new Date(P.em).toLocaleString('pt-BR') + '. A guia pode ser digitada quando não houver o PDF.' : 'Importe a planilha “AVALIAÇÃO SUBVENÇÃO” no topo.';
+  $('infoPlan').innerHTML = P ? 'Planilha “' + esc(P.arquivo) + '”, importada em ' + new Date(P.em).toLocaleString('pt-BR') + '. A guia pode ser digitada quando não houver o PDF.' : 'Importe a planilha “AVALIAÇÃO SUBVENÇÃO” em 1 · Processo mensal.';
   const ms = [...new Set((P ? Object.keys(P.meses) : []).concat(Object.keys(dados.meses).filter(m => dados.meses[m].guia), [mesAtual]))].sort();
   let t = { deb: 0, cred: 0, normal: 0, re: 0, subv: 0, g: 0 };
   $('planBody').innerHTML = ms.map(m => {

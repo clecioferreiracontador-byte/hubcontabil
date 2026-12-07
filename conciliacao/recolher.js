@@ -1,6 +1,7 @@
 /* Áreas de importação recolhíveis (painéis da Conciliação).
    Cada elemento com data-recolher="Título" ganha uma barra fina "▸ Título" logo acima: clicar abre ou recolhe.
-   A escolha fica guardada neste navegador, por painel e por área. Começa recolhida. */
+   A escolha fica guardada neste navegador, por painel e por área. Começa recolhida.
+   Nos painéis com a etapa "Processo mensal" (#tab-processo), a importação só aparece nessa etapa. */
 (function(){
   var css = '.rec-bar{display:flex;align-items:center;gap:6px;width:100%;background:transparent;border:0;border-bottom:1px dashed rgba(205,154,86,.55);'
     + 'padding:2px 2px 6px;margin:0 0 8px;font:inherit;font-size:.82rem;font-weight:600;color:#122A4F;cursor:pointer;text-align:left;border-radius:0}'
@@ -26,5 +27,16 @@
       aplicar(salvo === null ? true : salvo === '1', false);
     });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+  /* importação só na etapa "Processo mensal": nos painéis que têm essa etapa (section#tab-processo), as áreas
+     de importação (e a barra delas) somem nas outras etapas */
+  var st2 = document.createElement('style');
+  st2.textContent = 'body.fora-processo .rec-bar,body.fora-processo [data-recolher]{display:none!important}';
+  document.head.appendChild(st2);
+  function processo(){
+    var sec = document.getElementById('tab-processo'); if (!sec) return;
+    function sync(){ document.body.classList.toggle('fora-processo', !sec.classList.contains('active')); }
+    sync(); new MutationObserver(sync).observe(sec, { attributes: true, attributeFilter: ['class'] });
+  }
+  function tudo(){ iniciar(); processo(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tudo); else tudo();
 })();
