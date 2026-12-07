@@ -79,6 +79,7 @@ No Hub são quatro abas (`ctl-diferido`, `ctl-patrimonial`, `ctl-provisoes`, `ct
 - Novo relatório: entrada em `TIPOS` + ramo em `lerRelatorio` + bloco em `calcular` + aba em `render`.
 
 ## conciliacao/icms.html (ICMS — NHD)
+Área de importação `#recImport` com `data-recolher` (carrega `recolher.js`): começa recolhida.
 Aba ICMS normal: `calcNormal` monta `C.linhas` (guias × relatório do fiscal por filial e UF: `fis` vem da relação de saídas `icms-saidas:aaaa-mm`, `doo` das guias Dootax com período no mês, `somaG` das guias geradas `icms-guias`); `renderNormal` desenha em `#spedBody`. Desde 2026-12-04 o SPED não é mais importado; os `icms-sped:*` já gravados só servem para `carregarIdent` reconhecer a filial das guias.
 DAPI (MG): `lerDapi(texto, nome)` lê o “Rascunho da Apuração do DAPI” (quadros “Rótulo..... valor” agrupados por título em `sec`; resumo em `v`: proprio, da, st, total, deb, cred, sdev, scred, stRet, stDev); `importarDapi` grava em `icms-dapi` (`{lista:[{fil, comp, cnpj, ie, sec, v}]}`, um por filial e mês); `calcNormal` monta `C.dapi` (DAPI × guias da competência: próprio × proprio+ttd, dif. alíquota × da, ST × st MG, total, e débitos − créditos = saldo devedor) e `renderNormal` desenha em `#dapiBody`. Filial pelo CNPJ (posições 9–12).
 
