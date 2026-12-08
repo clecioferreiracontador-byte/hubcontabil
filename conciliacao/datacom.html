@@ -265,7 +265,7 @@ const PROV = {
 const FOL = { salPagar: '2.1.1.01.01.00001', d13Pagar: '2.1.1.01.01.00002', ferPagar: '2.1.1.01.01.00003', plPagar: '2.1.1.01.01.00005', fgtsRec: '2.1.1.01.02.00002',
   adto13: '1.1.2.03.01.00001', adtoSal: '1.1.2.03.01.00002', adtoFer: '1.1.2.03.01.00003', adtoPL: '1.1.2.03.01.00005',
   despSal: '3.2.1.01.01.00001', despFgts: '3.2.1.01.01.00002', despInss: '3.2.1.01.01.00003', despPL: '3.2.1.01.01.00004', despInssPL: '3.2.1.01.01.00005', inssPL: 0.20 };
-const FAT = { locacao: '3.1.1.01.02.00001', servicos: '3.1.1.01.01.', iss: '3.1.1.02.02.00003', cancel: '3.1.1.02.01.00002', desconto: '3.2.2.01.02.00003' };   // desconto: descontos concedidos (desconto de duplicata)   // servicos: o grupo inteiro
+const FAT = { locacao: '3.1.1.01.02.00001', servicos: '3.1.1.01.01.', iss: '3.1.1.02.02.00003', cancel: '3.1.1.02.01.00002', desconto: '2.1.1.06.01.00001' };   // desconto: duplicatas descontadas (débito na receita é desconto de duplicata)   // servicos: o grupo inteiro
 /* #FIM:CONFIG */
 
 /* #SEC:UTIL */
@@ -842,10 +842,10 @@ function calcFaturamento(){
   const it = (L, f) => L.map(x => ({ data: x.data, parc: x.parc, nota: x.nota, top: x.top ? x.top + (x.topDesc ? ' · ' + x.topDesc : '') : '', valor: f(x) }));
   const L = [];
   if (rc) L.push(linha({ sec: 'faturamento', lado: 1, contas: FAT.locacao, nome: 'Receita de locação · créditos do mês', esperado: soma(rc.linhas, x => x.vnota), ctb: mov(FAT.locacao, 'c'), itens: it(rc.linhas, x => x.vnota), detalhe: 'Recibos de locação (1362): Valor da Nota' }));
-  // débito na receita de locação de infraestrutura é desconto de duplicata: tem de ir para descontos concedidos
+  // débito na receita de locação de infraestrutura é desconto de duplicata: tem de ir para duplicatas descontadas
   const debLoc = BAL ? mov(FAT.locacao, 'd') : 0;
   if (debLoc >= 0.005) L.push(linha({ sec: 'faturamento', lado: -1, contas: FAT.locacao, nome: 'Receita de locação de infraestrutura · débitos do mês (desconto de duplicata)', esperado: 0, ctb: debLoc,
-    detalhe: 'A receita não pode ter débito: desconto de duplicata vai para ' + FAT.desconto + ' (descontos concedidos)', obs: 'Reclassificar ' + fmt(debLoc) + ' para ' + FAT.desconto + ' (descontos concedidos).' }));
+    detalhe: 'A receita não pode ter débito: desconto de duplicata vai para ' + FAT.desconto + ' (duplicatas descontadas)', obs: 'Reclassificar ' + fmt(debLoc) + ' para ' + FAT.desconto + ' (duplicatas descontadas).' }));
   let notas = null, dups = 0;
   if (nf){
     // NFEs de serviços (1363): uma linha por item da nota. Valor Bruto = soma dos itens (sem as linhas repetidas);
@@ -1147,8 +1147,8 @@ function renderFaturamento(){
   const falta = SECOES.faturamento.rels.filter(t => !relMes(mes, t));
   return [X.rc, X.nf, X.ca].filter(Boolean).map(origemRel).join('') + kpis(X.linhas) + tabela(X.linhas, 'f', 'Relatório') + notasServH(X) +
     (falta.length ? '<div class="note">Sem ' + falta.map(t => esc(NOME_REL[t])).join(', ') + ' de ' + mesLbl(mes) + '.</div>' : '') +
-    (X.debLoc >= 0.005 ? '<h3>Lançamento sugerido</h3><div class="note">A receita de locação de infraestrutura (' + FAT.locacao + ') tem ' + fmt(X.debLoc) + ' a débito no mês. Débito na receita está errado: é <b>desconto de duplicata</b> e vai para ' + esc(FAT.desconto) + ' ' + esc(descConta(FAT.desconto) || 'Descontos concedidos') + '.</div>' +
-      '<div class="tscroll"><table><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody><tr><td class="left">' + FAT.desconto + ' ' + esc(descConta(FAT.desconto) || 'DESCONTOS CONCEDIDOS') + '</td><td class="left">' + FAT.locacao + ' ' + esc(descConta(FAT.locacao) || 'RECEITA LOCAÇÃO DE INFRAESTRUTURA') + '</td><td>' + fmt(X.debLoc) + '</td><td class="left">RECLASSIFICAÇÃO DE DESCONTO DE DUPLICATA LANÇADO NA RECEITA DE LOCAÇÃO</td></tr></tbody></table></div>' : '') +
+    (X.debLoc >= 0.005 ? '<h3>Lançamento sugerido</h3><div class="note">A receita de locação de infraestrutura (' + FAT.locacao + ') tem ' + fmt(X.debLoc) + ' a débito no mês. Débito na receita está errado: é <b>desconto de duplicata</b> e vai para ' + esc(FAT.desconto) + ' ' + esc(descConta(FAT.desconto) || 'Duplicatas descontadas') + '.</div>' +
+      '<div class="tscroll"><table><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody><tr><td class="left">' + FAT.desconto + ' ' + esc(descConta(FAT.desconto) || 'DUPLICATAS DESCONTADAS - BANCO BRADESCO') + '</td><td class="left">' + FAT.locacao + ' ' + esc(descConta(FAT.locacao) || 'RECEITA LOCAÇÃO DE INFRAESTRUTURA') + '</td><td>' + fmt(X.debLoc) + '</td><td class="left">RECLASSIFICAÇÃO DE DESCONTO DE DUPLICATA LANÇADO NA RECEITA DE LOCAÇÃO</td></tr></tbody></table></div>' : '') +
     '<div class="note info">Contas de resultado: a conferência é do movimento do mês (créditos ou débitos do balancete) e não vai ao Book como suporte.</div>';
 }
 function renderPdd(){
@@ -1344,7 +1344,7 @@ const PROC = {
       ['FO4', 'IRRF e INSS retidos ficam fora: vão para a conta de tributos da DCTFWeb.']] },
   faturamento: { passo: 'Emitir os relatórios <b>1362 - Recibos de Locação</b>, <b>1363 - NFEs Serviços</b> e <b>1364 - Cancelamento de Recibos</b> do mês.',
     regras: [['F1', 'Receita de locação (3.1.1.01.02.00001): créditos do mês = soma do Valor da Nota dos recibos (1362).'],
-      ['F1b', 'A receita de locação de infraestrutura não pode ter débito: débito nela é desconto de duplicata e vai para 3.2.2.01.02.00003 (descontos concedidos), com lançamento sugerido de reclassificação.'],
+      ['F1b', 'A receita de locação de infraestrutura não pode ter débito: débito nela é desconto de duplicata e vai para 2.1.1.06.01.00001 (duplicatas descontadas), com lançamento sugerido de reclassificação.'],
       ['F2', 'Receita de serviços (grupo 3.1.1.01.01, todas as contas): créditos − débitos do mês = soma do Valor Bruto das NFEs (1363). O 1363 traz uma linha por item: o bruto dos itens é somado, linhas idênticas repetidas ficam de fora, e o Valor da Nota e os impostos contam uma vez por nota.'],
       ['F2b', 'ISS (3.1.1.02.02.00003): débitos do mês = soma do Valor do ISS das NFEs (1363), uma vez por nota.'],
       ['F3', 'Cancelamentos (3.1.1.02.01.00002): débitos do mês = soma do Valor da Nota dos cancelamentos (1364).']] }
