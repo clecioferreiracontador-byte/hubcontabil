@@ -177,7 +177,7 @@
   }
   // conciliações próprias de uma empresa do cadastro (Nuvem Datacom: relatórios do Sankhya, conciliacao/datacom.html)
   function PAINEIS_EMP(sv){
-    if (/datacom/i.test((sv.id || '') + ' ' + (sv.titulo || ''))) return ['dtc-bancos', 'dtc-receber', 'dtc-pagar', 'dtc-consorcios', 'dtc-emprestimos', 'dtc-faturamento', 'dtc-pdd', 'dtc-viagem', 'dtc-provisoes', 'dtc-folha', 'imobilizado', 'dctfweb', 'reinf', 'parcelamentos-federais'];
+    if (/datacom/i.test((sv.id || '') + ' ' + (sv.titulo || ''))) return ['dtc-bancos', 'dtc-receber', 'dtc-pagar', 'dtc-consorcios', 'dtc-emprestimos', 'dtc-faturamento', 'dtc-piscofins', 'dtc-pdd', 'dtc-viagem', 'dtc-provisoes', 'dtc-folha', 'imobilizado', 'dctfweb', 'reinf', 'parcelamentos-federais'];
     return [];
   }
   window.HubEmpresaGenerica = { CATS: CATS, GRUPOS: GRUPOS, LINHAS: LINHAS, sugerir: sugerir, montar: montar, norm: norm };

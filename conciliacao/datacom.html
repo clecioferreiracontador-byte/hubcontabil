@@ -193,9 +193,10 @@ const SECOES = {
   pdd: { nome: 'PDD', fonte: 'PDD', rels: ['pdd'] },
   viagem: { nome: 'Adiantamento de viagem', fonte: 'Adiantamento de viagem', rels: ['viagem'] },
   provisoes: { nome: 'Provisões de férias e 13º', fonte: 'Provisões de férias e 13º', rels: ['prov13', 'provfer'] },
-  folha: { nome: 'Folha de pagamento', fonte: 'Folha de pagamento', rels: ['folmes', 'foladto', 'fol13', 'folfer'] }
+  folha: { nome: 'Folha de pagamento', fonte: 'Folha de pagamento', rels: ['folmes', 'foladto', 'fol13', 'folfer'] },
+  piscofins: { nome: 'PIS/COFINS', fonte: 'PIS/COFINS Datacom', rels: ['recibos', 'nfse', 'cancel'] }   // mesmos relatórios do Faturamento
 };
-const SEC = ((location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento|pdd|viagem|provisoes|prov13|provferias|folha)\b/) || [])[1] || '').replace(/^prov(13|ferias)$/, 'provisoes');
+const SEC = ((location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento|pdd|viagem|provisoes|prov13|provferias|folha|piscofins)\b/) || [])[1] || '').replace(/^prov(13|ferias)$/, 'provisoes');
 const FONTES = Object.values(SECOES).map(s => s.fonte).filter(Boolean);
 // relatórios do Sankhya: tipo, nome e como reconhecer pelo título da 1ª linha
 const RELS = [
@@ -234,7 +235,8 @@ const COLS = {
   conta: /^CONTA$/, sbanco: /^SALDO BANCO$/, sreal: /^SALDO REAL$/, banco: /^BANCO$/, nufin: /^NRO\.? ?FINANCEIRO/,
   // impostos das NFEs de serviços (1363): na linha da nota, uma vez por nota
   iss: /^VALOR DO ISS$/, issRet: /^VALOR DO ISS RETIDO/, pisRet: /^VALOR DO PIS RETIDO/, cofRet: /^VALOR DO COFINS RETIDO/,
-  irrf: /^VALOR IRRF/, irRet: /^VALOR DO IR RETIDO/, csllRet: /^VALOR DO CSLL RETIDO/
+  irrf: /^VALOR IRRF/, irRet: /^VALOR DO IR RETIDO/, csllRet: /^VALOR DO CSLL RETIDO/,
+  cnpj: /^CNPJ/, nunico: /^NRO\.? ?UNICO/
 };
 const IMP_NF = [['iss', 'ISS'], ['issRet', 'ISS retido'], ['pisRet', 'PIS retido'], ['cofRet', 'COFINS retido'], ['irrf', 'IRRF'], ['irRet', 'IR retido'], ['csllRet', 'CSLL retido']];
 // Saldos Contas: código da conta no Sankhya -> conta contábil e saldo usado (fórmulas da aba "Sd Banc" do Book)
@@ -378,6 +380,7 @@ function lerRelatorio(rows, tipo){
         const s = JSON.stringify(r); if (vistas.has(s)) L.dup = true; else vistas.add(s);
       }
       L.top = cod(g(r, 'top')); L.topDesc = String(g(r, 'topDesc') ?? '').trim();
+      const cn = String(g(r, 'cnpj') ?? '').replace(/\.0$/, '').trim(), nu = cod(g(r, 'nunico')); if (cn) L.cnpj = cn; if (nu) L.nun = nu;
     } else {
       Object.assign(L, { nat: cod(g(r, 'nat')), natDesc: String(g(r, 'natDesc') ?? '').trim(), top: cod(g(r, 'top')), topDesc: String(g(r, 'topDesc') ?? '').trim(),
         desdob: r2(num(g(r, 'desdob'))), venc: isoData(g(r, 'venc')), hist: String(g(r, 'hist') ?? '').trim() });
@@ -962,9 +965,73 @@ function calcFolha(){
     obs: 'Vão para a conta de tributos da DCTFWeb, conferida na aba DCTFWeb.', itens: [] }));
   return { linhas: L, fm, fa, f13, ff };
 }
+// PIS/COFINS (planilha de apuração do fiscal): cumulativo sobre recibos de locação + NFEs de serviços − cancelamentos
+// (0,65% e 3%), menos as retenções das notas; não cumulativo sobre as receitas financeiras (0,65% e 4%; patrocínio 1,65% e 7,6%).
+const PISC = { pisFat: '3.1.1.02.02.00002', cofFat: '3.1.1.02.02.00001', pisFin: '3.2.2.01.01.00004', cofFin: '3.2.2.01.01.00005',
+  pisRec: '2.1.1.02.01.00003', cofRec: '2.1.1.02.01.00004', pisRet: '1.1.3.01.01.00003', cofRet: '1.1.3.01.01.00004', recFin: '3.2.2.01.01.',
+  pis: 0.0065, cof: 0.03, pisNc: 0.0065, cofNc: 0.04, pisPat: 0.0165, cofPat: 0.076, iss: 0.02 };
+const CAT_FIN = [['juros', 'Juros Recebidos', /JUROS/], ['selic', 'Atualização Selic', /SELIC|ATUALIZ/], ['patrocinio', 'Receita de Patrocínio', /PATROC/],
+  ['descontos', 'Descontos Obtidos', /DESCONTOS? OBTID/], ['rendimentos', 'Rend. Aplicações', /RENDIMENT|APLICA/]];
+function calcPisCofins(){
+  const rc = relMes(mes, 'recibos'), nf = relMes(mes, 'nfse'); let ca = relMes(mes, 'cancel');
+  if (!rc && !nf) return null;
+  // 1364 que na verdade é o 1363 (mesmas notas e valores): não é cancelamento
+  const caNf = !!(ca && nf && ca.linhas.length && ca.linhas.every(x => nf.linhas.some(y => y.nota === x.nota && y.vnota === x.vnota)));
+  if (caNf) ca = null;
+  // notas de serviço (uma vez por nota, como no Faturamento)
+  const por = {};
+  (nf ? nf.linhas : []).forEach(x => { if (x.dup) return;
+    const o = por[x.nota] = por[x.nota] || { nota: x.nota, data: x.data, parc: x.parc, cnpj: x.cnpj || '', nun: x.nun || '', bruto: 0, vnota: 0 };
+    o.bruto = r2(o.bruto + (x.bruto || 0)); o.vnota = Math.max(o.vnota, x.vnota || 0);
+    IMP_NF.forEach(([k]) => { if (x[k]) o[k] = Math.max(o[k] || 0, x[k]); }); });
+  const notas = Object.values(por).sort((a, b) => (+a.nota || 0) - (+b.nota || 0));
+  notas.forEach(o => { o.ir = r2((o.irRet || 0) + (o.irrf || 0)); o.liq = r2(o.bruto - o.ir - (o.pisRet || 0) - (o.cofRet || 0) - (o.csllRet || 0)); });
+  const recibos = rc ? soma(rc.linhas, x => x.vnota) : 0, cancel = ca ? soma(ca.linhas, x => x.vnota) : 0, udig = soma(notas, o => o.bruto);
+  // receitas financeiras do balancete (créditos − débitos do mês), sem as contas de PIS/COFINS
+  const fin = { juros: 0, selic: 0, patrocinio: 0, descontos: 0, rendimentos: 0, outras: 0 }, contasFin = [];
+  if (BAL) Object.keys(BAL).filter(c => ehAnal(c) && /^3/.test(c) && (c.indexOf(PISC.recFin) === 0 || /PATROC/.test(norm(BAL[c].desc))) && !/PIS|COFINS/.test(norm(BAL[c].desc))).forEach(c => {
+    const v = r2(Math.abs(+BAL[c].c || 0) - Math.abs(+BAL[c].d || 0)); if (Math.abs(v) < 0.005) return;
+    const cat = (CAT_FIN.find(([, , re]) => re.test(norm(BAL[c].desc))) || ['outras'])[0];
+    fin[cat] = r2(fin[cat] + v); contasFin.push({ conta: c, desc: BAL[c].desc, cat, v });
+  });
+  const baseFin = r2(fin.juros + fin.selic + fin.descontos + fin.rendimentos + fin.outras), totFin = r2(baseFin + fin.patrocinio);
+  const base = r2(recibos + udig - cancel);
+  const pisCum = r2(base * PISC.pis), cofCum = r2(base * PISC.cof);
+  const retPis = soma(notas, o => o.pisRet || 0), retCof = soma(notas, o => o.cofRet || 0);
+  const pisNc = r2(baseFin * PISC.pisNc + fin.patrocinio * PISC.pisPat), cofNc = r2(baseFin * PISC.cofNc + fin.patrocinio * PISC.cofPat);
+  const A = { recibos, cancel, udig, exp: 0, base, fin, baseFin, totFin, contasFin, pisCum, cofCum, retPis, retCof, pisRecolher: r2(pisCum - retPis), cofRecolher: r2(cofCum - retCof), pisNc, cofNc,
+    iss: r2(udig * PISC.iss), issRet: soma(notas, o => o.issRet || 0), issNotas: soma(notas, o => o.iss || 0) };
+  A.pisTotal = r2(A.pisRecolher + pisNc); A.cofTotal = r2(A.cofRecolher + cofNc);
+  const mv = c => !BAL ? NaN : !BAL[c] ? 0 : r2(Math.abs(+BAL[c].d || 0) - Math.abs(+BAL[c].c || 0));   // débitos − créditos do mês
+  const credM = c => !BAL ? NaN : !BAL[c] ? 0 : r2(Math.abs(+BAL[c].c || 0));
+  const ref = mes.slice(5) + '/' + mes.slice(0, 4);
+  const L = [
+    linha({ sec: 'piscofins', lado: -1, contas: PISC.pisFat, nome: '( - ) PIS s/ faturamento · débitos − créditos do mês', esperado: pisCum, ctb: mv(PISC.pisFat), detalhe: 'Base cumulativa ' + fmt(base) + ' × 0,65%' }),
+    linha({ sec: 'piscofins', lado: -1, contas: PISC.cofFat, nome: '( - ) COFINS s/ faturamento · débitos − créditos do mês', esperado: cofCum, ctb: mv(PISC.cofFat), detalhe: 'Base cumulativa ' + fmt(base) + ' × 3%' }),
+    linha({ sec: 'piscofins', lado: -1, contas: PISC.pisFin, nome: '(-) PIS s/ receitas financeiras · débitos − créditos do mês', esperado: pisNc, ctb: mv(PISC.pisFin), detalhe: 'Receitas financeiras ' + fmt(baseFin) + ' × 0,65%' + (fin.patrocinio ? ' + patrocínio ' + fmt(fin.patrocinio) + ' × 1,65%' : '') }),
+    linha({ sec: 'piscofins', lado: -1, contas: PISC.cofFin, nome: '(-) COFINS s/ receitas financeiras · débitos − créditos do mês', esperado: cofNc, ctb: mv(PISC.cofFin), detalhe: 'Receitas financeiras ' + fmt(baseFin) + ' × 4%' + (fin.patrocinio ? ' + patrocínio ' + fmt(fin.patrocinio) + ' × 7,6%' : '') }),
+    linha({ sec: 'piscofins', contas: PISC.pisRet, nome: 'PIS a recuperar (retido nas notas, compensado na apuração)', esperado: 0, detalhe: 'Retenções do mês ' + fmt(retPis) + ' compensadas no PIS a recolher: saldo zero' }),
+    linha({ sec: 'piscofins', contas: PISC.cofRet, nome: 'COFINS a recuperar (retido nas notas, compensado na apuração)', esperado: 0, detalhe: 'Retenções do mês ' + fmt(retCof) + ' compensadas na COFINS a recolher: saldo zero' }),
+    linha({ sec: 'piscofins', contas: PISC.pisRec, nome: 'PIS a recolher', esperado: -A.pisTotal, detalhe: 'Apuração de ' + ref + ': cumulativo ' + fmt(A.pisRecolher) + ' + não cumulativo ' + fmt(pisNc) + ' (vence no mês seguinte)' }),
+    linha({ sec: 'piscofins', contas: PISC.cofRec, nome: 'COFINS a recolher', esperado: -A.cofTotal, detalhe: 'Apuração de ' + ref + ': cumulativo ' + fmt(A.cofRecolher) + ' + não cumulativo ' + fmt(cofNc) + ' (vence no mês seguinte)' })
+  ];
+  // lançamentos do mês e situação no balancete
+  const H = t => (t + ' REF. ' + ref).toUpperCase();
+  const lanc = [
+    { d: PISC.pisFat, c: PISC.pisRec, v: pisCum, h: H('PIS s/ faturamento'), ok: L[0] },
+    { d: PISC.cofFat, c: PISC.cofRec, v: cofCum, h: H('COFINS s/ faturamento'), ok: L[1] },
+    { d: PISC.pisFin, c: PISC.pisRec, v: pisNc, h: H('PIS s/ receitas financeiras'), ok: L[2] },
+    { d: PISC.cofFin, c: PISC.cofRec, v: cofNc, h: H('COFINS s/ receitas financeiras'), ok: L[3] },
+    { d: PISC.pisRec, c: PISC.pisRet, v: retPis, h: H('Compensação PIS retido nas notas fiscais'), feito: credM(PISC.pisRet) },
+    { d: PISC.cofRec, c: PISC.cofRet, v: retCof, h: H('Compensação COFINS retida nas notas fiscais'), feito: credM(PISC.cofRet) }
+  ].filter(x => x.v >= 0.005);
+  // saldo anterior ainda no PIS/COFINS a recolher: pagamento do mês anterior não lançado
+  const ant = c => BAL && BAL[c] ? r2(-(+BAL[c].sa || 0)) : 0;
+  return { linhas: L, A, notas, rc, nf, ca, caNf, lanc, ref, antPis: ant(PISC.pisRec), antCof: ant(PISC.cofRec), pagPis: BAL && BAL[PISC.pisRec] ? r2(Math.abs(+BAL[PISC.pisRec].d || 0) - (credM(PISC.pisRet) || 0)) : 0, pagCof: BAL && BAL[PISC.cofRec] ? r2(Math.abs(+BAL[PISC.cofRec].d || 0) - (credM(PISC.cofRet) || 0)) : 0 };   // débitos sem a compensação das retenções
+}
 function calcular(){
   return { bancos: calcBancos(), receber: calcReceber(), pagar: calcPagar(), consorcios: calcConsorcios(), emprestimos: calcEmprestimos(), faturamento: calcFaturamento(), pdd: calcPdd(), viagem: calcViagem(),
-    provisoes: calcProvisoes(), folha: calcFolha() };
+    provisoes: calcProvisoes(), folha: calcFolha(), piscofins: calcPisCofins() };
 }
 /* #FIM:CALCULO */
 
@@ -1262,8 +1329,127 @@ function renderFolha(){
   if (af && !isNaN(af.ctb) && af.ctb < -TOL) h += '<div class="note">Adiantamento de férias com saldo credor (' + fmt(af.ctb) + '): foi descontado na folha mais adiantamento de férias/abono do que o lançado como adiantamento. Confira o abono pago e o lançamento do adiantamento.</div>';
   return h + '<div class="note info">Despesas e contas quitadas no mês são conferidas pelo movimento (débitos ou créditos do balancete); contas a pagar e adiantamentos pelo saldo final (anterior + débitos − créditos que a folha gera). “ver” mostra os eventos da folha usados.</div>';
 }
+const nomeC = c => esc(c) + ' ' + esc(descConta(c));
+function renderPisCofins(){
+  const X = R.piscofins; if (!X) return semRel('piscofins');
+  const A = X.A, f = v => fmt(v);
+  const lin = (r, v, x) => '<tr><td class="left">' + r + '</td><td>' + (v === '' ? '' : f(v)) + '</td><td class="left muted small">' + (x || '') + '</td></tr>';
+  let h = [X.rc, X.nf, X.ca].filter(Boolean).map(origemRel).join('') +
+    kpis(X.linhas, kpi('PIS a recolher', f(A.pisTotal)) + kpi('COFINS a recolher', f(A.cofTotal)));
+  if (X.caNf) h += '<div class="note">O relatório importado como 1364 (cancelamentos) traz as mesmas notas do 1363 (NFEs de serviços): ficou fora da apuração. Importe o 1364 certo se houve cancelamento no mês.</div>';
+  h += '<h3>Apuração de ' + mesLbl(mes) + '</h3><div class="tscroll"><table><thead><tr><th class="left">Item</th><th>Valor</th><th class="left">Origem</th></tr></thead><tbody>' +
+    lin('Recibos', A.recibos, '1362 · Valor da Nota') + lin('Cancelamento de Recibos', -A.cancel, '1364 · Valor da Nota') + lin('Udigital (NFEs de serviços)', A.udig, '1363 · Valor Bruto, ' + X.notas.length + ' notas') + lin('Exportação', 0, 'não tributa PIS/COFINS') +
+    lin('<b>Base cumulativa</b>', A.base, 'recibos + NFEs − cancelamentos') +
+    lin('Receita financeira', A.totFin, 'balancete, créditos − débitos do mês') +
+    CAT_FIN.map(([k, n]) => A.fin[k] ? lin('&nbsp;&nbsp;' + n, A.fin[k]) : '').join('') + (A.fin.outras ? lin('&nbsp;&nbsp;Outras receitas financeiras', A.fin.outras) : '') +
+    lin('ISS (2% das NFEs)', A.iss, 'ISS destacado nas notas ' + f(A.issNotas) + (A.issRet ? ' · retido ' + f(A.issRet) : '')) +
+    '</tbody></table></div>';
+  h += '<div class="tscroll"><table><thead><tr><th class="left"></th><th>PIS</th><th>COFINS</th></tr></thead><tbody>' +
+    '<tr><td class="left">Cumulativo (0,65% / 3%)</td><td>' + f(A.pisCum) + '</td><td>' + f(A.cofCum) + '</td></tr>' +
+    '<tr><td class="left">(−) Retenções nas notas</td><td>' + f(A.retPis) + '</td><td>' + f(A.retCof) + '</td></tr>' +
+    '<tr><td class="left"><b>Recolher cumulativo</b></td><td><b>' + f(A.pisRecolher) + '</b></td><td><b>' + f(A.cofRecolher) + '</b></td></tr>' +
+    '<tr><td class="left"><b>Não cumulativo</b> (receitas financeiras 0,65% / 4%' + (A.fin.patrocinio ? '; patrocínio 1,65% / 7,6%' : '') + ')</td><td><b>' + f(A.pisNc) + '</b></td><td><b>' + f(A.cofNc) + '</b></td></tr>' +
+    '</tbody><tfoot><tr><td class="left">Total a recolher</td><td>' + f(A.pisTotal) + '</td><td>' + f(A.cofTotal) + '</td></tr></tfoot></table></div>';
+  if (A.contasFin.length) h += '<div class="muted small" style="margin:4px 0 10px">Receitas financeiras usadas: ' + A.contasFin.map(x => esc(x.conta) + ' ' + esc(x.desc) + ' ' + f(x.v)).join('; ') + '.</div>';
+  else if (BAL) h += '<div class="muted small" style="margin:4px 0 10px">Sem receita financeira no balancete do mês.</div>';
+  h += '<h3>Conferência com a contabilidade</h3>' + tabela(X.linhas, 'pc', 'Apuração');
+  // lançamentos
+  const sit = x => {
+    if (!BAL) return '<span class="muted">sem balancete</span>';
+    if (x.ok){ if (x.ok.st === 'ok') return '<span class="dok">já lançado</span>'; const falta = r2(x.v - (isNaN(x.ok.ctb) ? 0 : x.ok.ctb));
+      return Math.abs(x.ok.ctb) < 0.005 ? '<span class="dbad">falta lançar</span>' : '<span class="dbad">' + (falta > 0 ? 'falta ' + f(falta) : 'lançado a mais ' + f(-falta)) + '</span>'; }
+    const dif = r2(x.v - x.feito); return Math.abs(dif) <= TOL ? '<span class="dok">já lançado</span>' : Math.abs(x.feito) < 0.005 ? '<span class="dbad">falta lançar</span>' : '<span class="dbad">diferença ' + f(dif) + '</span>';
+  };
+  h += '<h3>Lançamentos do mês</h3><div class="muted small" style="margin-bottom:6px">Provisão do PIS/COFINS no resultado, nas receitas financeiras e no passivo, e a compensação das retenções. A situação compara com o balancete de ' + mesLbl(mes) + '.</div>' +
+    '<div class="tscroll"><table><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th><th class="left">Situação</th></tr></thead><tbody>' +
+    X.lanc.map(x => '<tr><td class="left">' + nomeC(x.d) + '</td><td class="left">' + nomeC(x.c) + '</td><td>' + f(x.v) + '</td><td class="left">' + esc(x.h) + '</td><td class="left">' + sit(x) + '</td></tr>').join('') + '</tbody></table></div>';
+  // pagamento: o saldo anterior do a recolher é pago no mês (DARF do mês anterior)
+  const pend = [['PIS', PISC.pisRec, X.antPis, X.pagPis], ['COFINS', PISC.cofRec, X.antCof, X.pagCof]].filter(([, , a, p]) => a - p > TOL);
+  if (BAL && pend.length) h += '<div class="note">' + pend.map(([n, c, a, p]) => n + ' a recolher (' + esc(c) + '): saldo anterior ' + f(a) + (p > TOL ? ', pagamentos no mês ' + f(p) : ', sem pagamento no mês') + '. Se o DARF do mês anterior foi pago, falta lançar o pagamento (débito ' + esc(c) + ', crédito banco) de ' + f(r2(a - p)) + '.').join('<br>') + '</div>';
+  h += '<div class="note info">Pagamento: o DARF do mês é pago no mês seguinte (débito no PIS/COFINS a recolher, crédito no banco); o saldo de ' + mesLbl(mes) + ' deve ser só a apuração do mês.</div>';
+  // planilha e e-mail para o fiscal
+  const E = emailCfg();
+  h += '<h3>Planilha e e-mail para o fiscal</h3><div class="muted small" style="margin-bottom:8px">Gera a planilha no mesmo formato da “Apuração PIS e COFINS” do fiscal (com as fórmulas) e o e-mail com os valores do mês. O e-mail abre no seu programa de e-mail: anexe a planilha baixada.</div>' +
+    '<div class="filters" style="flex-wrap:wrap;gap:8px"><label>Para <input type="text" id="emPara" style="width:260px" value="' + esc(E.para) + '" onchange="salvarEmail()"></label>' +
+    '<label>Cc <input type="text" id="emCc" style="width:260px" value="' + esc(E.cc) + '" onchange="salvarEmail()"></label>' +
+    '<label>Pasta da planilha <input type="text" id="emPasta" style="width:420px" value="' + esc(E.pasta) + '" onchange="salvarEmail()"></label></div>' +
+    '<div class="filters" style="gap:8px;margin-top:8px"><button class="primary" type="button" onclick="baixarApuracao()">Baixar planilha (.xlsx)</button><button type="button" onclick="abrirEmailFiscal()">Abrir e-mail</button><button type="button" onclick="copiarEmailFiscal()">Copiar texto do e-mail</button></div>' +
+    '<pre id="emPrev" style="white-space:pre-wrap;background:var(--aud-surface-2,#f6f6f6);padding:10px;border-radius:6px;font:13px/1.5 inherit;margin-top:8px">' + esc(textoEmail(X)) + '</pre>';
+  return h;
+}
+// destinatários e pasta guardados na configuração da Datacom (sem dados no código)
+function emailCfg(){ const e = D.cfg.emailFiscal || {}; return { para: e.para || '', cc: e.cc || '', pasta: e.pasta || 'W:\\CLIENTES FISCAL\\' + mes.slice(0, 4) + '\\NUVEM DATACOM LOCACAO LTDA\\PLANILHAS DE APURAÇÃO' }; }
+function salvarEmail(){ D.cfg.emailFiscal = { para: $('emPara').value.trim(), cc: $('emCc').value.trim(), pasta: $('emPasta').value.trim() }; salvar(); const p = $('emPrev'); if (p && R.piscofins) p.textContent = textoEmail(R.piscofins); }
+const brl = v => 'R$' + fmt(v);
+function assuntoEmail(){ return 'Planilha de Apuração PIS/COFINS mês ' + mes.slice(5) + '/' + mes.slice(0, 4) + ' | Datacom Locação'; }
+function textoEmail(X){
+  const A = X.A, E = emailCfg(), hr = new Date().getHours();
+  return (hr < 12 ? 'Bom dia!' : hr < 18 ? 'Boa tarde!' : 'Boa noite!') + '\n\nSegue informação PIS e COFINS.\n\nPlanilha salva na pasta:\n\n' + E.pasta + '\n\n' +
+    '- PIS Cumulativo = ' + brl(A.pisRecolher) + '\n- PIS não Cumulativo = ' + brl(A.pisNc) + '\n\n- COFINS Cumulativo = ' + brl(A.cofRecolher) + '\n- COFINS não Cumulativo = ' + brl(A.cofNc) + '\n';
+}
+function abrirEmailFiscal(){
+  const X = R.piscofins; if (!X) return; const E = emailCfg();
+  baixarApuracao();
+  const q = ['subject=' + encodeURIComponent(assuntoEmail()), 'body=' + encodeURIComponent(textoEmail(X))]; if (E.cc) q.push('cc=' + encodeURIComponent(E.cc));
+  location.href = 'mailto:' + encodeURIComponent(E.para).replace(/%40/g, '@').replace(/%2C/gi, ',').replace(/%3B/gi, ';') + '?' + q.join('&');
+}
+function copiarEmailFiscal(){ const X = R.piscofins; if (!X) return; const t = assuntoEmail() + '\n\n' + textoEmail(X);
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Texto do e-mail copiado.', 'ok'), () => msg('Não consegui copiar: selecione o texto abaixo e copie.', 'warn')); }
+// planilha no formato da "Apuração PIS e COFINS" do fiscal: resumo com fórmulas, notas de serviço, cancelamentos e recibos
+function planilhaApuracao(){
+  const X = R.piscofins, A = X.A, ws = {}, NUM = '#,##0.00';
+  const put = (ref, v) => { if (v === undefined || v === null || v === '') return;
+    ws[ref] = typeof v === 'object' ? Object.assign({ t: 'n', z: NUM }, v) : typeof v === 'number' ? { t: 'n', v, z: NUM } : { t: 's', v: String(v) }; };
+  const NF0 = 38, nNf = Math.max(X.notas.length, 1), NF1 = NF0 + nNf - 1;
+  const CA_T = NF1 + 5, CA_H = CA_T + 2, CA_TOT = CA_T + 3, CA_CAB = CA_T + 4, CA0 = CA_T + 5, cans = X.ca ? X.ca.linhas : [], CA1 = CA0 + Math.max(cans.length, 1) - 1;
+  const RC_T = CA1 + 4, RC_H = RC_T + 1, RC_TOT = RC_T + 2, RC_CAB = RC_T + 3, RC0 = RC_T + 4, recs = X.rc ? X.rc.linhas : [], RC1 = RC0 + Math.max(recs.length, 1) - 1;
+  put('B3', 'Recibos'); put('C3', { f: 'E' + RC_TOT, v: A.recibos }); put('D3', { f: 'C3-E' + RC_TOT, v: 0 });
+  put('B4', 'Cancelamento de Recibos'); put('C4', { f: 'E' + CA_TOT, v: -A.cancel }); put('D4', { f: 'C4-E' + CA_TOT, v: 0 });
+  put('B5', 'Udigital'); put('C5', { f: 'E36', v: A.udig }); put('D5', { f: 'C5-E36', v: 0 });
+  put('B6', 'Exportação'); put('C6', 0);
+  put('B7', 'TOTAL'); put('C7', { f: 'SUM(C3:C6)', v: r2(A.recibos - A.cancel + A.udig) });
+  put('B9', 'Receita Financeira'); put('C9', { f: 'SUM(C10:C15)', v: A.totFin });
+  put('B10', 'Juros Recebidos'); put('C10', A.fin.juros); put('B11', 'Atualização Selic'); put('C11', A.fin.selic); put('B12', 'Receita de Patrocinio'); put('C12', A.fin.patrocinio);
+  put('B13', 'Descontos Obtidos'); put('C13', A.fin.descontos); put('B14', 'Rend. Aplicações'); put('C14', A.fin.rendimentos);
+  if (A.fin.outras){ put('B15', 'Outras receitas financeiras'); put('C15', A.fin.outras); }
+  put('J16', 'Tipo'); put('K16', 'Tributa');
+  put('B17', 'ISS>>>>>>'); put('C17', { f: 'C5*0.02', v: A.iss }); put('D17', { f: 'K36-C17', v: r2(A.issNotas - A.iss) }); put('J17', 'Udigital:'); put('K17', 'Iss / Pis / Cofins / Cprb / Irpj / Csll');
+  put('B18', 'ISS Retido>'); put('C18', { f: 'H36', v: A.issRet }); put('D18', { f: 'H36-C18', v: 0 }); put('J18', 'Recibos:'); put('K18', 'Pis / Cofins / Cprb / Irpj / Csll');
+  put('B19', 'ISS a Pagar'); put('C19', { f: '$C$17-$C$18', v: r2(A.iss - A.issRet) }); put('J19', 'Exportações Notas:'); put('K19', 'Irpj / Csll');
+  put('B22', 'PIS'); put('C22', { f: '(($C$5+$C$4+$C$3)*0.0065)', v: A.pisCum }); put('E22', 'COFINS'); put('F22', { f: '(($C$5+$C$3+$C$4)*3%)', v: A.cofCum });
+  put('B23', 'Retenções'); put('C23', { f: 'I36', v: A.retPis }); put('D23', { f: 'C23-I36', v: 0 }); put('E23', 'Retenções'); put('F23', { f: 'J36', v: A.retCof });
+  put('B24', 'Recolher '); put('C24', { f: '$C$22-$C$23', v: A.pisRecolher }); put('E24', 'Recolher '); put('F24', { f: 'F22-F23', v: A.cofRecolher });
+  put('B26', 'PIS Não Cumulativo'); put('C26', { f: '((C10+C11+C13+C14+C15)*0.65%)+(C12*1.65%)', v: A.pisNc }); put('E26', 'COFINS Não Cumulativo'); put('F26', { f: '((C10+C11+C13+C14+C15)*4%)+(C12*7.6%)', v: A.cofNc });
+  put('B27', 'Recolher '); put('C27', { f: 'C26', v: A.pisNc }); put('E27', 'Recolher '); put('F27', { f: 'F26', v: A.cofNc });
+  put('B29', 'TOTAL'); put('C29', { f: 'C24+C27', v: A.pisTotal }); put('E29', 'TOTAL'); put('F29', { f: 'F24+F27', v: A.cofTotal });
+  put('B31', 'Devolução de venda'); put('C31', 0);
+  // notas de serviço
+  put('B34', 'DETALHAMENTO FATURAMENTO DE SERVIÇOS :'); put('B35', 'TOTAIS DAS NOTAS FISCAIS DO MÊS');
+  const cabNf = ['Valor Bruto', 'Valor Líq. Nota', 'Valor IRF', 'Iss Retido', 'Valor PIS', 'Valor COFINS', 'Valor ISS', 'Valor CSLL'];
+  cabNf.forEach((t, i) => put('EFGHIJKL'[i] + '35', t));
+  const campos = [o => o.bruto, o => o.liq, o => o.ir, o => o.issRet || 0, o => o.pisRet || 0, o => o.cofRet || 0, o => o.iss || 0, o => o.csllRet || 0];
+  campos.forEach((fn, i) => { const col = 'EFGHIJKL'[i]; put(col + '36', { f: 'SUM(' + col + NF0 + ':' + col + NF1 + ')', v: soma(X.notas, fn) }); });
+  ['Nro Nota', 'Razão Social Parceiro', 'CNPJ.CPF Parceiro'].forEach((t, i) => put('BCD'[i] + '37', t)); cabNf.forEach((t, i) => put('EFGHIJKL'[i] + '37', t)); put('M37', 'Nro Único'); put('N37', 'Observações');
+  X.notas.forEach((o, k) => { const r = NF0 + k; put('B' + r, +o.nota || o.nota); put('C' + r, o.parc); put('D' + r, o.cnpj); campos.forEach((fn, i) => put('EFGHIJKL'[i] + r, fn(o))); put('M' + r, o.nun ? +o.nun || o.nun : ''); });
+  // cancelamentos
+  put('B' + CA_T, 'CANCELAMENTO FATURAMENTO DE LOCAÇÃO :'); put('B' + CA_H, 'TOTAIS DOS RECIBOS CANCELADOS DO MÊS'); put('E' + CA_H, 'Valor ');
+  put('E' + CA_TOT, { f: 'SUM(E' + CA0 + ':E' + CA1 + ')', v: -A.cancel });
+  ['Nro Nota', 'Razão Social Parceiro', 'Data', 'Valor ', 'Nro Único'].forEach((t, i) => put('BCDEF'[i] + CA_CAB, t)); put('M' + CA_CAB, 'Observações');
+  cans.forEach((x, k) => { const r = CA0 + k; put('B' + r, +x.nota || x.nota); put('C' + r, x.parc); put('D' + r, br(x.data)); put('E' + r, -x.vnota); put('F' + r, x.nun ? +x.nun || x.nun : ''); });
+  // recibos
+  put('B' + RC_T, 'DETALHAMENTO FATURAMENTO DE LOCAÇÃO :'); put('B' + RC_H, 'TOTAIS DOS RECIBOS DO MÊS'); put('E' + RC_H, 'Valor ');
+  put('E' + RC_TOT, { f: 'SUM(E' + RC0 + ':E' + RC1 + ')', v: A.recibos });
+  ['Nro Nota', 'Razão Social Parceiro', 'Data', 'Valor ', 'Nro Único'].forEach((t, i) => put('BCDEF'[i] + RC_CAB, t)); put('M' + RC_CAB, 'Observações');
+  recs.forEach((x, k) => { const r = RC0 + k; put('B' + r, +x.nota || x.nota); put('C' + r, x.parc); put('D' + r, br(x.data)); put('E' + r, x.vnota); put('F' + r, x.nun ? +x.nun || x.nun : ''); });
+  ws['!ref'] = 'A1:N' + RC1;
+  ws['!cols'] = [{ wch: 2 }, { wch: 34 }, { wch: 40 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 36 }, { wch: 12 }, { wch: 12 }, { wch: 16 }];
+  const MES_N = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, MES_N[+mes.slice(5) - 1] + ' ' + mes.slice(0, 4));
+  return wb;
+}
+function baixarApuracao(){ if (!R.piscofins) return; XLSX.writeFile(planilhaApuracao(), 'Apuração PIS e COFINS - Datacom - ' + mes.slice(5) + '.' + mes.slice(0, 4) + '.xlsx'); }
 const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPagar, consorcios: renderConsorcios, emprestimos: renderEmprestimos, faturamento: renderFaturamento, pdd: renderPdd, viagem: renderViagem,
-  provisoes: renderProvisoes, folha: renderFolha };
+  provisoes: renderProvisoes, folha: renderFolha, piscofins: renderPisCofins };
 function renderStatusRel(){
   const M = D.meses[mes] || {};
   $('relStatus').innerHTML = '<div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Relatório</th><th class="left">Arquivo</th><th class="left">Emissão</th><th>Linhas</th><th class="left">Aba</th></tr></thead><tbody>' +
@@ -1342,6 +1528,11 @@ const PROC = {
       ['FO2', 'Salários a pagar = −(líquido da folha − líquido do pró-labore); FGTS a recolher = −(guia da folha + guia do 13º); pró-labore a pagar e 13º a pagar pelos créditos do mês.'],
       ['FO3', 'Adiantamentos (salário, pró-labore, 13º e férias) e férias a pagar pelo saldo: anterior + débitos − créditos que os relatórios geram (adiantamento pago, desconto na folha).'],
       ['FO4', 'IRRF e INSS retidos ficam fora: vão para a conta de tributos da DCTFWeb.']] },
+  piscofins: { passo: 'Usa os mesmos relatórios do Faturamento (<b>1362</b>, <b>1363</b> e <b>1364</b>) e o balancete do mês (receitas financeiras). Gerar a planilha de apuração e mandar o e-mail para o fiscal na etapa 2.',
+    regras: [['PC1', 'Base cumulativa = recibos (1362, Valor da Nota) + NFEs de serviços (1363, Valor Bruto, uma vez por nota) − cancelamentos (1364). PIS 0,65% e COFINS 3%, menos o PIS e a COFINS retidos nas notas = a recolher cumulativo.'],
+      ['PC2', 'Não cumulativo = receitas financeiras do balancete (grupo ' + PISC.recFin.replace(/\.$/, '') + ', créditos − débitos do mês, sem as contas de PIS/COFINS) × 0,65% e 4%; receita de patrocínio × 1,65% e 7,6%.'],
+      ['PC3', 'Contabilidade: ( - ) PIS/COFINS s/ faturamento (' + PISC.pisFat + ', ' + PISC.cofFat + ') e (-) PIS/COFINS s/ receitas financeiras (' + PISC.pisFin + ', ' + PISC.cofFin + ') pelo movimento do mês; PIS/COFINS a recuperar (' + PISC.pisRet + ', ' + PISC.cofRet + ') zerados pela compensação; PIS/COFINS a recolher (' + PISC.pisRec + ', ' + PISC.cofRec + ') com saldo = apuração do mês.'],
+      ['PC4', 'Um 1364 igual ao 1363 (mesmas notas e valores) não é cancelamento e fica fora da apuração. Os históricos dos lançamentos saem em maiúsculas.']] },
   faturamento: { passo: 'Emitir os relatórios <b>1362 - Recibos de Locação</b>, <b>1363 - NFEs Serviços</b> e <b>1364 - Cancelamento de Recibos</b> do mês.',
     regras: [['F1', 'Receita de locação (3.1.1.01.02.00001): créditos do mês = soma do Valor da Nota dos recibos (1362).'],
       ['F1b', 'A receita de locação de infraestrutura não pode ter débito: débito nela é desconto de duplicata e vai para 2.1.1.06.01.00001 (duplicatas descontadas), com lançamento sugerido de reclassificação.'],
@@ -1398,6 +1589,7 @@ function exportar(){
     $('impArea').setAttribute('data-recolher', 'Importar ' + (um ? 'o relatório' : 'os relatórios') + ' do Sankhya do mês');
     $('impTxt').innerHTML = (um ? 'Importe o relatório ' + nomes[0] : 'Importe os relatórios ' + nomes.join(', ') + ' (pode selecionar todos de uma vez)') + ' emitido no Sankhya. É reconhecido pelo título da 1ª linha e vale para o mês escolhido abaixo; importar de novo substitui o anterior. Relatório de outro assunto é recusado: cada aba da Datacom importa só os seus. Se o balancete do mês ainda não estiver no Book do Hub, importe aqui também o <b>Book da Datacom</b> (.xlsx): é usada a aba <b>Balancete</b>. Tudo fica só neste navegador.';
     $('btLimpar').textContent = um ? 'Apagar o relatório do mês' : 'Apagar os relatórios do mês';
+    if (SEC === 'piscofins') $('btLimpar').style.display = 'none';   // relatórios do Faturamento: apagar lá
     if (SEC === 'emprestimos'){
       $('impTit').textContent = 'Planilha de empréstimo (tabela Price)';
       $('impBt').textContent = 'Importar planilha (.xlsx)';
