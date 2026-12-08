@@ -185,7 +185,7 @@ footer{display:none}
   <input type="file" id="importFile" accept="application/json" onchange="importJSON(event)">
   <input type="file" id="globalPdfInput" accept="application/pdf" multiple onchange="handleGlobalPdfUpload(event)">
 </div>
-<p class="muted small" id="recImport" data-recolher="Como carregar os extratos" style="margin:10px 0 0">Envie o PDF do extrato atualizado (RFB/PGFN) de cada parcelamento — ou cole o texto manualmente — e a ferramenta extrai os valores e calcula o que deve ficar na contabilidade. Os dados ficam salvos apenas neste navegador; a leitura do PDF acontece localmente, nada é enviado para a internet.</p>
+<p class="muted small" id="recImport" data-recolher="Como carregar os extratos" style="margin:10px 0 0">Envie o PDF do extrato atualizado (RFB/PGFN) de cada parcelamento — ou cole o texto manualmente — e a ferramenta extrai os valores e calcula o que deve ficar na contabilidade. Os extratos ficam salvos no Hub (neste navegador e na nuvem do Hub, para abrir em outro computador); a leitura do PDF acontece localmente.</p>
 </div>
 
 <section class="panel" id="tab-processo">
@@ -1106,15 +1106,65 @@ async function handleGlobalPdfUpload(ev){
 }
 
 // ---------- persistence ----------
+// Os extratos ficam em três lugares: banco local do Hub (HubDB, sem limite de tamanho, com o texto do PDF), localStorage
+// (cópia leve, sem o texto do PDF, que também avisa outra cópia aberta do painel) e Firebase (doc "parcelamentos-federais",
+// gravado pelo admin, para valer em qualquer computador). Ao abrir, fica a versão mais recente (data em "em").
+const HUBA = (() => { try { return window.parent !== window && window.parent.HubAuth ? window.parent.HubAuth : null; } catch(e){ return null; } })();
+const META_PARC = 'parcelamentos-federais', DOC_PARC = 'parcelamentos-federais', EM_KEY = STORAGE_KEY + '-em';
+let parcEm = '', parcSig = '', tNuvem = null;
+const leveCards = arr => arr.map(c => Object.assign({}, c, { rawPaste: '' }));
+const assinatura = () => JSON.stringify(cards.map(c => Object.assign({}, c, { rawPaste: '', open: undefined })));
+const temDados = arr => (arr || []).some(c => c && (c.parcelamento || c.dividaConsolidada || c.saldoDevedor));
+const comLimiteP = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('tempo')), ms))]);
+function gravarLocal(){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(leveCards(cards))); localStorage.setItem(EM_KEY, parcEm); return true; }
+  catch(e){ return false; }
+}
 function save(){
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cards)); } catch(e){}
+  const sig = assinatura();
+  if (sig === parcSig){ try { localStorage.setItem(STORAGE_KEY, JSON.stringify(leveCards(cards))); } catch(e){} return; }   // só abriu/fechou um quadro
+  parcSig = sig; parcEm = new Date().toISOString();
+  const okLocal = gravarLocal();
+  if (window.HubDB) HubDB.setMeta(META_PARC, { cards, em: parcEm }).then(() => avisoGravacao(''), () => { if (!okLocal) avisoGravacao('Não consegui gravar os extratos neste navegador (armazenamento cheio). Exporte os dados (JSON) para não perder.'); });
+  else if (!okLocal) avisoGravacao('Não consegui gravar os extratos neste navegador (armazenamento cheio). Exporte os dados (JSON) para não perder.');
+  clearTimeout(tNuvem); tNuvem = setTimeout(() => nuvemParc(true), 1500);
+}
+function avisoGravacao(t){ const el = document.getElementById('globalPdfMsg'); if (el && t){ el.className = 'pdf-msg parse-msg err'; el.textContent = t; } }
+async function nuvemParc(gravar){
+  if (!HUBA) return;
+  try {
+    if (gravar){ if (HUBA.papel === 'admin' && parcEm) await HUBA.gravarDoc(DOC_PARC, { cards: leveCards(cards), savedAt: parcEm }); return; }
+    return await comLimiteP(HUBA.lerDoc(DOC_PARC), 6000);
+  } catch(e){ return null; }
 }
 function load(){
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) { cards = JSON.parse(raw); return true; }
+    parcEm = localStorage.getItem(EM_KEY) || '';
+    if (raw) { cards = JSON.parse(raw); parcSig = assinatura(); return true; }
   } catch(e){}
   return false;
+}
+// versão mais recente entre localStorage, banco local do Hub e Firebase; true se trocou os cartões
+async function carregarGuardado(){
+  let melhor = null, trocou = false;
+  try { const m = window.HubDB ? await HubDB.getMeta(META_PARC) : null; if (m && Array.isArray(m.cards) && m.em && m.em >= parcEm) melhor = { cards: m.cards, em: m.em, de: 'db' }; } catch(e){}
+  const d = await nuvemParc(false), emAtual = melhor ? melhor.em : parcEm;
+  if (d && Array.isArray(d.cards) && (d.savedAt || '') > emAtual){
+    // a nuvem não tem o texto do PDF: aproveita o que já está aqui para o mesmo parcelamento
+    const base = melhor ? melhor.cards : cards;
+    melhor = { cards: d.cards.map(c => { const a = base.find(x => x.parcelamento && x.parcelamento === c.parcelamento); return Object.assign({}, c, { rawPaste: a ? a.rawPaste || '' : '', open: a ? a.open : false }); }), em: d.savedAt, de: 'nuvem' };
+  }
+  if (melhor && (temDados(melhor.cards) || !temDados(cards))){
+    cards = melhor.cards.length ? melhor.cards : [blankCard()]; parcEm = melhor.em; parcSig = assinatura(); trocou = true;
+    gravarLocal(); if (melhor.de === 'nuvem' && window.HubDB) HubDB.setMeta(META_PARC, { cards, em: parcEm }).catch(() => {});
+  } else if (window.HubDB && temDados(cards)){
+    // primeira vez (dados antigos só no localStorage) ou o banco local está atrás: completa o banco local
+    if (!parcEm){ parcEm = new Date().toISOString(); gravarLocal(); }
+    HubDB.setMeta(META_PARC, { cards, em: parcEm }).catch(() => {});
+  }
+  if (temDados(cards) && parcEm && (!d || (d.savedAt || '') < parcEm)) nuvemParc(true);
+  return trocou;
 }
 function exportJSON(){
   const blob = new Blob([JSON.stringify(cards, null, 2)], {type:'application/json'});
@@ -1493,6 +1543,7 @@ if (!load() || cards.length === 0) {
       if (meses.length){ competencia = fimDoMes(meses[meses.length - 1]); try { localStorage.setItem(BASE_KEY, competencia); } catch(e){} }
     } catch(e){}
   }
+  await carregarGuardado();
   await carregarBalContabil();
   render();
 })();
