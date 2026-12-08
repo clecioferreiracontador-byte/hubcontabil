@@ -17,7 +17,7 @@ window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="conciliacao/hub-db.js?v=6"></script>
 <script src="conciliacao/razao-leitor.js?v=2"></script>
-<script src="lalur-trimestral.js?v=3"></script>
+<script src="lalur-trimestral.js?v=4"></script>
 <style>
 :root{--navy:#0D1B2E;--n2:#1A3A6B;--n3:#0F2035;--n4:#162840;--gold:#C9A84C;--g2:#E8C96A;--white:#EDEAE4;--gray:#6E7E8E;--gray2:#A0B0BE;--green:#27AE60;--green2:#2ECC71;--red:#C0392B;--red2:#E74C3C;--amber:#E67E22;--blue:#2980B9;--blue2:#3498DB;--bdr:rgba(201,168,76,.15);--r:10px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -471,6 +471,12 @@ html[data-theme="light"] .main .ares-k.rec b{color:#8C6D1F}
 #lalurTableWrap .dt thead th{font-size:13px;padding:7px 6px}
 #lalurTableWrap .lal-in{min-width:0;width:100%;font-size:12.5px;padding:3px 5px}
 #lalurTableWrap .lal-orig{font-size:9.5px;font-weight:500;color:var(--gray,#8a9aac);letter-spacing:.03em;text-transform:uppercase}
+/* LALUR trimestral: bloco da conferência com o balancete em azul; diferença verde (zerou) ou vermelha */
+#lalurTableWrap tr.lt-conf-h td{background:rgba(52,152,219,.28)!important;color:#BFE1FA!important;font-weight:700;letter-spacing:.02em;border-top:2px solid rgba(52,152,219,.7)}
+#lalurTableWrap tr.lt-conf td{background:rgba(52,152,219,.10)!important;color:#D6EAF8}
+#lalurTableWrap tr.lt-conf-d td:first-child{font-weight:700}
+#lalurTableWrap tr.lt-conf td[data-c="ok"]{color:var(--green2)!important;font-weight:700}
+#lalurTableWrap tr.lt-conf td[data-c="dif"]{color:var(--red2)!important;font-weight:700;background:rgba(231,76,60,.14)!important}
 #lalurTableWrap .lal-orig.pl{color:#E3B470}
 /* ===== Comparativo (Centerfrio) ===== */
 .comp-sec{font-weight:700;color:var(--g2);margin:20px 0 10px;font-size:15px;display:flex;align-items:center}
@@ -2672,7 +2678,7 @@ function rebuildMonthSelectors(){
   }
 }
 // cabeçalho do balancete: "Conta" (NHD) ou "Conta Contábil" (Landix) na 1ª coluna
-function ehCabBal(r){return !!r&&/^(conta( contabil)?|analitica)$/.test(normCab(r[0]));}
+function ehCabBal(r){return !!r&&/^(conta ?(contabil)?|analitica)$/.test(normCab(r[0]));}   // "ContaContabil" (Balancete do Book da Datacom) também
 function cabBal(rows){for(var r=0;r<Math.min(rows.length,10);r++){if(ehCabBal(rows[r]))return r;}return -1;}
 function findBalanceteSheet(wb,nomeAba){
   var names=nomeAba?[nomeAba]:wb.SheetNames.slice().sort(function(a,b){return (/balancete/i.test(b)?1:0)-(/balancete/i.test(a)?1:0);});

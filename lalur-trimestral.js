@@ -7,7 +7,8 @@ var lalurTrim = { man: {}, prejIR: 0, baseCS: 0 };
 var LT_ABERTOS = {};   // trimestres com os meses abertos na tela ({0..3: true})
 
 function ltF(v){ return (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-function ltR(v){ return Math.round((+v || 0) * 100) / 100; }
+// arredonda como a planilha/ERP: meio centavo vai para cima (40.027,005 → 40.027,01), sem o erro do ponto flutuante
+function ltR(v){ v = +v || 0; return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * 100 + 1e-6) / 100; }
 function ltTemMes(m){ return !!(BALHIST[m] && BALHIST[m]._mov); }
 // movimento acumulado do 1º mês do trimestre até o mês i ('d', 'c' ou 'dc' = débito − crédito)
 function ltMovQ(i, code, tipo){ var t = 0; for (var m = i - i % 3; m <= i; m++) t += lalMovMes(m, code, tipo); return t; }
@@ -48,6 +49,13 @@ function ltValLinha(lin, i){
   return ltR(v);
 }
 
+// resultado do mês m antes do IRPJ/CSLL (grupo 3 sem a provisão)
+function ltResMes(m){
+  var LC = CFG.LALUR, r = 0;
+  (LC.resultado || ['3']).forEach(function(c){ r -= lalMovMes(m, c, 'dc'); });
+  (LC.provisao || []).forEach(function(c){ r += lalMovMes(m, c, 'dc'); });
+  return ltR(r);
+}
 /* Apuração: para cada mês i com balancete, o acumulado do trimestre até i.
    O prejuízo fiscal / base negativa passa de um trimestre para o seguinte (compensação limitada a 30% do lucro). */
 function computeLalurTrim(){
@@ -61,6 +69,9 @@ function computeLalurTrim(){
     var res = 0; (LC.resultado || ['3']).forEach(function(c){ res -= ltMovQ(i, c, 'dc'); });
     (LC.provisao || []).forEach(function(c){ res += ltMovQ(i, c, 'dc'); });
     o.res = ltR(res);
+    // como na planilha: resultado só do mês e acumulado do ano (informativos; a apuração usa o acumulado do trimestre)
+    o.resMes = ltResMes(i);
+    var ano = 0; for (var a = 0; a <= i; a++) ano += ltResMes(a); o.resAno = ltR(ano);
     ['adicNT', 'adicT', 'exclNT', 'exclT'].forEach(function(g){ o[g] = ltR(soma(L[g], i)); });
     o.adic = ltR(o.adicNT + o.adicT); o.excl = ltR(o.exclNT + o.exclT);
     o.base = ltR(o.res + o.adic - o.excl);
@@ -70,7 +81,7 @@ function computeLalurTrim(){
     o.baseIR = ltR(o.base - o.compIR); o.baseCSLL = ltR(o.base - o.compCS);
     o.ir15 = ltR(Math.max(0, o.baseIR) * 0.15);
     o.adicIR = ltR(Math.max(0, o.baseIR - 20000 * n) * 0.10);
-    o.irAp = ltR(o.ir15 + o.adicIR);
+    o.irAp = ltR(Math.max(0, o.baseIR) * 0.15 + Math.max(0, o.baseIR - 20000 * n) * 0.10);   // soma sem arredondar as partes, como a planilha
     o.patLim = ltR(o.ir15 * 0.04);
     o.pat = ltR(Math.min(o.patLim, ltManQ({ k: 'pat', man: true }, i)));
     o.doa = ltR(ltManQ({ k: 'doa', man: true }, i));
@@ -141,10 +152,14 @@ function buildLalurTrim(){
   var cols = [];
   [0, 1, 2, 3].forEach(function(q){ if (LT_ABERTOS[q]) for (var m = 3 * q; m < 3 * q + 3; m++) cols.push({ m: m, q: q }); cols.push({ m: 'T', q: q }); });
   var colC = function(col){ return col.m === 'T' ? (ultQ[col.q] !== null ? calc[ultQ[col.q]] : null) : calc[col.m]; };
-  var val = function(col, f){ var c = colC(col); return c ? f(c) : undefined; };
-  var row = function(lbl, tip, cls, f, pad){
+  var val = function(col, f){ var c = colC(col); return c ? f(c, col) : undefined; };
+  var row = function(lbl, tip, cls, f, pad, dif){
     var h = '<tr class="' + cls + '"><td style="padding-left:' + (pad || 12) + 'px">' + (tip ? '<span class="dlbl" data-tip="' + ltEsc(tip) + '">' + lbl + '</span>' : lbl) + '</td>';
-    cols.forEach(function(col){ h += ltNum(val(col, f)); }); return h + '</tr>';
+    cols.forEach(function(col){ var v = val(col, f), td = ltNum(v);
+      // diferença da conferência: verde quando zera, vermelha quando sobra valor
+      if (dif && v !== undefined) td = td.replace('<td', '<td data-c="' + (Math.abs(v) < 0.01 ? 'ok' : 'dif') + '"');
+      h += td; });
+    return h + '</tr>';
   };
   var rowLin = function(lin){
     var tip = lin.man ? (lin.auto === 'imob' ? 'Valor do mês digitado; sem valor digitado, vem do controle patrimonial (painel Imobilizado, classe dos bens arrendados). A coluna mostra o acumulado do trimestre.' : 'Valor do mês digitado aqui; a coluna mostra o acumulado do trimestre.') :
@@ -171,7 +186,10 @@ function buildLalurTrim(){
       (q + 1) + 'º trimestre<div class="lal-orig">' + (u === null ? 'sem balancete' : u === 3 * q + 2 ? 'fechado' : 'parcial até ' + M[u]) + '</div></th>';
   });
   h += '</tr></thead><tbody>';
-  h += row('Resultado antes do IRPJ/CSLL (acum. trimestre)', 'Receitas − despesas do grupo 3 do balancete no trimestre, sem a provisão de IRPJ/CSLL (' + (LC.provisao || []).join(', ') + ').', 'rst', function(c){ return c.res; });
+  var semProv = ' (receitas − despesas do grupo 3, sem a provisão de IRPJ/CSLL ' + (LC.provisao || []).join(', ') + ')';
+  h += row('Resultado acumulado trimestre (antes IRPJ/CSLL)', 'Do 1º mês do trimestre até a coluna; recomeça a cada trimestre' + semProv + '. É a base da apuração.', 'rst', function(c){ return c.res; });
+  h += row('Resultado do mês (antes IRPJ/CSLL)', 'Só o mês da coluna; no trimestre, a soma dos meses dele' + semProv + '.', 'rs', function(c, col){ return col.m === 'T' ? c.res : c.resMes; });
+  h += row('Resultado acumulado ano (antes IRPJ/CSLL)', 'De janeiro até a coluna' + semProv + '. Só informativo: no Lucro Real trimestral cada trimestre é apurado sozinho.', 'rs', function(c){ return c.resAno; });
   h += row('( + ) Adições', 'Não temporárias + temporárias.', 'rt', function(c){ return c.adic; });
   h += row('Não temporárias', '', 'rst', function(c){ return c.adicNT; }, 18);
   L.adicNT.forEach(function(l){ h += rowLin(l); });
@@ -205,15 +223,15 @@ function buildLalurTrim(){
   h += row('CSLL a recolher', '', 'rt', function(c){ return c.csRec; });
   h += row('Base negativa a transportar', '', 'rs', function(c){ return c.baseCSfim; }, 18);
   // conferência com o balancete
-  h += '<tr class="rt"><td colspan="' + (cols.length + 1) + '" style="padding-left:12px">Conferência com o balancete (acumulado do trimestre)</td></tr>';
-  h += row('Provisão IRPJ contabilizada', 'Conta ' + LC.provIR + ' · débitos − créditos no trimestre.', 'rs', function(c){ return c.provIR; }, 18);
-  h += row('Diferença IRPJ apurado − provisão', '', 'rst', function(c){ return ltR(c.irAp - c.provIR); }, 18);
-  h += row('IRPJ a recolher creditado (' + LC.recIR + ')', 'Créditos da conta no trimestre.', 'rs', function(c){ return c.recIRc; }, 18);
-  h += row('Diferença IRPJ a recolher', '', 'rst', function(c){ return ltR(c.irRec - c.recIRc); }, 18);
-  h += row('Provisão CSLL contabilizada', 'Conta ' + LC.provCS + ' · débitos − créditos no trimestre.', 'rs', function(c){ return c.provCS; }, 18);
-  h += row('Diferença CSLL apurada − provisão', '', 'rst', function(c){ return ltR(c.csAp - c.provCS); }, 18);
-  h += row('CSLL a recolher creditada (' + LC.recCS + ')', 'Créditos da conta no trimestre.', 'rs', function(c){ return c.recCSc; }, 18);
-  h += row('Diferença CSLL a recolher', '', 'rst', function(c){ return ltR(c.csRec - c.recCSc); }, 18);
+  h += '<tr class="lt-conf-h"><td colspan="' + (cols.length + 1) + '" style="padding-left:12px">Conferência com o balancete (acumulado do trimestre: cada trimestre começa do zero)</td></tr>';
+  h += row('Provisão IRPJ contabilizada', 'Conta ' + LC.provIR + ' · débitos − créditos do 1º mês do trimestre até a coluna.', 'lt-conf', function(c){ return c.provIR; }, 18);
+  h += row('Diferença IRPJ apurado − provisão', '', 'lt-conf lt-conf-d', function(c){ return ltR(c.irAp - c.provIR); }, 18, true);
+  h += row('IRPJ a recolher creditado (' + LC.recIR + ')', 'Créditos da conta do 1º mês do trimestre até a coluna.', 'lt-conf', function(c){ return c.recIRc; }, 18);
+  h += row('Diferença IRPJ a recolher', '', 'lt-conf lt-conf-d', function(c){ return ltR(c.irRec - c.recIRc); }, 18, true);
+  h += row('Provisão CSLL contabilizada', 'Conta ' + LC.provCS + ' · débitos − créditos do 1º mês do trimestre até a coluna.', 'lt-conf', function(c){ return c.provCS; }, 18);
+  h += row('Diferença CSLL apurada − provisão', '', 'lt-conf lt-conf-d', function(c){ return ltR(c.csAp - c.provCS); }, 18, true);
+  h += row('CSLL a recolher creditada (' + LC.recCS + ')', 'Créditos da conta do 1º mês do trimestre até a coluna.', 'lt-conf', function(c){ return c.recCSc; }, 18);
+  h += row('Diferença CSLL a recolher', '', 'lt-conf lt-conf-d', function(c){ return ltR(c.csRec - c.recCSc); }, 18, true);
   h += '</tbody></table>';
   h += ltLancamentos(calc, ultAno);
   var w = document.getElementById('lalurTableWrap'); w.style.display = 'block'; w.innerHTML = h;
