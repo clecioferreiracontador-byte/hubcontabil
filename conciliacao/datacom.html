@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
-<!-- Conciliação da Nuvem Datacom pelos relatórios do Sankhya (.xls): Saldos Contas, 1360 Contas a Pagar, 1361 Contas a Receber,
+<!-- Conciliação da Nuvem Datacom pelos relatórios do Sankhya (.xls) e da folha do Pessoal W (PDF: provisões de 13º e férias, resumos da folha): Saldos Contas, 1360 Contas a Pagar, 1361 Contas a Receber,
      1362 Recibos de Locação, 1363 NFEs Serviços, 1364 Cancelamento de Recibos, 1367 Parcelas Pagas de Consórcios e
      1368 Empréstimos a Pagar. Cada relatório é reconhecido pelo título da 1ª linha e guardado para o mês do Book do Hub.
      O saldo de cada conta pelo relatório é comparado com o balancete do mês (Book do Hub; se o mês não estiver lá, a aba
@@ -114,6 +114,7 @@ tr.info td{color:var(--aud-gray-700)}
 td.cas{color:var(--aud-gray-500)}
 </style>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="hub-db.js?v=6"></script>
 <script src="razao-leitor.js?v=2"></script>
 <script src="recolher.js?v=3"></script>
@@ -143,7 +144,7 @@ td.cas{color:var(--aud-gray-500)}
       <button class="danger" type="button" id="btLimpar" onclick="limpar()">Apagar os relatórios do mês</button>
       <span class="muted small">ou arraste os arquivos para esta área</span>
     </div>
-    <input type="file" id="inRel" accept=".xls,.xlsx,.xlsm" multiple onchange="importarVarios(this.files);this.value=''">
+    <input type="file" id="inRel" accept=".xls,.xlsx,.xlsm,.pdf" multiple onchange="importarVarios(this.files);this.value=''">
     <div id="relStatus" style="margin-top:10px"></div>
   </div>
   <div class="toolbar" style="margin-top:12px">
@@ -177,9 +178,12 @@ const SECOES = {
   emprestimos: { nome: 'Empréstimos a pagar', fonte: 'Empréstimos a pagar', rels: ['emprestimos'] },
   faturamento: { nome: 'Faturamento', fonte: 'Faturamento Sankhya', rels: ['recibos', 'nfse', 'cancel'] },   // contas de resultado: o Book confere o movimento do mês
   pdd: { nome: 'PDD', fonte: 'PDD', rels: ['pdd'] },
-  viagem: { nome: 'Adiantamento de viagem', fonte: 'Adiantamento de viagem', rels: ['viagem'] }
+  viagem: { nome: 'Adiantamento de viagem', fonte: 'Adiantamento de viagem', rels: ['viagem'] },
+  prov13: { nome: 'Provisão de 13º', fonte: 'Provisão de 13º', rels: ['prov13'] },
+  provferias: { nome: 'Provisão de férias', fonte: 'Provisão de férias', rels: ['provfer'] },
+  folha: { nome: 'Folha de pagamento', fonte: 'Folha de pagamento', rels: ['folmes', 'foladto', 'fol13', 'folfer'] }
 };
-const SEC = (location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento|pdd|viagem)\b/) || [])[1] || '';
+const SEC = (location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento|pdd|viagem|prov13|provferias|folha)\b/) || [])[1] || '';
 const FONTES = Object.values(SECOES).map(s => s.fonte).filter(Boolean);
 // relatórios do Sankhya: tipo, nome e como reconhecer pelo título da 1ª linha
 const RELS = [
@@ -195,11 +199,20 @@ const RELS = [
   { tipo: 'razcli', nome: 'Lançamentos Contábeis · razão de Clientes', re: /^LANCAMENTOS CONTABEIS/ },
   // planilhas sem título: reconhecidas pelo cabeçalho (lerPlanilhaControle)
   { tipo: 'pdd', nome: 'Empresas em PDD (planilha de controle)', re: /(?!)/ },
-  { tipo: 'viagem', nome: 'Adiantamentos exportados (Expresso)', re: /(?!)/ }
+  { tipo: 'viagem', nome: 'Adiantamentos exportados (Expresso)', re: /(?!)/ },
+  // relatórios da folha (Pessoal W, em PDF): reconhecidos pelo conteúdo (lerPdfPessoal)
+  { tipo: 'prov13', nome: 'Provisões de 13º (PDF)', re: /(?!)/ },
+  { tipo: 'provfer', nome: 'Provisões de férias (PDF)', re: /(?!)/ },
+  { tipo: 'folmes', nome: 'Resumo da folha · mês (PDF)', re: /(?!)/ },
+  { tipo: 'foladto', nome: 'Resumo da folha · adiantamentos (PDF)', re: /(?!)/ },
+  { tipo: 'fol13', nome: 'Folha de 13º (PDF)', re: /(?!)/ },
+  { tipo: 'folfer', nome: 'Resumo da folha · férias (PDF)', re: /(?!)/ }
 ];
 const NOME_REL = Object.fromEntries(RELS.map(r => [r.tipo, r.nome]));
 // relatórios desta aba: no Hub cada aba importa só os dela (sem ?sec=, todos)
 const RELS_SEC = RELS.filter(r => !SEC || SECOES[SEC].rels.includes(r.tipo));
+// extensão dos arquivos da aba: os relatórios da folha são PDF, os do Sankhya .xls
+const EXT_SEC = RELS_SEC.every(r => /\(PDF\)$/.test(r.nome)) ? 'PDF' : '.xls';
 const secDoRel = t => Object.keys(SECOES).find(s => SECOES[s].rels.includes(t));
 // colunas lidas (cabeçalho normalizado, sem acento e em maiúsculas)
 const COLS = {
@@ -232,6 +245,15 @@ const EMP = { cp: '2.1.1.05.01.00008', lp: '2.2.1.02.01.00003', jurCp: '2.1.1.05
 // PDD: a conta redutora = −(soma do Valor Líquido dos títulos da planilha "Empresas em PDD"), como a aba Controle PDD do Book
 // Adiantamento de viagem: a conta = soma do Saldo Remanescente do relatório da Expresso (aba Adto de Viagem do Book)
 const PDD = { conta: '1.1.2.01.01.00002' }, VIAGEM = { conta: '1.1.2.03.01.00004' };
+// Provisões (Pessoal W): a coluna "Conta Contábil" do relatório é o código reduzido do balancete; sem o reduzido, estas contas
+const PROV = {
+  prov13: { rel: 'prov13', contas: { '102': '2.1.1.01.03.00004', '103': '2.1.1.01.03.00005', '104': '2.1.1.01.03.00006' } },
+  provferias: { rel: 'provfer', contas: { '99': '2.1.1.01.03.00001', '100': '2.1.1.01.03.00002', '101': '2.1.1.01.03.00003' } }
+};
+// Folha de pagamento: contas a pagar, adiantamentos e despesas conferidos com os resumos da folha do mês
+const FOL = { salPagar: '2.1.1.01.01.00001', d13Pagar: '2.1.1.01.01.00002', ferPagar: '2.1.1.01.01.00003', plPagar: '2.1.1.01.01.00005', fgtsRec: '2.1.1.01.02.00002',
+  adto13: '1.1.2.03.01.00001', adtoSal: '1.1.2.03.01.00002', adtoFer: '1.1.2.03.01.00003', adtoPL: '1.1.2.03.01.00005',
+  despSal: '3.2.1.01.01.00001', despFgts: '3.2.1.01.01.00002', despInss: '3.2.1.01.01.00003', despPL: '3.2.1.01.01.00004', despInssPL: '3.2.1.01.01.00005', inssPL: 0.20 };
 const FAT = { locacao: '3.1.1.01.02.00001', servicos: '3.1.1.01.01.', iss: '3.1.1.02.02.00003', cancel: '3.1.1.02.01.00002' };   // servicos: o grupo inteiro
 /* #FIM:CONFIG */
 
@@ -404,6 +426,79 @@ function lerPlanilhaControle(rows){
   }
   return null;
 }
+// ===== relatórios da folha em PDF (Pessoal W): provisões de 13º e férias, resumos da folha do mês, adiantamento, 13º e férias =====
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
+const vBR = t => { t = String(t ?? '').trim(); const neg = /^-|-$/.test(t), v = +t.replace(/[^\d,]/g, '').replace(',', '.'); return isFinite(v) && /\d/.test(t) ? r2(neg ? -v : v) : NaN; };
+// linhas de cada página: itens do PDF agrupados pela altura, da esquerda para a direita
+async function linhasPdf(f){
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise, pags = [];
+  for (let p = 1; p <= pdf.numPages; p++){
+    const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 1 }), c = await pg.getTextContent(), L = [];
+    c.items.filter(i => i.str.trim()).map(i => ({ s: i.str.trim(), x: i.transform[4], y: vp.height - i.transform[5] })).sort((a, b) => a.y - b.y || a.x - b.x)
+      .forEach(i => { const l = L.find(l => Math.abs(l.y - i.y) < 2.5); if (l) l.its.push(i); else L.push({ y: i.y, its: [i] }); });
+    L.forEach(l => { l.its.sort((a, b) => a.x - b.x); l.t = l.its.map(i => i.s).join(' ').replace(/\s+/g, ' '); });
+    pags.push(L.sort((a, b) => a.y - b.y));
+  }
+  return pags;
+}
+const N2 = '(-?[\\d.]*\\d,\\d\\d-?)';
+const RE_PROV = new RegExp('^(\\d+)\\s+(PROVIS.+?)\\s+' + [N2, N2, N2, N2, N2, N2].join('\\s+') + '$', 'i');
+// Provisão de 13º / férias: linhas por funcionário (Func N - NOME) e o "Resumo por Empresas" (uma linha por conta reduzida)
+function lerProvisaoPdf(pags, T){
+  const tipo = /DECIMO TERCEIRO|PROVISAO DE 13/.test(T) ? 'prov13' : 'provfer';
+  const ref = T.match(/REFERENCIA\s*(\d{2})\/(\d{4})/), emi = T.match(/EMISSAO:?\s*(\d{2}\/\d{2}\/\d{4})/);
+  let modo = 'func', func = null, dep = ''; const emp = [], fun = [];
+  pags.flat().forEach(l => {
+    const n = norm(l.t);
+    if (/RESUMO POR DEPARTAMENTO/.test(n)) modo = 'dep'; else if (/RESUMO POR EMPRESAS/.test(n)) modo = 'emp';
+    let m = n.match(/^DEPARTAMENTO:\s*(.+)$/); if (m){ dep = m[1]; return; }
+    m = l.t.match(/^Func\s+(\d+)\s*-\s*(.+?)\s+Adm:\s*(\d{2}\/\d{2}\/\d{4})/i); if (m){ func = { num: m[1], nome: m[2].trim(), adm: isoData(m[3]) }; return; }
+    m = l.t.match(RE_PROV); if (!m) return;
+    const r = { red: m[1], desc: m[2].trim(), base: vBR(m[3]), parcela: vBR(m[4]), sa: vBR(m[5]), bx: vBR(m[6]), prov: vBR(m[7]), sf: vBR(m[8]) };
+    if (modo === 'func' && func) fun.push(Object.assign({ func: func.num, nome: func.nome, adm: func.adm, dep }, r)); else if (modo === 'emp') emp.push(r);
+  });
+  let linhas = emp;
+  if (!linhas.length){   // sem o resumo por empresas: soma dos funcionários por conta
+    const pr = {}; fun.forEach(f => { const o = pr[f.red] = pr[f.red] || { red: f.red, desc: f.desc, base: 0, parcela: 0, sa: 0, bx: 0, prov: 0, sf: 0 }; ['base', 'parcela', 'sa', 'bx', 'prov', 'sf'].forEach(k => o[k] = r2(o[k] + f[k])); });
+    linhas = Object.values(pr);
+  }
+  if (!linhas.length) throw new Error('não achei as contas da provisão no PDF');
+  return { tipo, mes: ref ? ref[2] + '-' + ref[1] : '', emissao: emi ? isoData(emi[1]) : '', linhas, extra: { func: fun } };
+}
+// Resumo da folha (mês, adiantamento, 13º, férias): eventos do "Resumo Geral" (proventos à esquerda, descontos à direita),
+// totais, bases, FGTS da guia e o resumo da GPS
+function lerFolhaPdf(pags, T){
+  const comp = T.match(/COMPETENCIA:?\s*(\d{2})\/(\d{4})/), emi = T.match(/(\d{2}\/\d{2}\/\d{4})/);
+  let pi = -1, li = -1; pags.forEach((L, p) => L.forEach((l, i) => { if (pi < 0 && /^RESUMO GERAL/.test(norm(l.t))) { pi = p; li = i; } }));
+  if (pi < 0) throw new Error('não achei o “Resumo Geral” da folha no PDF');
+  const L = pags.slice(pi).flat().slice(li), linhas = [];
+  const hi = L.findIndex(l => /PROVENTOS/.test(norm(l.t)) && /DESCONTOS/.test(norm(l.t)));
+  const xd = hi >= 0 ? L[hi].its.find(i => /^DESCONTOS/.test(norm(i.s))).x : 300;
+  const RE_EV = /^(\d+)\s*-\s*(.+?)\s+(-?[\d.]*\d,\d{3})\s+(-?[\d.]*\d,\d{2})$/;
+  for (let i = hi + 1; i < L.length && !/TOTAL BRUTO/.test(norm(L[i].t)); i++){
+    const esq = L[i].its.filter(x => x.x < xd - 3).map(x => x.s).join(' ').replace(/\s+/g, ' ').trim(), dir = L[i].its.filter(x => x.x >= xd - 3).map(x => x.s).join(' ').replace(/\s+/g, ' ').trim();
+    [[esq, 'P'], [dir, 'D']].forEach(([t, lado]) => { const m = t.match(RE_EV); if (m) linhas.push({ cod: m[1], desc: m[2].trim(), lado, ind: vBR(m[3]), valor: vBR(m[4]) }); });
+  }
+  if (!linhas.length) throw new Error('não achei os eventos do “Resumo Geral” da folha');
+  const Tr = norm(L.map(l => l.t).join(' | ')), g = re => { const m = Tr.match(re); return m ? vBR(m[1]) : NaN; };
+  const bases = {}; [...Tr.matchAll(/(19\d\d)\s*-\s*BASE [A-Z0-9 \-]+?\s+([\d.]*\d,\d\d)/g)].forEach(m => { bases[m[1]] = vBR(m[2]); });
+  const fg = re => { const m = Tr.match(re); return m ? vBR(m[1]) : NaN; };
+  const extra = { bruto: g(/TOTAL BRUTO:\s*([\d.,]+)/), desc: g(/TOTAL DE DESCONTOS:\s*([\d.,]+)/), liq: g(/TOTAL LIQUIDO:\s*([\d.,]+)/), bases,
+    fgts: fg(/REMUNERACAO S\/13 SAL:\s*[\d.,]+\s+[\d,]+\s+([\d.,]+)/), fgts13: fg(/REMUNERACAO C\/13 SAL:\s*[\d.,]+\s+[\d,]+\s+([\d.,]+)/),
+    gps: { emp: g(/PARTE EMPRESA:\s*([\d.,]+)/), rat: g(/RAT AJUSTADO\s*\(.*?\)\s*:\s*([\d.,]+)/), ret: g(/VLR RETIDO SEGURADOS:\s*([\d.,]+)/),
+      outros: g(/CAMPO 9:[\s|]*OUTROS:\s*([\d.,]+)/), total: g(/CAMPO 11:[\s|]*TOTAL:\s*([\d.,]+)/) } };
+  const P = linhas.filter(x => x.lado === 'P').map(x => norm(x.desc));
+  const tipo = P.some(d => /SALARIO BASE|PRO.?LABORE NAO|^PRO.?LABORE/.test(d) && !/ADIANT/.test(d)) ? 'folmes' : P.some(d => /13/.test(d)) ? 'fol13' : P.some(d => /FERIAS/.test(d)) ? 'folfer' : P.some(d => /ADIANT/.test(d)) ? 'foladto' : '';
+  if (!tipo) throw new Error('não reconheci o tipo da folha (mês, adiantamento, 13º ou férias)');
+  return { tipo, mes: comp ? comp[2] + '-' + comp[1] : '', emissao: emi ? isoData(emi[1]) : '', linhas, extra };
+}
+async function lerPdfPessoal(f){
+  if (!window.pdfjsLib) throw new Error('o leitor de PDF não carregou');
+  const pags = await linhasPdf(f), T = norm(pags.flat().slice(0, 400).map(l => l.t).join(' | '));
+  if (/PROVISAO DE/.test(T) && /SDO\.? ATUAL/.test(T)) return lerProvisaoPdf(pags, T);
+  if (pags.flat().some(l => /^RESUMO GERAL/.test(norm(l.t)))) return lerFolhaPdf(pags, T);
+  throw new Error('PDF não reconhecido: esperado um relatório da folha (provisão de 13º/férias ou resumo da folha)');
+}
 const mesAnterior = m => { const y = +m.slice(0, 4), mm = +m.slice(5, 7); return mm === 1 ? (y - 1) + '-12' : y + '-' + String(mm - 1).padStart(2, '0'); };
 // mês sugerido quando o Book do Hub ainda não tem mês: o anterior ao da emissão do relatório
 function mesDaEmissao(emissao){ if (!emissao) return ''; const y = +emissao.slice(0, 4), m = +emissao.slice(5, 7); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); }
@@ -413,6 +508,15 @@ async function importarVarios(files){
   const ok = [], ruins = [];
   for (const file of files){
     try {
+      // PDFs da folha: cada um vai para o mês da própria competência/referência
+      if (/\.pdf$/i.test(file.name)){
+        const r = await lerPdfPessoal(file);
+        if (!RELS_SEC.some(x => x.tipo === r.tipo)) throw new Error('é o relatório ' + NOME_REL[r.tipo] + ': importe-o na aba ' + SECOES[secDoRel(r.tipo)].nome);
+        const dest = r.mes || mes;
+        (D.meses[dest] = D.meses[dest] || {})[r.tipo] = { arq: file.name, emissao: r.emissao, em: new Date().toISOString(), linhas: r.linhas, extra: r.extra };
+        ok.push(NOME_REL[r.tipo] + (dest !== mes ? ' (competência ' + mesLbl(dest) + ')' : '') + ': ' + r.linhas.length + (/^prov/.test(r.tipo) ? ' contas' : ' eventos'));
+        continue;
+      }
       const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
       const nb = wb.SheetNames.find(s => norm(s) === 'BALANCETE');
       if (nb && wb.SheetNames.length > 1){
@@ -680,8 +784,81 @@ function calcViagem(){
     detalhe: 'Adiantamentos exportados da Expresso: soma do Saldo Remanescente (aba Adto de Viagem do Book)' })];
   return { linhas: L, rel, tot };
 }
+// Provisões: cada conta reduzida do "Resumo por Empresas" contra a conta do balancete (Sdo. Atual, credor)
+function calcProv(sec){
+  const P = PROV[sec], rel = relMes(mes, P.rel); if (!rel) return null;
+  const inv = {}; Object.keys(RED).forEach(c => { inv[cod(RED[c])] = c; });
+  const fun = (rel.extra && rel.extra.func) || [];
+  const L = rel.linhas.map(r => {
+    const c = inv[r.red] || P.contas[r.red] || '';
+    return linha({ sec, contas: c ? [c] : [], nome: r.desc + ' (red. ' + r.red + ')', esperado: -r.sf, st: c ? undefined : 'semconta', rr: r,
+      itens: fun.filter(f => f.red === r.red).map(f => ({ data: f.adm, parc: f.nome, nota: 'Func ' + f.func, hist: f.dep + ' · anterior ' + fmt(f.sa) + ' · baixa ' + fmt(f.bx) + ' · provisão ' + fmt(f.prov), valor: -f.sf })),
+      detalhe: 'Relatório de provisão (Pessoal W): Sdo. Atual da conta ' + r.red + ' no Resumo por Empresas' });
+  });
+  return { linhas: L, rel, func: fun };
+}
+// Folha: contas a pagar e adiantamentos pelo saldo esperado (saldo anterior + débitos − créditos que a folha gera);
+// despesas e contas a pagar quitadas no mês pelo movimento (lado: +1 créditos, −1 débitos), como no Faturamento
+function calcFolha(){
+  const fm = relMes(mes, 'folmes'), fa = relMes(mes, 'foladto'), f13 = relMes(mes, 'fol13'), ff = relMes(mes, 'folfer');
+  if (!fm && !fa && !f13 && !ff) return null;
+  const movF = (c, lado) => !BAL ? NaN : !BAL[c] ? 0 : r2(Math.abs(+(lado === 'c' ? BAL[c].c : BAL[c].d) || 0));
+  const sa = c => BAL && BAL[c] ? r2(+BAL[c].sa || 0) : (BAL ? 0 : NaN);
+  const ev = (rel, lado, f) => rel ? rel.linhas.filter(x => x.lado === lado && f(norm(x.desc))) : [];
+  const itE = (L, nome) => L.map(x => ({ parc: x.cod + ' - ' + x.desc, nota: x.lado === 'P' ? 'provento' : 'desconto', hist: nome, valor: x.valor }));
+  const ePL = d => /PRO.?LABORE/.test(d), eFer = d => /FERIAS|ABONO/.test(d);
+  const L = [];
+  // saldo esperado de uma conta patrimonial: anterior + débitos − créditos da folha
+  const saldo = (o, dL, cL) => { const d = soma(dL, x => x.valor), cr = soma(cL, x => x.valor);
+    L.push(linha(Object.assign({ sec: 'folha', esperado: r2(sa(o.contas) + d - cr), itens: itE(dL, 'débito').concat(itE(cL, 'crédito').map(i => Object.assign(i, { valor: -i.valor }))),
+      obs: 'Anterior ' + fmt(sa(o.contas)) + ' + débitos ' + fmt(d) + ' − créditos ' + fmt(cr) + ' (contábil: débitos ' + fmt(movF(o.contas, 'd')) + ', créditos ' + fmt(movF(o.contas, 'c')) + ')' }, o))); };
+  const movL = (o, lado, Lv, extra) => { const v = extra !== undefined ? extra : soma(Lv, x => x.valor);
+    L.push(linha(Object.assign({ sec: 'folha', lado: lado === 'c' ? 1 : -1, esperado: v, ctb: movF(o.contas, lado), itens: itE(Lv, lado === 'c' ? 'crédito' : 'débito') }, o))); };
+  if (fm){
+    const P = fm.linhas.filter(x => x.lado === 'P'), sal = P.filter(x => !ePL(norm(x.desc)) && !eFer(norm(x.desc)) && !/RESSARC/.test(norm(x.desc))), pl = P.filter(x => ePL(norm(x.desc)));
+    const plB = soma(pl, x => x.valor), plD = ev(fm, 'D', ePL), liqPL = r2(plB - soma(plD, x => x.valor)), X = fm.extra || {}, G = X.gps || {};
+    const basePL = X.bases && X.bases['1912'] !== undefined ? X.bases['1912'] : plB, inssPL = r2(basePL * FOL.inssPL);
+    movL({ contas: FOL.despSal, nome: 'Salários e ordenados · débitos do mês', detalhe: 'Resumo da folha: proventos de salário (sem pró-labore, férias e abono)' }, 'd', sal);
+    movL({ contas: FOL.despPL, nome: 'Pró-labore · débitos do mês', detalhe: 'Resumo da folha: evento de pró-labore' }, 'd', pl);
+    movL({ contas: FOL.despInssPL, nome: 'INSS s/ pró-labore (20%) · débitos do mês', detalhe: 'Base INSS pró-labore ' + fmt(basePL) + ' × 20%' }, 'd', [], inssPL);
+    if (!isNaN(G.emp)) movL({ contas: FOL.despInss, nome: 'INSS empresa (20% + RAT + terceiros) · débitos do mês',
+      detalhe: 'GPS: parte empresa ' + fmt(G.emp) + ' − INSS s/ pró-labore ' + fmt(inssPL) + ' + RAT ' + fmt(G.rat || 0) + ' + terceiros (campo 9) ' + fmt(G.outros || 0) }, 'd', [], r2(G.emp - inssPL + (G.rat || 0) + (G.outros || 0)));
+    if (!isNaN(X.fgts)) movL({ contas: FOL.despFgts, nome: 'FGTS · débitos do mês', detalhe: 'Guia FGTS: remuneração s/ 13º × 8%' }, 'd', [], X.fgts);
+    if (!isNaN(X.liq)) L.push(linha({ sec: 'folha', contas: FOL.salPagar, nome: 'Salários a pagar · líquido dos empregados', esperado: -r2(X.liq - liqPL),
+      obs: 'Líquido da folha ' + fmt(X.liq) + ' − líquido do pró-labore ' + fmt(liqPL) + ' (salário pago no mês seguinte)', detalhe: 'Resumo da folha: Total Líquido sem o pró-labore', itens: [] }));
+    movL({ contas: FOL.plPagar, nome: 'Pró-labore a pagar · créditos do mês', detalhe: 'Resumo da folha: pró-labore bruto (líquido ' + fmt(liqPL) + ')' }, 'c', pl);
+    const fg13 = f13 && f13.extra && !isNaN(f13.extra.fgts13) ? f13.extra.fgts13 : (!isNaN(X.fgts13) ? X.fgts13 : 0);
+    if (!isNaN(X.fgts)) L.push(linha({ sec: 'folha', contas: FOL.fgtsRec, nome: 'FGTS a recolher · guias do mês', esperado: -r2(X.fgts + fg13),
+      obs: 'FGTS da folha ' + fmt(X.fgts) + (fg13 ? ' + FGTS do 13º ' + fmt(fg13) : ''), detalhe: 'Guia FGTS do resumo da folha' + (fg13 ? ' e da folha de 13º' : ''), itens: [] }));
+  }
+  if (fa || fm){
+    const aS = ev(fa, 'P', d => /ADIANT/.test(d) && !ePL(d)), dS = ev(fm, 'D', d => /ADIANTAMENTO/.test(d) && !ePL(d) && !eFer(d) && !/13/.test(d));
+    const aP = ev(fa, 'P', ePL), dP = ev(fm, 'D', d => /ADIANT/.test(d) && ePL(d));
+    if (fa && fm){
+      saldo({ contas: FOL.adtoSal, nome: 'Adiantamento de salário', detalhe: 'Adiantamento pago (resumo de adiantamentos) − desconto na folha do mês' }, aS, dS);
+      saldo({ contas: FOL.adtoPL, nome: 'Adiantamento de pró-labore', detalhe: 'Adiantamento de pró-labore pago − desconto na folha do mês' }, aP, dP);
+    }
+  }
+  if (f13){
+    const b13 = f13.linhas.filter(x => x.lado === 'P'), d13 = ev(f13, 'D', d => /ANTECIP|ADIANT/.test(d) && /13/.test(d));
+    saldo({ contas: FOL.adto13, nome: 'Adiantamento de 13º salário', detalhe: 'Folha de 13º: proventos (parcela paga) − desconto da antecipação' }, b13, d13);
+    movL({ contas: FOL.d13Pagar, nome: '13º salário a pagar · créditos do mês', detalhe: 'Folha de 13º: total bruto' }, 'c', b13);
+  }
+  if (ff){
+    const bF = ff.linhas.filter(x => x.lado === 'P'), dF = ff.linhas.filter(x => x.lado === 'D'), dA = ev(fm, 'D', d => /(FERIAS|ABONO).*ADIANTAD/.test(d));
+    if (fm) saldo({ contas: FOL.adtoFer, nome: 'Adiantamento de férias', detalhe: 'Férias pagas (resumo de férias) − férias e abono adiantados descontados na folha do mês' }, bF, dA);
+    saldo({ contas: FOL.ferPagar, nome: 'Férias a pagar', detalhe: 'Resumo de férias: −bruto + descontos (líquido a pagar ' + fmt(ff.extra && ff.extra.liq) + ')' }, dF, bF);
+  }
+  // fora da conciliação: tributos retidos (vão para a DCTFWeb)
+  const irrf = soma([fm, fa, f13, ff].filter(Boolean).flatMap(r => ev(r, 'D', d => /IRRF/.test(d))), x => x.valor);
+  const ret = fm && fm.extra && fm.extra.gps ? fm.extra.gps.ret : NaN;
+  if (irrf || !isNaN(ret)) L.push(linha({ sec: 'folha', contas: [], fora: true, nome: 'Tributos retidos da folha (IRRF ' + fmt(irrf) + (isNaN(ret) ? '' : ', INSS dos segurados ' + fmt(ret)) + ')', esperado: NaN,
+    obs: 'Vão para a conta de tributos da DCTFWeb, conferida na aba DCTFWeb.', itens: [] }));
+  return { linhas: L, fm, fa, f13, ff };
+}
 function calcular(){
-  return { bancos: calcBancos(), receber: calcReceber(), pagar: calcPagar(), consorcios: calcConsorcios(), emprestimos: calcEmprestimos(), faturamento: calcFaturamento(), pdd: calcPdd(), viagem: calcViagem() };
+  return { bancos: calcBancos(), receber: calcReceber(), pagar: calcPagar(), consorcios: calcConsorcios(), emprestimos: calcEmprestimos(), faturamento: calcFaturamento(), pdd: calcPdd(), viagem: calcViagem(),
+    prov13: calcProv('prov13'), provferias: calcProv('provferias'), folha: calcFolha() };
 }
 /* #FIM:CALCULO */
 
@@ -868,7 +1045,36 @@ function renderViagem(){
     Object.keys(porSt).sort().map(s => '<tr><td class="left">' + esc(s) + '</td><td>' + fmt(porSt[s]) + '</td></tr>').join('') + '</tbody></table></div>' +
     (X.rel.linhas.some(x => x.data && x.data < (+mes.slice(0, 4) - 1) + mes.slice(4)) ? '<div class="note">Há adiantamento com mais de um ano em aberto: ' + X.rel.linhas.filter(x => x.data && x.data < (+mes.slice(0, 4) - 1) + mes.slice(4)).map(x => '#' + esc(x.num) + ' ' + esc(x.parc) + ' (' + br(x.data) + ', ' + esc(x.status) + ', ' + fmt(x.saldo) + ')').join('; ') + '. Confira se ele está na contabilidade.</div>' : '');
 }
-const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPagar, consorcios: renderConsorcios, emprestimos: renderEmprestimos, faturamento: renderFaturamento, pdd: renderPdd, viagem: renderViagem };
+function renderProv(sec){
+  const X = R[sec]; if (!X) return semRel(sec);
+  const tot = soma(X.rel.linhas, r => r.sf), dep = {};
+  X.func.forEach(f => { dep[f.dep] = r2((dep[f.dep] || 0) + f.sf); });
+  const B = c => BAL && BAL[c] ? BAL[c] : null;
+  let h = origemRel(X.rel) + kpis(X.linhas, kpi('Saldo atual do relatório', fmt(tot)) + kpi('Funcionários', new Set(X.func.map(f => f.func)).size)) + tabela(X.linhas, sec, 'Relatório');
+  h += '<h3>Movimento do mês</h3><div class="muted small" style="margin-bottom:6px">Saldo anterior e movimento do relatório (provisão do mês e baixas) contra o balancete: mostra se a diferença já vinha do mês anterior ou nasceu no mês.</div>' +
+    '<div class="tscroll"><table><thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Anterior · relatório</th><th>Anterior · contábil</th><th>Provisão + baixas · relatório</th><th>Créditos − débitos · contábil</th><th>Dif. anterior</th><th>Dif. movimento</th></tr></thead><tbody>' +
+    X.linhas.map(x => { const r = x.rr, b = B(x.contas[0]), saC = b ? r2(-(+b.sa || 0)) : NaN, mvC = b ? r2((+b.c || 0) - (+b.d || 0)) : NaN, mvR = r2(r.prov + r.bx);
+      return '<tr><td class="left">' + esc(x.contas[0] || '—') + '</td><td class="wrap">' + esc(r.desc) + '</td><td>' + fmt(r.sa) + '</td><td>' + fmt(saC) + '</td><td>' + fmt(mvR) + '</td><td>' + fmt(mvC) + '</td><td>' + difH(isNaN(saC) ? NaN : r2(saC - r.sa)) + '</td><td>' + difH(isNaN(mvC) ? NaN : r2(mvC - mvR)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  if (Object.keys(dep).length) h += '<h3>Por departamento</h3><div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Departamento</th><th>Saldo atual (todas as contas)</th></tr></thead><tbody>' +
+    Object.keys(dep).sort().map(d => '<tr><td class="left">' + esc(d) + '</td><td>' + fmt(dep[d]) + '</td></tr>').join('') + '</tbody></table></div>';
+  return h + '<div class="note info">“ver” mostra o saldo de cada funcionário na conta, com o saldo anterior, as baixas e a provisão do mês.</div>';
+}
+function renderFolha(){
+  const X = R.folha; if (!X) return semRel('folha');
+  const rels = [['Folha do mês', X.fm], ['Adiantamentos', X.fa], ['13º salário', X.f13], ['Férias', X.ff]];
+  let h = rels.filter(r => r[1]).map(r => origemRel(r[1])).join('') + kpis(X.linhas) + tabela(X.linhas, 'fo', 'Folha');
+  h += '<h3>Resumo dos relatórios</h3><div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Relatório</th><th>Total bruto</th><th>Descontos</th><th>Líquido</th><th>FGTS (guia)</th></tr></thead><tbody>' +
+    rels.map(([n, r]) => { const e = r && r.extra || {}; return '<tr><td class="left">' + n + '</td><td>' + (r ? fmt(e.bruto) : '<span class="muted">não importado</span>') + '</td><td>' + (r ? fmt(e.desc) : '') + '</td><td>' + (r ? fmt(e.liq) : '') + '</td><td>' + (r ? fmt(r2((e.fgts || 0) + (e.fgts13 || 0))) : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  const G = X.fm && X.fm.extra && X.fm.extra.gps;
+  if (G && !isNaN(G.total)) h += '<div class="muted small" style="margin-top:6px">GPS da folha do mês: parte empresa ' + fmt(G.emp) + ' · RAT ' + fmt(G.rat) + ' · retido dos segurados ' + fmt(G.ret) + ' · terceiros ' + fmt(G.outros) + ' · total ' + fmt(G.total) + '.</div>';
+  const falta = rels.filter(r => !r[1]).map(r => r[0]);
+  if (falta.length) h += '<div class="note">Sem ' + falta.join(', ') + ' de ' + mesLbl(mes) + ': as contas que dependem deles não foram conferidas.</div>';
+  const af = R.folha.linhas.find(x => x.contas[0] === FOL.adtoFer);
+  if (af && !isNaN(af.ctb) && af.ctb < -TOL) h += '<div class="note">Adiantamento de férias com saldo credor (' + fmt(af.ctb) + '): foi descontado na folha mais adiantamento de férias/abono do que o lançado como adiantamento. Confira o abono pago e o lançamento do adiantamento.</div>';
+  return h + '<div class="note info">Despesas e contas quitadas no mês são conferidas pelo movimento (débitos ou créditos do balancete); contas a pagar e adiantamentos pelo saldo final (anterior + débitos − créditos que a folha gera). “ver” mostra os eventos da folha usados.</div>';
+}
+const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPagar, consorcios: renderConsorcios, emprestimos: renderEmprestimos, faturamento: renderFaturamento, pdd: renderPdd, viagem: renderViagem,
+  prov13: () => renderProv('prov13'), provferias: () => renderProv('provferias'), folha: renderFolha };
 function renderStatusRel(){
   const M = D.meses[mes] || {};
   $('relStatus').innerHTML = '<div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Relatório</th><th class="left">Arquivo</th><th class="left">Emissão</th><th>Linhas</th><th class="left">Aba</th></tr></thead><tbody>' +
@@ -936,6 +1142,16 @@ const PROC = {
       ['D2', 'Títulos incluídos no mês são os que têm no histórico “incluído em PDD dd/mm/aaaa” com data do mês; linhas abaixo da linha de total ficam fora da soma.']] },
   viagem: { passo: 'Exportar da <b>Expresso</b> os adiantamentos em aberto no último dia do mês (adiantamentos-exportados.xlsx).',
     regras: [['V1', 'Adiantamento de viagem (' + VIAGEM.conta + ') = soma do Saldo Remanescente dos adiantamentos exportados, como a aba Adto de Viagem - Saldo Expresso do Book.']] },
+  prov13: { passo: 'Emitir no Pessoal W o relatório <b>Provisões de 13º</b> do mês (PDF, com o Resumo por Empresas).',
+    regras: [['PT1', 'Cada linha do Resumo por Empresas (contas 102 provisão, 103 INSS e 104 FGTS) vai para a conta do balancete com o mesmo código reduzido; saldo esperado = −Sdo. Atual.'],
+      ['PT2', 'A tabela de movimento compara o saldo anterior e a provisão + baixas do relatório com o saldo anterior e créditos − débitos do balancete, para mostrar se a diferença já vinha do mês anterior.']] },
+  provferias: { passo: 'Emitir no Pessoal W o relatório <b>Provisões de Férias</b> do mês (PDF, com o Resumo por Empresas).',
+    regras: [['PF1', 'Cada linha do Resumo por Empresas (contas 99 provisão, 100 INSS e 101 FGTS) vai para a conta do balancete com o mesmo código reduzido; saldo esperado = −Sdo. Atual.']] },
+  folha: { passo: 'Emitir no Pessoal W, em PDF: <b>Resumo Folha - Mês</b>, <b>Resumo Folha - Adiantamentos</b>, <b>Folha 13º</b> (quando houver) e <b>Resumo Folha - Férias</b> (quando houver).',
+    regras: [['FO1', 'Despesas pelo débito do mês: salários e ordenados = proventos de salário (sem pró-labore, férias e abono); pró-labore = evento de pró-labore; INSS s/ pró-labore = 20% da base; INSS empresa = parte empresa da GPS − INSS do pró-labore + RAT + terceiros; FGTS = guia (remuneração s/ 13º).'],
+      ['FO2', 'Salários a pagar = −(líquido da folha − líquido do pró-labore); FGTS a recolher = −(guia da folha + guia do 13º); pró-labore a pagar e 13º a pagar pelos créditos do mês.'],
+      ['FO3', 'Adiantamentos (salário, pró-labore, 13º e férias) e férias a pagar pelo saldo: anterior + débitos − créditos que os relatórios geram (adiantamento pago, desconto na folha).'],
+      ['FO4', 'IRRF e INSS retidos ficam fora: vão para a conta de tributos da DCTFWeb.']] },
   faturamento: { passo: 'Emitir os relatórios <b>1362 - Recibos de Locação</b>, <b>1363 - NFEs Serviços</b> e <b>1364 - Cancelamento de Recibos</b> do mês.',
     regras: [['F1', 'Receita de locação (3.1.1.01.02.00001): créditos do mês = soma do Valor da Nota dos recibos (1362).'],
       ['F2', 'Receita de serviços (grupo 3.1.1.01.01, todas as contas): créditos − débitos do mês = soma do Valor Bruto das NFEs (1363). O 1363 traz uma linha por item: o bruto dos itens é somado, linhas idênticas repetidas ficam de fora, e o Valor da Nota e os impostos contam uma vez por nota.'],
@@ -946,7 +1162,7 @@ function montarProcesso(){
   const secs = SEC ? [SEC] : Object.keys(SECOES);
   $('prObj').textContent = PROC.geral.obj;
   $('prPassos').innerHTML = ['Importar no <b>Book de conciliação</b> do Hub o balancete do mês (o Book da Datacom traz os códigos reduzidos usados nos fornecedores).']
-    .concat(secs.map(s => PROC[s].passo), [SEC ? 'Importar aqui ' + (RELS_SEC.length > 1 ? 'os relatórios' : 'o relatório') + ' (.xls) do mês' + (RELS_SEC.length > 1 ? ': pode selecionar os ' + RELS_SEC.length + ' de uma vez.' : '.') : 'Importar aqui os relatórios (.xls) do mês: pode selecionar todos de uma vez.', 'Na etapa 2, ver as contas com diferença e abrir “ver” para os títulos que formam o saldo.', 'Corrigir o Sankhya ou a contabilidade e importar de novo. O saldo vai sozinho ao Book do Hub como suporte.'])
+    .concat(secs.map(s => PROC[s].passo), [SEC ? 'Importar aqui ' + (RELS_SEC.length > 1 ? 'os relatórios' : 'o relatório') + ' (' + EXT_SEC + ') do mês' + (RELS_SEC.length > 1 ? ': pode selecionar os ' + RELS_SEC.length + ' de uma vez.' : '.') : 'Importar aqui os relatórios (.xls) do mês: pode selecionar todos de uma vez.', 'Na etapa 2, ver as contas com diferença e abrir “ver” para os títulos que formam o saldo.', 'Corrigir o Sankhya ou a contabilidade e importar de novo. O saldo vai sozinho ao Book do Hub como suporte.'])
     .map(t => '<li>' + t + '</li>').join('');
   $('prRegras').innerHTML = secs.flatMap(s => PROC[s].regras).concat(PROC.geral.regras).map(r => '<tr><td class="left">' + r[0] + '</td><td class="wrap">' + r[1] + '</td></tr>').join('');
 }
@@ -986,8 +1202,8 @@ function exportar(){
   if (SEC){
     // importação só dos relatórios desta aba
     const nomes = RELS_SEC.map(r => '<b>' + esc(r.nome) + '</b>'), um = RELS_SEC.length === 1;
-    $('impTit').textContent = (um ? 'Relatório ' : 'Relatórios ') + RELS_SEC.map(r => r.nome).join(', ') + ' (.xls)';
-    $('impBt').textContent = um ? 'Importar relatório (.xls)' : 'Importar relatórios (.xls)';
+    $('impTit').textContent = (um ? 'Relatório ' : 'Relatórios ') + RELS_SEC.map(r => r.nome.replace(/ \(PDF\)$/, '')).join(', ') + ' (' + EXT_SEC + ')';
+    $('impBt').textContent = um ? 'Importar relatório (' + EXT_SEC + ')' : 'Importar relatórios (' + EXT_SEC + ')';
     $('impArea').setAttribute('data-recolher', 'Importar ' + (um ? 'o relatório' : 'os relatórios') + ' do Sankhya do mês');
     $('impTxt').innerHTML = (um ? 'Importe o relatório ' + nomes[0] : 'Importe os relatórios ' + nomes.join(', ') + ' (pode selecionar todos de uma vez)') + ' emitido no Sankhya. É reconhecido pelo título da 1ª linha e vale para o mês escolhido abaixo; importar de novo substitui o anterior. Relatório de outro assunto é recusado: cada aba da Datacom importa só os seus. Se o balancete do mês ainda não estiver no Book do Hub, importe aqui também o <b>Book da Datacom</b> (.xlsx): é usada a aba <b>Balancete</b>. Tudo fica só neste navegador.';
     $('btLimpar').textContent = um ? 'Apagar o relatório do mês' : 'Apagar os relatórios do mês';
