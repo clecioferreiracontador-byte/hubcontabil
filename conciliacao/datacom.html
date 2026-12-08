@@ -191,10 +191,11 @@ const SECOES = {
   faturamento: { nome: 'Faturamento', fonte: 'Faturamento Sankhya', rels: ['recibos', 'nfse', 'cancel'] },   // contas de resultado: o Book confere o movimento do mês
   pdd: { nome: 'PDD', fonte: 'PDD', rels: ['pdd'] },
   viagem: { nome: 'Adiantamento de viagem', fonte: 'Adiantamento de viagem', rels: ['viagem'] },
+  patrimonial: { nome: 'Controle patrimonial', fonte: 'Controle patrimonial Datacom', rels: ['patrim'] },
   provisoes: { nome: 'Provisões de férias e 13º', fonte: 'Provisões de férias e 13º', rels: ['prov13', 'provfer'] },
   folha: { nome: 'Folha de pagamento', fonte: 'Folha de pagamento', rels: ['folmes', 'foladto', 'fol13', 'folfer'] }
 };
-const SEC = ((location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento|pdd|viagem|provisoes|prov13|provferias|folha)\b/) || [])[1] || '').replace(/^prov(13|ferias)$/, 'provisoes');
+const SEC = ((location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento|pdd|viagem|patrimonial|provisoes|prov13|provferias|folha)\b/) || [])[1] || '').replace(/^prov(13|ferias)$/, 'provisoes');
 const FONTES = Object.values(SECOES).map(s => s.fonte).filter(Boolean);
 // relatórios do Sankhya: tipo, nome e como reconhecer pelo título da 1ª linha
 const RELS = [
@@ -211,6 +212,8 @@ const RELS = [
   // planilhas sem título: reconhecidas pelo cabeçalho (lerPlanilhaControle)
   { tipo: 'pdd', nome: 'Empresas em PDD (planilha de controle)', re: /(?!)/ },
   { tipo: 'viagem', nome: 'Adiantamentos exportados (Expresso)', re: /(?!)/ },
+  // aba Patrimonial do Book da Datacom (.xlsx): lida na importação do Book (lerPatrimonialBook)
+  { tipo: 'patrim', nome: 'Book da Datacom · aba Patrimonial', re: /(?!)/ },
   // relatórios da folha (Pessoal W, em PDF): reconhecidos pelo conteúdo (lerPdfPessoal)
   { tipo: 'prov13', nome: 'Provisões de 13º (PDF)', re: /(?!)/ },
   { tipo: 'provfer', nome: 'Provisões de férias (PDF)', re: /(?!)/ },
@@ -223,7 +226,7 @@ const NOME_REL = Object.fromEntries(RELS.map(r => [r.tipo, r.nome]));
 // relatórios desta aba: no Hub cada aba importa só os dela (sem ?sec=, todos)
 const RELS_SEC = RELS.filter(r => !SEC || SECOES[SEC].rels.includes(r.tipo));
 // extensão dos arquivos da aba: os relatórios da folha são PDF, os do Sankhya .xls
-const EXT_SEC = RELS_SEC.every(r => /\(PDF\)$/.test(r.nome)) ? 'PDF' : '.xls';
+const EXT_SEC = SEC === 'patrimonial' ? '.xlsx' : RELS_SEC.every(r => /\(PDF\)$/.test(r.nome)) ? 'PDF' : '.xls';
 const secDoRel = t => Object.keys(SECOES).find(s => SECOES[s].rels.includes(t));
 // colunas lidas (cabeçalho normalizado, sem acento e em maiúsculas)
 const COLS = {
@@ -293,7 +296,7 @@ function isoData(v){
 }
 function msg(t, tipo){ const d = document.createElement('div'); d.className = 'msg ' + (tipo || ''); d.innerHTML = t; $('msgs').appendChild(d); setTimeout(() => d.remove(), tipo === 'err' ? 15000 : 9000); }
 const pill = st => st === 'ok' ? '<span class="pill ok">Conciliada</span>' : st === 'bad' ? '<span class="pill bad">Diferença</span>' : st === 'semconta' ? '<span class="pill warn">Sem conta</span>' : st === 'fora' ? '<span class="pill cinza">Fora da conciliação</span>' : '<span class="pill cinza">Sem balancete</span>';
-const difH = v => isNaN(v) ? '—' : Math.abs(v) <= TOL ? '<span class="dok">' + (Math.abs(v) < 0.005 ? '0,00' : fmt(v)) + '</span>' : '<span class="dbad">' + fmt(v) + '</span>';
+const difH = (v, tol) => isNaN(v) ? '—' : Math.abs(v) <= (tol || TOL) ? '<span class="dok">' + (Math.abs(v) < 0.005 ? '0,00' : fmt(v)) + '</span>' : '<span class="dbad">' + fmt(v) + '</span>';
 /* #FIM:UTIL */
 
 /* #SEC:ESTADO */
@@ -384,6 +387,38 @@ function lerBalanceteBook(rows){
     if (r[1] !== null && r[1] !== '') red[c] = cod(r[1]);
   });
   return Object.keys(contas).length ? { mes: mesB, contas, red } : null;
+}
+// aba Patrimonial do Book da Datacom: data de referência (D2), resumo por classe (conta reduzida de aquisição e de
+// depreciação, valor de aquisição, depreciação acumulada, vida útil, depreciação do mês a contabilizar) e a lista de bens
+function lerPatrimonialBook(rows){
+  let ref = '';
+  rows.slice(0, 6).forEach(r => { if (!ref && r.some(c => /DATA REFERENCIA/.test(norm(c)))){ const d = r.find(c => ehNum(c) && c > 20000 && c < 80000); if (d !== undefined) ref = isoData(d); } });
+  const acha = re => rows.findIndex(r => r && r.some(c => re.test(norm(c))));
+  const hr = acha(/^CONTA CONTABIL AQUISICAO$/), hi = acha(/^DATA AQUISICAO OU BAIXA$/);
+  if (hr < 0 || hi < 0) return null;
+  const colDe = (r, re) => (rows[r] || []).map(norm).findIndex(h => re.test(h));
+  const k = { a: colDe(hr, /^CONTA CONTABIL AQUISICAO$/), cl: colDe(hr, /^CLASSIFICACAO/), d: colDe(hr, /^CONTA CONTABIL DEPRECIACAO$/), va: colDe(hr, /^VALOR AQUISICAO$/),
+    da: colDe(hr, /^DEPRECIACAO ACUMULADA$/), vr: colDe(hr, /^VALOR RESIDUAL$/), vida: colDe(hr, /^VIDA UTIL/), sa: colDe(hr, /^SALDO CONTABIL/), dm: colDe(hr, /^DEPRECIACAO DO MES/) };
+  const classes = [];
+  for (let i = hr + 1; i < hi && rows[i]; i++){
+    const r = rows[i], cl = String(r[k.cl] ?? '').trim();
+    if (/^TOTAL$/.test(norm(r[0]))) break;
+    if (!cl) continue;
+    classes.push({ classe: cl, redA: cod(r[k.a]), redD: cod(r[k.d]), custo: r2(num(r[k.va])), dep: ehNum(r[k.da]) ? r[k.da] : 0, residual: r2(num(r[k.vr])),
+      vida: ehNum(r[k.vida]) ? r[k.vida] : 0, saAnt: ehNum(r[k.sa]) ? r[k.sa] : NaN, depMes: ehNum(r[k.dm]) ? r2(r[k.dm]) : NaN });
+  }
+  const c = { data: colDe(hi, /^DATA AQUISICAO OU BAIXA$/), cl: colDe(hi, /^CLASSIFICACAO/), nf: colDe(hi, /^NOTA FISCAL/), forn: colDe(hi, /^NOME DO FORNECEDOR/), desc: colDe(hi, /^DESCRICAO$/),
+    v: colDe(hi, /^VALOR AQUISICAO OU/), dep: colDe(hi, /^DEPRECIACAO ACUMULADA$/), vc: colDe(hi, /^VALOR CONTABIL$/), dbx: colDe(hi, /^DATA AQUISICAO DO BEM BAIXADO/), obs: colDe(hi, /^VALOR DE VENDA/) };
+  const itens = [];
+  for (let i = hi + 1; i < rows.length; i++){
+    const r = rows[i] || [];
+    if (/^TOTAL$/.test(norm(r[0]))) break;
+    const data = isoData(r[c.data]), cl = String(r[c.cl] ?? '').trim();
+    if (!data || !cl || !ehNum(r[c.v])) continue;
+    itens.push({ data, classe: cl, nf: cod(r[c.nf]), forn: String(r[c.forn] ?? '').trim(), desc: String(r[c.desc] ?? '').trim(), valor: r2(r[c.v]),
+      dep: ehNum(r[c.dep]) ? r2(r[c.dep]) : 0, vc: ehNum(r[c.vc]) ? r2(r[c.vc]) : 0, baixaDe: isoData(r[c.dbx]), obs: c.obs >= 0 ? String(r[c.obs] ?? '').trim() : '' });
+  }
+  return classes.length ? { ref, classes, itens } : null;
 }
 // Lançamentos Contábeis (Sankhya): Data Movimento | Nº Lote | Valor Débito | Valor Crédito | Complemento | ... | Conta contábil | Nº Documento
 // Fica só a conta Clientes; o número da nota sai do complemento ("... CONF. DOC. 043140 ...").
@@ -534,6 +569,14 @@ async function importarVarios(files){
         const b = lerBalanceteBook(XLSX.utils.sheet_to_json(wb.Sheets[nb], { header: 1, raw: true, defval: null }));
         if (!b) throw new Error('a aba Balancete não tem contas');
         const m = b.mes || mes; D.bal[m] = { contas: b.contas, red: b.red, arq: file.name }; ok.push('balancete de ' + mesLbl(m) + ' (' + esc(file.name) + ')');
+        // aba Patrimonial (só na aba Controle patrimonial do Hub ou sem ?sec=): fica no mês do balancete do Book
+        const np = wb.SheetNames.find(s => norm(s) === 'PATRIMONIAL');
+        if (RELS_SEC.some(r => r.tipo === 'patrim')){
+          const p = np ? lerPatrimonialBook(XLSX.utils.sheet_to_json(wb.Sheets[np], { header: 1, raw: true, defval: null })) : null;
+          if (p){ (D.meses[m] = D.meses[m] || {}).patrim = { arq: file.name, emissao: '', em: new Date().toISOString(), linhas: p.itens, extra: { ref: p.ref, classes: p.classes } };
+            ok.push('controle patrimonial: ' + p.classes.length + ' classes e ' + p.itens.length + ' lançamentos (aba na posição de ' + br(p.ref) + ')'); }
+          else if (SEC === 'patrimonial') ruins.push('“' + esc(file.name) + '”: não encontrei a aba Patrimonial (resumo por classe e lista de bens)');
+        }
         continue;
       }
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
@@ -795,6 +838,44 @@ function calcViagem(){
     detalhe: 'Adiantamentos exportados da Expresso: soma do Saldo Remanescente (aba Adto de Viagem do Book)' })];
   return { linhas: L, rel, tot };
 }
+// Controle patrimonial (aba Patrimonial do Book): cada conta de custo = aquisições e baixas da lista de bens até o fim do
+// mês (classes com aquele reduzido de aquisição); cada depreciação acumulada = −coluna Depreciação Acumulada do resumo,
+// que vale para a data de referência da aba (no outro mês aparece só o custo). Até R$ 0,10 é arredondamento (o Book
+// soma ajustes de centavos nessas contas).
+const TOL_DEP = 0.10;
+function calcPatrimonial(){
+  const rel = relMes(mes, 'patrim'); if (!rel) return null;
+  const X = rel.extra || {}, cls = X.classes || [], ref = X.ref || '', fim = fimMes(mes), noRef = !!ref && ref.slice(0, 7) === mes;
+  const porRed = {}; Object.keys(RED).forEach(c => { porRed[cod(RED[c])] = c; });
+  const agrupa = key => { const g = {}; cls.forEach(k => { const r = cod(k[key]); if (r) (g[r] = g[r] || []).push(k); }); return g; };
+  const L = [], gA = agrupa('redA'), gD = agrupa('redD');
+  Object.keys(gA).forEach(r => {
+    const ks = gA[r], nomes = ks.map(k => k.classe), conta = porRed[r];
+    const its = rel.linhas.filter(i => nomes.includes(i.classe) && i.data <= fim), esp = soma(its, i => i.valor);
+    if (Math.abs(esp) < 0.005 && !(conta && temValor(conta))) return;
+    L.push(linha({ sec: 'patrimonial', tipo: 'Custo', contas: conta ? [conta] : [], nome: conta ? descConta(conta) : 'Reduzido ' + r, esperado: esp, st: conta ? undefined : 'semconta',
+      obs: 'Classes: ' + nomes.join(', '),
+      itens: its.map(i => ({ data: i.data, parc: i.forn, nota: i.nf, hist: i.classe + ' · ' + i.desc + (i.obs ? ' · ' + i.obs : ''), valor: i.valor })),
+      detalhe: 'Aba Patrimonial do Book: aquisições e baixas até ' + br(fim) + ' (' + its.length + ' lançamentos, reduzido ' + r + ')' }));
+  });
+  Object.keys(gD).forEach(r => {
+    const ks = gD[r], conta = porRed[r], esp = r2(-ks.reduce((a, k) => a + (+k.dep || 0), 0));
+    if (Math.abs(esp) < 0.005 && !(conta && temValor(conta))) return;
+    const o = { sec: 'patrimonial', tipo: 'Depreciação', contas: conta ? [conta] : [], nome: conta ? descConta(conta) : 'Reduzido ' + r, esperado: esp, st: conta ? undefined : 'semconta',
+      obs: 'Classes: ' + ks.map(k => k.classe).join(', '),
+      itens: ks.map(k => ({ data: ref, parc: k.classe, nota: '', hist: 'Vida útil ' + (k.vida || '—') + ' meses · custo ' + fmt(k.custo) + ' · depreciação do mês a contabilizar ' + (isNaN(k.depMes) ? '—' : fmt(k.depMes)), valor: r2(-k.dep) })),
+      detalhe: 'Aba Patrimonial do Book: depreciação acumulada do resumo em ' + br(ref) + ' (reduzido ' + r + ')' };
+    if (!noRef){ o.fora = true; o.st = 'fora'; o.obs += ' · a aba está na posição de ' + br(ref) + ': a depreciação acumulada só é conferida em ' + mesLbl(ref.slice(0, 7)); }
+    const l = linha(o);
+    if (noRef && conta && BAL && !isNaN(l.dif) && Math.abs(l.dif) <= TOL_DEP){ l.st = 'ok'; l.supSaldo = l.ctb; }
+    l.tol = TOL_DEP;
+    L.push(l);
+  });
+  // depreciação do mês: créditos − débitos de cada conta de depreciação × coluna "Depreciação do mês a contabilizar"
+  const mov = noRef ? Object.keys(gD).map(r => { const conta = porRed[r], b = conta && BAL ? BAL[conta] : null, aba = soma(gD[r], k => k.depMes);
+    if (!b && Math.abs(aba) < 0.005) return null; const ctb = b ? r2((+b.c || 0) - (+b.d || 0)) : NaN; return { conta: conta || 'reduzido ' + r, nome: conta ? descConta(conta) : '', aba, ctb, dif: isNaN(ctb) ? NaN : r2(ctb - aba) }; }).filter(Boolean) : [];
+  return { linhas: L, rel, ref, noRef, cls, mov };
+}
 // Provisões: cada conta reduzida do "Resumo por Empresas" contra a conta do balancete (Sdo. Atual, credor)
 function calcProv(sec){
   const P = PROV[sec], rel = relMes(mes, P.rel); if (!rel) return null;
@@ -873,7 +954,7 @@ function calcFolha(){
   return { linhas: L, fm, fa, f13, ff };
 }
 function calcular(){
-  return { bancos: calcBancos(), receber: calcReceber(), pagar: calcPagar(), consorcios: calcConsorcios(), emprestimos: calcEmprestimos(), faturamento: calcFaturamento(), pdd: calcPdd(), viagem: calcViagem(),
+  return { bancos: calcBancos(), receber: calcReceber(), pagar: calcPagar(), consorcios: calcConsorcios(), emprestimos: calcEmprestimos(), faturamento: calcFaturamento(), pdd: calcPdd(), viagem: calcViagem(), patrimonial: calcPatrimonial(),
     provisoes: calcProvisoes(), folha: calcFolha() };
 }
 /* #FIM:CALCULO */
@@ -895,7 +976,7 @@ function publicarSuportes(){
           if (x.st !== 'ok') sup[c].difConj = r2(-x.lado * x.dif); });
         return;
       }
-      if (x.contas.length === 1){ sup[x.contas[0]] = { saldo: x.esperado, data, fonte, detalhe: x.detalhe }; return; }
+      if (x.contas.length === 1){ sup[x.contas[0]] = { saldo: x.supSaldo !== undefined ? x.supSaldo : x.esperado, data, fonte, detalhe: x.detalhe + (x.supSaldo !== undefined && Math.abs(x.dif) >= 0.005 ? ' · diferença de ' + fmt(x.dif) + ' tratada como arredondamento' : '') }; return; }
       // contas conferidas em conjunto (empréstimos CP + LP): cada uma vai com o próprio saldo só se o conjunto fechar
       if (x.st === 'ok') x.contas.forEach(c => { if (BAL[c]) sup[c] = { saldo: sf(c), data, fonte, detalhe: x.detalhe + ' · conferido em conjunto (' + x.contas.join(' + ') + ')' }; });
     });
@@ -921,7 +1002,7 @@ function tabela(L, chave, rotRel){
   let h = '<div class="tscroll"><table><thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>' + (rotRel || 'Relatório') + '</th><th>Contábil</th><th>Diferença</th><th class="left">Títulos</th><th class="left">Status</th></tr></thead><tbody>';
   L.forEach((x, i) => {
     const id = chave + i, n = (x.itens || []).length;
-    h += '<tr' + (x.fora ? ' class="info"' : '') + '><td class="left">' + (x.contas.length ? x.contas.map(esc).join('<br>') : '—') + '</td><td class="wrap">' + esc(x.nome) + (x.obs ? '<div class="muted small">' + esc(x.obs) + '</div>' : '') + '</td><td>' + fmt(x.esperado) + '</td><td>' + (x.fora || x.st === 'semconta' ? '—' : fmt(x.ctb)) + '</td><td>' + (x.fora || x.st === 'semconta' ? '—' : difH(x.dif)) + '</td>' +
+    h += '<tr' + (x.fora ? ' class="info"' : '') + '><td class="left">' + (x.contas.length ? x.contas.map(esc).join('<br>') : '—') + '</td><td class="wrap">' + esc(x.nome) + (x.obs ? '<div class="muted small">' + esc(x.obs) + '</div>' : '') + '</td><td>' + fmt(x.esperado) + '</td><td>' + (x.fora || x.st === 'semconta' ? '—' : fmt(x.ctb)) + '</td><td>' + (x.fora || x.st === 'semconta' ? '—' : difH(x.dif, x.tol)) + '</td>' +
       '<td class="left">' + (n ? n + ' <button class="lk" type="button" onclick="alternar(\'' + id + '\')">' + (ABERTOS.has(id) ? 'fechar' : 'ver') + '</button>' : '<span class="muted small">—</span>') + '</td><td class="left">' + pill(x.st) + '</td></tr>';
     if (ABERTOS.has(id)) h += '<tr class="det"><td colspan="7"><div class="det">' + (x.detalhe ? '<div class="muted small" style="margin-bottom:6px">' + esc(x.detalhe) + '</div>' : '') + itensH(x.itens) + '</div></td></tr>';
   });
@@ -1061,6 +1142,26 @@ function renderViagem(){
     Object.keys(porSt).sort().map(s => '<tr><td class="left">' + esc(s) + '</td><td>' + fmt(porSt[s]) + '</td></tr>').join('') + '</tbody></table></div>' +
     (X.rel.linhas.some(x => x.data && x.data < (+mes.slice(0, 4) - 1) + mes.slice(4)) ? '<div class="note">Há adiantamento com mais de um ano em aberto: ' + X.rel.linhas.filter(x => x.data && x.data < (+mes.slice(0, 4) - 1) + mes.slice(4)).map(x => '#' + esc(x.num) + ' ' + esc(x.parc) + ' (' + br(x.data) + ', ' + esc(x.status) + ', ' + fmt(x.saldo) + ')').join('; ') + '. Confira se ele está na contabilidade.</div>' : '');
 }
+function renderPatrimonial(){
+  const X = R.patrimonial;
+  if (!X) return '<div class="empty">Importe o <b>Book da Datacom</b> de ' + mesLbl(mes) + ' (.xlsx) na etapa “1 · Processo mensal”: são lidas as abas <b>Patrimonial</b> e <b>Balancete</b>.</div>';
+  const custo = X.linhas.filter(x => x.tipo === 'Custo'), dep = X.linhas.filter(x => x.tipo === 'Depreciação');
+  const tc = soma(X.cls, k => k.custo), td = soma(X.cls, k => k.dep);
+  let h = '<div class="muted small" style="margin-bottom:8px">Book “' + esc(X.rel.arq) + '” · aba Patrimonial na posição de ' + br(X.ref) + ' · ' + X.rel.linhas.length + ' lançamentos na lista de bens.</div>' +
+    kpis(X.linhas, kpi('Custo dos bens (aba)', fmt(tc)) + kpi('Depreciação acumulada (aba)', fmt(-td)) + kpi('Valor residual', fmt(r2(tc - td))));
+  if (!X.noRef) h += '<div class="note">A aba Patrimonial deste Book está na posição de ' + br(X.ref) + ': em ' + mesLbl(mes) + ' só o custo é conferido (a depreciação acumulada do resumo vale para a data da aba). Atualize a data de referência da aba para o fim do mês e importe o Book de novo.</div>';
+  h += '<h3>Custo dos bens</h3>' + tabela(custo, 'pc', 'Controle') + '<h3>Depreciação e amortização acumuladas</h3>' + tabela(dep, 'pd', 'Controle');
+  if (X.mov.length) h += '<h3>Depreciação do mês</h3><div class="muted small" style="margin-bottom:6px">Coluna “Depreciação do mês a contabilizar” da aba × créditos − débitos da conta no balancete de ' + mesLbl(mes) + '.</div>' +
+    '<div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Aba</th><th>Contábil</th><th>Diferença</th></tr></thead><tbody>' +
+    X.mov.map(m => '<tr><td class="left">' + esc(m.conta) + '</td><td class="wrap">' + esc(m.nome) + '</td><td>' + fmt(m.aba) + '</td><td>' + fmt(m.ctb) + '</td><td>' + (isNaN(m.dif) ? '—' : Math.abs(m.dif) <= TOL_DEP ? '<span class="dok">' + (Math.abs(m.dif) < 0.005 ? '0,00' : fmt(m.dif)) + '</span>' : '<span class="dbad">' + fmt(m.dif) + '</span>') + '</td></tr>').join('') +
+    '<tr><td class="left" colspan="2"><b>Total</b></td><td><b>' + fmt(soma(X.mov, m => m.aba)) + '</b></td><td><b>' + fmt(soma(X.mov, m => m.ctb)) + '</b></td><td><b>' + fmt(soma(X.mov, m => m.dif)) + '</b></td></tr></tbody></table></div>';
+  h += '<h3>Resumo da aba por classe</h3><div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Classe</th><th class="left">Red. aquisição</th><th class="left">Red. depreciação</th><th>Valor de aquisição</th><th>Depreciação acumulada</th><th>Valor residual</th><th>Vida útil (meses)</th><th>Depreciação do mês</th></tr></thead><tbody>' +
+    X.cls.map(k => '<tr><td class="wrap">' + esc(k.classe) + '</td><td class="left">' + esc(k.redA) + '</td><td class="left">' + esc(k.redD) + '</td><td>' + fmt(k.custo) + '</td><td>' + fmt(k.dep) + '</td><td>' + fmt(k.residual) + '</td><td>' + (k.vida || '—') + '</td><td>' + (isNaN(k.depMes) ? '—' : fmt(k.depMes)) + '</td></tr>').join('') +
+    '<tr><td class="left" colspan="3"><b>Total</b></td><td><b>' + fmt(tc) + '</b></td><td><b>' + fmt(td) + '</b></td><td><b>' + fmt(r2(tc - td)) + '</b></td><td></td><td><b>' + fmt(soma(X.cls, k => k.depMes)) + '</b></td></tr></tbody></table></div>';
+  const doMes = X.rel.linhas.filter(i => i.data.slice(0, 7) === mes);
+  if (doMes.length) h += '<h3>Aquisições e baixas de ' + mesLbl(mes) + '</h3>' + itensH(doMes.map(i => ({ data: i.data, parc: i.forn, nota: i.nf, hist: i.classe + ' · ' + i.desc, valor: i.valor })));
+  return h;
+}
 // Provisões no modelo do painel de provisões da NHD: grade mês a mês (relatório × contábil), movimento do mês,
 // saldo por funcionário e variações mensais
 const PROV_G = [
@@ -1155,7 +1256,7 @@ function renderFolha(){
   if (af && !isNaN(af.ctb) && af.ctb < -TOL) h += '<div class="note">Adiantamento de férias com saldo credor (' + fmt(af.ctb) + '): foi descontado na folha mais adiantamento de férias/abono do que o lançado como adiantamento. Confira o abono pago e o lançamento do adiantamento.</div>';
   return h + '<div class="note info">Despesas e contas quitadas no mês são conferidas pelo movimento (débitos ou créditos do balancete); contas a pagar e adiantamentos pelo saldo final (anterior + débitos − créditos que a folha gera). “ver” mostra os eventos da folha usados.</div>';
 }
-const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPagar, consorcios: renderConsorcios, emprestimos: renderEmprestimos, faturamento: renderFaturamento, pdd: renderPdd, viagem: renderViagem,
+const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPagar, consorcios: renderConsorcios, emprestimos: renderEmprestimos, faturamento: renderFaturamento, pdd: renderPdd, viagem: renderViagem, patrimonial: renderPatrimonial,
   provisoes: renderProvisoes, folha: renderFolha };
 function renderStatusRel(){
   const M = D.meses[mes] || {};
@@ -1228,6 +1329,10 @@ const PROC = {
   provisoes: { passo: 'Emitir no Pessoal W os relatórios <b>Provisões de 13º</b> e <b>Provisões de Férias</b> do mês (PDF, com o Resumo por Empresas).',
     regras: [['PT1', 'Cada linha do Resumo por Empresas vai para a conta do balancete com o mesmo código reduzido (13º: 102 provisão, 103 INSS, 104 FGTS; férias: 99, 100, 101). Grade mês a mês como o painel de provisões da NHD: total do relatório (Sdo. Atual) × saldo contábil das três contas.'],
       ['PT2', 'Movimento do mês: saldo anterior, provisão + baixas e saldo final de cada conta, relatório × balancete, para mostrar se a diferença já vinha do mês anterior. Cada conta vai ao Book com o próprio Sdo. Atual.']] },
+  patrimonial: { passo: 'Atualizar a aba <b>Patrimonial</b> do Book da Datacom (data de referência no último dia do mês, aquisições e baixas do mês) e importar o Book (.xlsx).',
+    regras: [['PA1', 'Custo de cada conta (reduzido de aquisição do resumo) = soma das aquisições e baixas da lista de bens com data até o fim do mês, das classes com aquele reduzido.'],
+      ['PA2', 'Depreciação/amortização acumulada (reduzido de depreciação) = −soma da coluna Depreciação Acumulada do resumo, que vale para a data de referência da aba; em outro mês aparece só o custo. Diferença até R$ 0,10 é arredondamento (o Book soma ajustes de centavos nessas contas).'],
+      ['PA3', 'Depreciação do mês: a coluna “Depreciação do mês a contabilizar” do resumo deve ser igual aos créditos − débitos da conta de depreciação no mês.']] },
   folha: { passo: 'Emitir no Pessoal W, em PDF: <b>Resumo Folha - Mês</b>, <b>Resumo Folha - Adiantamentos</b>, <b>Folha 13º</b> (quando houver) e <b>Resumo Folha - Férias</b> (quando houver).',
     regras: [['FO1', 'Despesas pelo débito do mês: salários e ordenados = proventos de salário (sem pró-labore, férias e abono); pró-labore = evento de pró-labore; INSS s/ pró-labore = 20% da base; INSS empresa = parte empresa da GPS − INSS do pró-labore + RAT + terceiros; FGTS = guia (remuneração s/ 13º).'],
       ['FO2', 'Salários a pagar = −(líquido da folha − líquido do pró-labore); FGTS a recolher = −(guia da folha + guia do 13º); pró-labore a pagar e 13º a pagar pelos créditos do mês.'],
@@ -1288,6 +1393,12 @@ function exportar(){
     $('impArea').setAttribute('data-recolher', 'Importar ' + (um ? 'o relatório' : 'os relatórios') + ' do Sankhya do mês');
     $('impTxt').innerHTML = (um ? 'Importe o relatório ' + nomes[0] : 'Importe os relatórios ' + nomes.join(', ') + ' (pode selecionar todos de uma vez)') + ' emitido no Sankhya. É reconhecido pelo título da 1ª linha e vale para o mês escolhido abaixo; importar de novo substitui o anterior. Relatório de outro assunto é recusado: cada aba da Datacom importa só os seus. Se o balancete do mês ainda não estiver no Book do Hub, importe aqui também o <b>Book da Datacom</b> (.xlsx): é usada a aba <b>Balancete</b>. Tudo fica só neste navegador.';
     $('btLimpar').textContent = um ? 'Apagar o relatório do mês' : 'Apagar os relatórios do mês';
+    if (SEC === 'patrimonial'){
+      $('impTit').textContent = 'Book da Datacom (.xlsx)'; $('impBt').textContent = 'Importar o Book (.xlsx)';
+      $('impArea').setAttribute('data-recolher', 'Importar o Book da Datacom do mês');
+      $('impTxt').innerHTML = 'Importe o <b>Book da Datacom</b> do mês (.xlsx). São lidas a aba <b>Patrimonial</b> (resumo por classe e lista de bens) e a aba <b>Balancete</b>; vale para o mês do balancete do Book. Tudo fica só neste navegador.';
+      $('btLimpar').textContent = 'Apagar o controle do mês';
+    }
   }
   document.querySelectorAll('nav.tabs button[data-tab]').forEach(b => b.addEventListener('click', () => abrir(b.dataset.tab)));
   const tg = $('navToggle'); if (tg) tg.addEventListener('click', () => { const m = $('menuAbas'); const o = m.classList.toggle('open'); tg.setAttribute('aria-expanded', o ? 'true' : 'false'); });

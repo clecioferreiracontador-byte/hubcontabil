@@ -9,7 +9,7 @@
 <script>try{if(localStorage.getItem('hubTema')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
 <script>if(window.HubEmpresa&&HubEmpresa.id!=='nhd'&&!(HubEmpresa.info&&HubEmpresa.info.dinamica))document.write('<script src="empresas/'+HubEmpresa.id+'.js?v=28"><\/script>');</script>
 <!-- empresas cadastradas pelo Hub (Área técnica › Nova empresa): configuração montada a partir do cadastro -->
-<script src="empresas/generica.js?v=7"></script>
+<script src="empresas/generica.js?v=8"></script>
 <script>/* o painel só carrega os dados depois do login (auth/hub-auth.js resolve esta promessa) */
 window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
 <script type="module" src="auth/hub-auth.js?v=17"></script>
@@ -929,6 +929,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <button class="fs conc-tab" data-p="dtc-faturamento" onclick="concTab('dtc-faturamento')">Faturamento Sankhya</button>
     <button class="fs conc-tab" data-p="dtc-pdd" onclick="concTab('dtc-pdd')">PDD</button>
     <button class="fs conc-tab" data-p="dtc-viagem" onclick="concTab('dtc-viagem')">Adiantamento de viagem</button>
+    <button class="fs conc-tab" data-p="dtc-patrimonial" onclick="concTab('dtc-patrimonial')">Controle patrimonial</button>
     <button class="fs conc-tab" data-p="dtc-provisoes" onclick="concTab('dtc-provisoes')">Provisões de férias e 13º</button>
     <button class="fs conc-tab" data-p="dtc-folha" onclick="concTab('dtc-folha')">Folha de pagamento</button>
     <button class="fs conc-tab" data-p="consorcios" onclick="concTab('consorcios')">Consórcios</button>
@@ -4013,7 +4014,7 @@ async function exportDREXlsx(){
 // Admin = quem está na lista de acessos do Firebase com papel "admin" (auth/hub-auth.js).
 // O token do GitHub ficou só para o portal do Book (repositório privado nhdfoods-conciliacao).
 var IS_ADMIN=false;
-var CONC_PAINEIS={'book':'conciliacao/book.html','imobilizado':'conciliacao/imobilizado.html','tributos':'conciliacao/tributos.html','dctfweb':'conciliacao/dctfweb.html','provisoes':'conciliacao/provisoes.html','folha':'conciliacao/folha.html','pis-cofins':'conciliacao/pis-cofins.html','icms':'conciliacao/icms.html','subvencao':'conciliacao/subvencao.html','bancos':'conciliacao/bancos.html','sankhya':'conciliacao/sankhya.html','ctl-diferido':'conciliacao/controles.html?sec=diferido','ctl-patrimonial':'conciliacao/controles.html?sec=patrimonial','ctl-provisoes':'conciliacao/controles.html?sec=provisoes','ctl-antecipadas':'conciliacao/controles.html?sec=antecipadas','folhaldx':'conciliacao/folhaldx.html','dtc-bancos':'conciliacao/datacom.html?sec=bancos','dtc-receber':'conciliacao/datacom.html?sec=receber','dtc-pagar':'conciliacao/datacom.html?sec=pagar','dtc-consorcios':'conciliacao/datacom.html?sec=consorcios','dtc-emprestimos':'conciliacao/datacom.html?sec=emprestimos','dtc-faturamento':'conciliacao/datacom.html?sec=faturamento','dtc-pdd':'conciliacao/datacom.html?sec=pdd','dtc-viagem':'conciliacao/datacom.html?sec=viagem','dtc-provisoes':'conciliacao/datacom.html?sec=provisoes','dtc-folha':'conciliacao/datacom.html?sec=folha','consorcios':'conciliacao/consorcios.html','parcelamentos-federais':'conciliacao/parcelamentos-federais.html','parcelamentos-estaduais':'conciliacao/parcelamentos-estaduais.html','faturamento':'conciliacao/faturamento.html','inventario':'conciliacao/inventario.html'};
+var CONC_PAINEIS={'book':'conciliacao/book.html','imobilizado':'conciliacao/imobilizado.html','tributos':'conciliacao/tributos.html','dctfweb':'conciliacao/dctfweb.html','provisoes':'conciliacao/provisoes.html','folha':'conciliacao/folha.html','pis-cofins':'conciliacao/pis-cofins.html','icms':'conciliacao/icms.html','subvencao':'conciliacao/subvencao.html','bancos':'conciliacao/bancos.html','sankhya':'conciliacao/sankhya.html','ctl-diferido':'conciliacao/controles.html?sec=diferido','ctl-patrimonial':'conciliacao/controles.html?sec=patrimonial','ctl-provisoes':'conciliacao/controles.html?sec=provisoes','ctl-antecipadas':'conciliacao/controles.html?sec=antecipadas','folhaldx':'conciliacao/folhaldx.html','dtc-bancos':'conciliacao/datacom.html?sec=bancos','dtc-receber':'conciliacao/datacom.html?sec=receber','dtc-pagar':'conciliacao/datacom.html?sec=pagar','dtc-consorcios':'conciliacao/datacom.html?sec=consorcios','dtc-emprestimos':'conciliacao/datacom.html?sec=emprestimos','dtc-faturamento':'conciliacao/datacom.html?sec=faturamento','dtc-pdd':'conciliacao/datacom.html?sec=pdd','dtc-viagem':'conciliacao/datacom.html?sec=viagem','dtc-patrimonial':'conciliacao/datacom.html?sec=patrimonial','dtc-provisoes':'conciliacao/datacom.html?sec=provisoes','dtc-folha':'conciliacao/datacom.html?sec=folha','consorcios':'conciliacao/consorcios.html','parcelamentos-federais':'conciliacao/parcelamentos-federais.html','parcelamentos-estaduais':'conciliacao/parcelamentos-estaduais.html','faturamento':'conciliacao/faturamento.html','inventario':'conciliacao/inventario.html'};
 // valida o token do portal do Book: precisa de escrita no repositório privado da conciliação
 var PORTAL_REPO_BOOK='clecioferreiracontador-byte/nhdfoods-conciliacao';
 async function adminCheckToken(token){
@@ -5190,7 +5191,7 @@ function montarPaginaFluxo(){
 function aplicarCfgEmpresa(){
   var info=window.HubEmpresa?HubEmpresa.info:null;
   // painéis que só existem para quem os lista em CFG.paineis (ex.: relatórios do Sankhya, só da Landix)
-  ['sankhya','ctl-diferido','ctl-patrimonial','ctl-provisoes','ctl-antecipadas','folhaldx','dtc-bancos','dtc-receber','dtc-pagar','dtc-consorcios','dtc-emprestimos','dtc-faturamento','dtc-pdd','dtc-viagem','dtc-provisoes','dtc-folha'].forEach(function(p){if(!CFG||!(CFG.paineis||[]).includes(p)){delete CONC_PAINEIS[p];var b=document.querySelector('#concTabs .conc-tab[data-p="'+p+'"]');if(b)b.remove();}});
+  ['sankhya','ctl-diferido','ctl-patrimonial','ctl-provisoes','ctl-antecipadas','folhaldx','dtc-bancos','dtc-receber','dtc-pagar','dtc-consorcios','dtc-emprestimos','dtc-faturamento','dtc-pdd','dtc-viagem','dtc-patrimonial','dtc-provisoes','dtc-folha'].forEach(function(p){if(!CFG||!(CFG.paineis||[]).includes(p)){delete CONC_PAINEIS[p];var b=document.querySelector('#concTabs .conc-tab[data-p="'+p+'"]');if(b)b.remove();}});
   if(!CFG)return;
   hubFavicon();
   // CFG.demo (demonstração comercial): empresa fictícia no modelo da NHD, mantém DRE, balanço e rótulos padrão
