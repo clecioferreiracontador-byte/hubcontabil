@@ -613,6 +613,33 @@ function suporteValido(conta, m, sf){
   if (vivo && salvo && !fecha(vivo) && fecha(salvo)) return { sup: salvo, aviso: vivo };
   return { sup: vivo || salvo, aviso: null };
 }
+// Distribuição de lucros (fórmula da aba Book): cada sócio recebe a parte do total distribuído igual à sua
+// participação no capital social (conta do capital subscrito ÷ total do capital). A conta do sócio na distribuição
+// concilia quando o saldo = total distribuído × % do capital; se o grupo de lucros/prejuízos ficar devedor, a
+// distribuição é maior que o lucro e as contas ficam divergentes ("verificar" no Excel).
+let DISTR = null, DISTR_BAL = null;
+const normN = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const casarSocio = (C, k, cap) => { const n = normN(C[k].desc), ig = cap.find(x => normN(C[x].desc) === n); if (ig) return ig; const tk = s => normN(s).split(' ').filter(w => w.length > 2 && !/^(LTDA|S ?A|EIRELI|PARTICIPACOES|PART|DE|DA|DO|DOS|DAS|E)$/.test(w)), a = tk(C[k].desc); const sc = cap.map(x => [x, tk(C[x].desc).filter(w => a.includes(w)).length]).filter(z => z[1] > 0).sort((p, q) => q[1] - p[1]); return sc.length && (sc.length === 1 || sc[0][1] > sc[1][1]) ? sc[0][0] : ''; };
+function filhasAnal(contas, pai){ const ks = Object.keys(contas); return ks.filter(k => k.indexOf(pai + '.') === 0 && !ks.some(x => x !== k && x.indexOf(k + '.') === 0)); }
+function calcDistr(b){
+  if (!b || !b.contas) return null;
+  const C = b.contas, ks = Object.keys(C), sint = re => ks.filter(k => re.test(normN(C[k].desc)) && ks.some(x => x.indexOf(k + '.') === 0)).sort((a, z) => z.length - a.length)[0] || '';
+  const pCap = sint(/^CAPITAL SOCIAL SUBSCRITO$/) || sint(/^CAPITAL SOCIAL INTEGRALIZADO$/) || sint(/^CAPITAL SOCIAL$/), pDis = sint(/^DISTRIBUI\w* DE LUCROS?$/);
+  if (!pCap || !pDis) return null;
+  const cap = filhasAnal(C, pCap).filter(k => Math.abs(+C[k].sf || 0) >= 0.005), dis = filhasAnal(C, pDis);
+  const totCap = cap.reduce((a, k) => a + (+C[k].sf || 0), 0), totDis = r2(dis.reduce((a, k) => a + (+C[k].sf || 0), 0));
+  if (!cap.length || Math.abs(totCap) < 0.005 || !dis.length) return null;
+  const map = {};
+  dis.forEach(k => { const c = casarSocio(C, k, cap);
+    map[k] = { pct: c ? (+C[c].sf || 0) / totCap : 0, capConta: c || '', saldo: 0 }; });
+  let acum = 0; dis.forEach(k => { map[k].saldo = r2(totDis * map[k].pct); acum = r2(acum + map[k].saldo); });
+  const maior = dis.filter(k => map[k].pct > 0).sort((a, z) => map[z].pct - map[a].pct)[0];
+  if (maior && Math.abs(acum - totDis) >= 0.005 && Math.abs(acum - totDis) < 0.05 * dis.length) map[maior].saldo = r2(map[maior].saldo + totDis - acum);   // centavos de arredondamento
+  // lucro disponível: grupo de lucros/prejuízos acima da distribuição (2.3.3 na Datacom) tem de ficar credor
+  const segs = pDis.split('.'), gLuc = segs.length > 3 ? segs.slice(0, 3).join('.') : '', luc = gLuc && C[gLuc] ? +C[gLuc].sf || 0 : NaN;
+  return { map, totDis, pCap, pDis, gLuc, excede: !isNaN(luc) && luc > 0.005, sobra: isNaN(luc) ? NaN : r2(-luc) };
+}
+function distr(){ if (DISTR_BAL !== bal){ DISTR = calcDistr(bal); DISTR_BAL = bal; } return DISTR; }
 function linhaConta(conta){
   const c = bal.contas[conta];
   const k = mesAtual + '|' + conta, r = rev[k] || {}, b = (bal.book || {})[conta] || {};
@@ -622,6 +649,10 @@ function linhaConta(conta){
   // saldo devedor (ex.: ajustes de exercícios anteriores, prejuízos acumulados) ou o valor venha com "+"
   if (r.sup !== undefined && r.sup !== '') { suporte = num(r.sup); if (/^2/.test(conta) && suporte > 0 && !/^\s*\+/.test(r.sup) && !(c.sf > 0)) suporte = -suporte; fonte = 'manual'; }
   else if (sup && sup.data === fimMes(mesAtual) && !isNaN(sup.saldo)) { suporte = sup.saldo; fonte = sup.fonte; }
+  let nota = '';
+  const DS = isNaN(suporte) ? distr() : null, dx = DS && DS.map[conta];
+  if (dx){ suporte = dx.saldo; fonte = 'distribuição × capital (' + (dx.pct * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%)';
+    nota = (dx.capConta ? '' : 'Sócio sem conta no capital social: a distribuição esperada é zero. ') + (DS.excede ? 'Distribuição maior que o lucro: o grupo ' + DS.gLuc + ' está devedor em ' + fmt(-DS.sobra) + '.' : ''); }
   // contas conferidas em grupo por um painel (ex.: receitas de serviços no Faturamento): a diferença é a do grupo
   const difConj = fonte && fonte !== 'manual' && sup && typeof sup.difConj === 'number' ? sup.difConj : null;
   const dif = difConj !== null ? difConj : isNaN(suporte) ? (b.dif !== null && b.dif !== undefined ? b.dif : NaN) : r2(c.sf - suporte);
@@ -630,13 +661,13 @@ function linhaConta(conta){
   let razOk = null;
   if (raz && raz.agg[mesAtual]){ const d = agg ? agg.d : 0, cr = agg ? agg.c : 0; razOk = Math.abs(d - c.d) < 0.01 && Math.abs(cr - c.c) < 0.01; }
   let stAuto;
-  if (!isNaN(suporte)) stAuto = Math.abs(dif) < 0.015 ? 'ok' : 'div';
+  if (!isNaN(suporte)) stAuto = Math.abs(dif) < 0.015 && !(dx && DS.excede) ? 'ok' : 'div';
   else if (Math.abs(c.sf) < 0.005 && Math.abs(c.d) < 0.005 && Math.abs(c.c) < 0.005) stAuto = 'zero';
   else if (difDoBook) stAuto = Math.abs(dif) < 0.015 ? 'ok' : 'div';
   else stAuto = 'pend';
   const st = r.st || stAuto;
   const aviso = fonte !== 'manual' && sv.aviso ? sv.aviso : null;
-  return { conta, c, r, b, suporte, fonte, aviso, dif, difDoBook, razOk, agg, st, stAuto, obs: r.obs !== undefined ? r.obs : (b.obs || (b.status && b.status !== '0' ? b.status : '')) };
+  return { conta, c, r, b, suporte, fonte, aviso, nota, dif, difDoBook, razOk, agg, st, stAuto, obs: r.obs !== undefined ? r.obs : (b.obs || (b.status && b.status !== '0' ? b.status : '')) };
 }
 const ST = { ok: ['ok', 'Conciliada'], div: ['bad', 'Divergente'], pend: ['warn', 'Pendente'], just: ['info', 'Justificada'], zero: ['cinza', 'Sem saldo'] };
 
@@ -974,7 +1005,7 @@ function renderBook(){
     const stSel = `<select class="stsel ${st[0]}${manual ? ' manual' : ''}" title="${manual ? 'Definido manualmente — clique para mudar' : 'Automático — clique para mudar'}" onchange="setRev('${k}','st',this.value)">${opcoes.map((o, i) => `<option value="${o[0]}" ${i === 0 ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`;
     h += `<tr data-c="${l.conta}">${celConta(l.conta)}<td class="desc"><div class="dsc">${descConta(l)}</div></td><td><b>${fmt(l.c.sa)}</b></td><td>${fmt(l.c.d)}</td><td>${fmt(l.c.c)}</td><td><b>${fmt(l.c.sf)}</b></td>
       <td class="c-raz" title="${l.razOk === null ? 'Razão do mês não importado' : 'Razão: D ' + fmt(l.agg ? l.agg.d : 0) + ' / C ' + fmt(l.agg ? l.agg.c : 0)}">${l.razOk === null ? '' : (l.razOk ? '<span class="dok">✔</span>' : '<span class="dbad">✗</span>')}</td>
-      <td><input type="text" value="${esc(supTxt)}" placeholder="${l.fonte && l.fonte !== 'manual' ? fmt(l.suporte) : '0,00'}" onchange="setRev('${k}','sup',this.value)">${l.fonte && l.fonte !== 'manual' ? `<div class="auto">automático: ${esc(l.fonte)}</div>` : ''}${l.aviso ? `<div class="auto" style="color:#8a5a00" title="O status do fechamento continua pelo suporte salvo no mês. Se o valor do painel for o certo, digite-o no suporte ou ajuste o painel.">⚠︎ ${esc(l.aviso.fonte)} mostra agora ${fmt(l.aviso.saldo)}</div>` : ''}</td>
+      <td><input type="text" value="${esc(supTxt)}" placeholder="${l.fonte && l.fonte !== 'manual' ? fmt(l.suporte) : '0,00'}" onchange="setRev('${k}','sup',this.value)">${l.fonte && l.fonte !== 'manual' ? `<div class="auto">automático: ${esc(l.fonte)}</div>` : ''}${l.nota ? `<div class="auto" style="color:var(--aud-danger-text)">${esc(l.nota)}</div>` : ''}${l.aviso ? `<div class="auto" style="color:#8a5a00" title="O status do fechamento continua pelo suporte salvo no mês. Se o valor do painel for o certo, digite-o no suporte ou ajuste o painel.">⚠︎ ${esc(l.aviso.fonte)} mostra agora ${fmt(l.aviso.saldo)}</div>` : ''}</td>
       <td class="${isNaN(l.dif) ? '' : (Math.abs(l.dif) < 0.015 ? 'c-ok' : 'dbad')}">${isNaN(l.dif) ? '—' : (Math.abs(l.dif) < 0.015 ? '<span class="okc" title="Sem diferença' + (Math.abs(l.dif) >= 0.005 ? ' (arredondamento de ' + fmt(l.dif) + ')' : '') + '">✓</span>' : fmt(l.dif))}${l.difDoBook ? '<div class="auto">do Book</div>' : ''}</td>
       <td>${stSel}</td>
       <td class="obs"><textarea class="obs" rows="${Math.min(4, Math.max(1, Math.ceil(String(l.obs || '').length / 48)))}" onchange="setRev('${k}','obs',this.value)" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${esc(l.obs)}</textarea></td>

@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<script src="../empresa.js?v=7"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reinf Audicon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tema Audicon (mesmo padrão da Conferência de Faturamento): azul #122A4F, dourado #CD9A56, Red Hat Display */
+:root{
+  --aud-primary:#122A4F; --aud-primary-dark:#0C182B; --aud-secondary:#CD9A56; --aud-secondary-hover:#B5833F;
+  --aud-text:#231F20; --aud-white:#FFFFFF; --aud-gray-100:#F1F1F1; --aud-gray-500:#69727D; --aud-gray-700:#33373D;
+  --aud-gold-soft:rgba(205,154,86,.55);
+  --aud-success:#04751A; --aud-warning:#F5AD00; --aud-info:#46CECD; --aud-danger:#FF0016; --aud-danger-text:#B0000F;
+  --aud-radius:.5rem;
+  --font:"Red Hat Display","Segoe UI",Calibri,Arial,sans-serif;
+  /* nomes usados pelo código dos painéis */
+  --page-bg:var(--aud-gray-100); --panel:#fff; --panel-2:#F7F8FA; --border:#e1e4e8;
+  --text:var(--aud-text); --muted:var(--aud-gray-500); --accent:var(--aud-primary); --accent-2:var(--aud-secondary);
+  --good:var(--aud-success); --warn:#8A5A00; --bad:var(--aud-danger-text); --bad-border:#f5b5bb;
+  --btn-bg:#fff; --textarea-bg:#fff; --textarea-border:#c5cbd3;
+  --results-bg:#F7F8FA; --results-border:#e1e4e8; --item-bg:#fff; --item-border:#e1e4e8; --badge-bg:var(--aud-gray-100);
+  --radius:var(--aud-radius);
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--aud-gray-100);color:var(--aud-text);font-family:var(--font);font-weight:400;line-height:1.5}
+h1,h2,h3,h4{font-weight:600;color:var(--aud-primary);margin:0}
+.wrap{width:100%;margin:0 auto;padding:0 16px}
+@media (min-width:576px){.wrap{max-width:540px}}
+@media (min-width:768px){.wrap{max-width:720px}}
+@media (min-width:992px){.wrap{max-width:960px}}
+@media (min-width:1200px){.wrap{max-width:1140px}}
+@media (min-width:1400px){.wrap{max-width:1320px}}
+/* cabeçalho */
+header.top{background:var(--aud-primary);color:var(--aud-white);padding:10px 0 9px;border-bottom:3px solid var(--aud-secondary)}
+header.top .eyebrow{color:var(--aud-secondary);font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:1px}
+header.top h1{color:var(--aud-white);font-size:clamp(1.05rem,.95rem + .45vw,1.3rem);line-height:1.25}
+header.top p{margin:2px 0 0;font-size:.78rem;color:#dbe3ef}
+/* menu de etapas (hambúrguer abaixo de 992px) */
+nav.tabs{background:var(--aud-primary-dark);position:sticky;top:0;z-index:10;box-shadow:0 2px 6px rgba(5,11,20,.25)}
+nav.tabs .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+nav.tabs .brand{color:var(--aud-white);font-weight:600;font-size:.875rem;padding:12px 0}
+nav.tabs .toggler{display:inline-flex;border:1px solid var(--aud-gold-soft);background:transparent;color:var(--aud-white);border-radius:var(--aud-radius);padding:6px 10px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+nav.tabs .menu{display:none;width:100%;flex-direction:column;padding-bottom:8px}
+nav.tabs .menu.open{display:flex}
+nav.tabs .menu button{border:0;border-left:3px solid transparent;background:transparent;color:var(--aud-white);padding:10px 12px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;text-align:left;border-radius:0}
+nav.tabs .menu button:hover{color:var(--aud-secondary);filter:none}
+nav.tabs .menu button[aria-selected="true"]{color:var(--aud-secondary);border-left-color:var(--aud-secondary)}
+@media (min-width:992px){
+  nav.tabs .toggler{display:none}
+  nav.tabs .menu{display:flex;flex-direction:row;width:auto;padding-bottom:0;gap:4px}
+  nav.tabs .menu button{border-left:0;border-bottom:3px solid transparent;padding:14px 16px;text-align:center}
+  nav.tabs .menu button[aria-selected="true"]{border-bottom-color:var(--aud-secondary)}
+}
+main{padding-top:24px;padding-bottom:40px}
+@media (min-width:992px){main{padding-top:32px;padding-bottom:56px}}
+section.panel{display:none}
+section.panel.active{display:block}
+/* cartões: blocos da página (.box, .summary) e cartões de cada cota/parcelamento (.card) */
+.box,.summary{background:var(--aud-white);border:0;border-radius:var(--aud-radius);padding:20px;margin-bottom:20px;box-shadow:0 .125rem .5rem rgba(18,42,79,.12);overflow-x:auto}
+.box h2,.summary h2{margin:0 0 12px;font-size:clamp(1.15rem,1rem + .6vw,1.4rem);color:var(--aud-primary);padding-bottom:8px;border-bottom:2px solid var(--aud-gold-soft)}
+.box h3{margin:14px 0 6px;font-size:1rem;color:var(--aud-primary)}
+.summary h2 .tag{font-size:.8rem!important;font-weight:500!important;color:var(--aud-gray-500)!important;margin-left:6px}
+.summary h2 select{font-size:.85rem!important}
+.muted{color:var(--aud-gray-500)}
+.small{font-size:.85rem}
+/* barra de ações */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toolbar label{display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem!important;font-weight:600;color:var(--aud-gray-700)!important}
+.toolbar select{width:auto!important}
+.pdf-msg{font-size:.85rem;margin-left:4px}
+/* botões: principal dourado com texto azul; demais brancos com borda azul */
+button{cursor:pointer;border:1px solid var(--aud-primary);background:var(--aud-white);color:var(--aud-primary);padding:8px 14px;border-radius:var(--aud-radius);font:inherit;font-size:.8125rem;font-weight:600;line-height:1.3}
+button:hover{background:var(--aud-primary);color:var(--aud-white)}
+button.primary{background:var(--aud-secondary);border-color:var(--aud-secondary);color:var(--aud-primary)}
+button.primary:hover{background:var(--aud-secondary-hover);border-color:var(--aud-secondary-hover);color:var(--aud-primary)}
+button.ghost{border-color:#c5cbd3;color:var(--aud-gray-700)}
+button.ghost:hover{background:var(--aud-gray-100);color:var(--aud-primary)}
+button.danger{color:var(--aud-danger-text);border-color:var(--bad-border);background:var(--aud-white)}
+button.danger:hover{background:#FFE3E6;color:var(--aud-danger-text)}
+:focus-visible{outline:3px solid var(--aud-secondary);outline-offset:2px}
+input[type=file]{display:none}
+/* tabelas: cabeçalho azul, total com linha dourada */
+table{border-collapse:collapse;width:100%;font-size:.875rem}
+th,td{padding:7px 9px;text-align:right;border-bottom:1px solid #e1e4e8;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child,td.left,th.left{text-align:left}
+thead th{background:var(--aud-primary);color:var(--aud-white);font-weight:600;font-size:.8rem}
+tfoot td{font-weight:700;background:var(--aud-gray-100);border-top:2px solid var(--aud-secondary)}
+tbody tr:hover td{background:#fbf3e8}
+/* cartão de cada cota / parcelamento */
+.card{background:var(--aud-white);border:0;border-radius:var(--aud-radius);margin-bottom:16px;overflow:hidden;box-shadow:0 .125rem .5rem rgba(18,42,79,.12)}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--aud-white);padding:12px 18px;border-left:5px solid var(--aud-secondary);border-bottom:1px solid #e1e4e8;cursor:pointer}
+.card-head .title{font-weight:600;font-size:1rem;color:var(--aud-primary)}
+.card-head .title .tag{font-weight:500;color:var(--aud-gray-500);font-size:.8rem;margin-left:8px}
+.card-body{padding:18px;display:none}
+.card.open .card-body{display:block}
+.card-head .chev{transition:transform .15s;color:var(--aud-secondary)}
+.card.open .card-head .chev{transform:rotate(90deg)}
+.paste-box{margin-bottom:14px}
+.paste-box textarea{width:100%;min-height:90px;font-family:Consolas,monospace;font-size:.75rem;border:2px dashed var(--aud-gold-soft);border-radius:var(--aud-radius);padding:10px;resize:vertical;background:#fff;color:var(--aud-text)}
+.paste-actions{display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap}
+.parse-msg{font-size:.85rem;color:var(--aud-success)}
+.parse-msg.err{color:var(--aud-danger-text)}
+fieldset{border:1px solid #e1e4e8;border-radius:var(--aud-radius);margin:0 0 14px;padding:12px 14px}
+legend{font-size:.8rem;font-weight:600;color:var(--aud-primary);padding:0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px}
+label{display:block;font-size:.78rem;font-weight:600;color:var(--aud-gray-700);margin-bottom:3px}
+input[type=text],input[type=date],input[type=number],select{width:100%;font:inherit;font-size:.9rem;padding:7px 9px;border:1px solid #c5cbd3;border-radius:var(--aud-radius);background:var(--aud-white);color:var(--aud-text)}
+select:focus,input:focus{outline:none;border-color:var(--aud-secondary)}
+input[readonly]{background:#F7F8FA}
+/* resultados (indicadores no estilo KPI) */
+.results{background:#F7F8FA;border:1px solid #e1e4e8;border-radius:var(--aud-radius);padding:14px 16px}
+.results h3{font-size:.95rem;margin:0 0 10px;color:var(--aud-primary)}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+.rgrid .item{background:var(--aud-white);border:1px solid #e1e4e8;border-top:4px solid var(--aud-secondary);border-radius:var(--aud-radius);padding:8px 10px}
+.rgrid .item .lbl{font-size:.75rem;color:var(--aud-gray-500)}
+.rgrid .item .val{font-size:1rem;font-weight:700;margin-top:2px;color:var(--aud-text)}
+.rgrid .item.hi{border-top-color:var(--aud-primary)}
+.rgrid .item.hi .val{color:var(--aud-primary)}
+/* notas e etiquetas */
+.note{font-size:.8rem;margin-top:10px;padding:8px 12px;border-radius:var(--aud-radius);background:#FFF8E6;border-left:4px solid var(--aud-warning);color:var(--aud-text)}
+.note.exact{background:#EAF6EC;border-left-color:var(--aud-success);color:#0b4f1a}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap;background:var(--aud-gray-100);color:var(--aud-primary);margin-left:6px}
+.badge.ok{background:var(--aud-success);color:var(--aud-white)}
+.badge.warn{background:var(--aud-warning);color:var(--aud-text)}
+.dif-ok{color:var(--aud-success);font-weight:700}
+.dif-bad{color:var(--aud-danger-text);font-weight:700}
+.conc-inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px;margin-bottom:12px}
+/* roteiro (etapa 1) */
+ol.steps{padding-left:22px;margin:6px 0}
+ol.steps li{margin:8px 0}
+ul.cl{padding-left:0;margin:6px 0}
+ul.cl li{list-style:none;margin:6px 0}
+ul.cl label{display:flex;gap:8px;align-items:flex-start;font-size:.9rem;font-weight:400;color:var(--aud-text)}
+.box table td,.box table th{white-space:normal;text-align:left}
+footer{display:none}
+@media (max-width:575px){html{font-size:15px}.box,.summary{padding:14px}}
+@media print{
+  header.top,nav.tabs,.toolbar,.card-head button,.paste-actions,.paste-box{display:none!important}
+  body{background:#fff}.box,.summary,.card{box-shadow:none}
+  section.panel{display:block!important}
+}
+/* modo visualização (usuário com permissão "Book: visualizar"): nada de importar, salvar ou editar */
+body.leitura .upl-grid,body.leitura .so-admin,body.leitura .lupa,body.leitura nav.tabs button[data-tab="lanc"],body.leitura nav.tabs button[data-tab="fontes"],
+body.leitura ul.cl,body.leitura #btnLimparChecklist,body.leitura .so-admin-box{display:none!important}
+body.leitura #bkBody input,body.leitura #bkBody textarea,body.leitura #bkBody select{pointer-events:none;background:transparent;border-color:transparent;resize:none;color:inherit;opacity:1;-webkit-appearance:none;appearance:none}
+.ro-aviso{display:none;margin:0 0 10px;padding:9px 12px;border-radius:8px;background:#EAF2FB;color:#1A3A6B;font-size:.9rem;border:1px solid #BBD3EE}
+body.leitura .ro-aviso{display:block}
+</style>
+<style>
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--aud-success);color:#fff}
+.pill.bad{background:#FFE3E6;color:var(--aud-danger-text);border:1px solid #f5b5bb}
+.pill.warn{background:var(--aud-warning);color:var(--aud-text)}
+.pill.info{background:var(--aud-info);color:var(--aud-primary)}
+.pill.cinza{background:var(--aud-gray-100);color:var(--aud-gray-500)}
+.msg{padding:10px 14px;border-radius:var(--aud-radius);margin:8px 0;font-size:.9rem;background:#fff;border:1px solid #e1e4e8;border-left:5px solid var(--aud-primary)}
+.msg.err{border-left-color:var(--aud-danger);background:#FFF1F2;color:var(--aud-danger-text)}
+.msg.warn{border-left-color:var(--aud-warning);background:#FFF8E6}
+.msg.ok{border-left-color:var(--aud-success);background:#EAF6EC;color:#0b4f1a}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
+.filters label{display:flex;flex-direction:column;font-size:.78rem;font-weight:600;color:var(--aud-gray-700);gap:3px;margin:0}
+.filters select,.filters input[type=text]{width:auto}
+.filters label.ck{flex-direction:row;align-items:center;gap:6px}
+.tscroll{overflow:auto;max-height:680px;border:1px solid #e1e4e8;border-radius:var(--aud-radius)}
+.tscroll thead th{position:sticky;top:0;z-index:2}
+/* Bens: filtros e cabeçalho da tabela ficam congelados ao descer pelos lançamentos */
+.box.bensMain{overflow:visible}
+.bensTopo{position:sticky;top:var(--navH,0px);z-index:6;background:var(--aud-white);margin:0 -20px;padding:8px 20px 10px}
+.bensMain .tscroll{overflow:visible;max-height:none}
+.bensMain .tscroll thead th{top:calc(var(--navH,0px) + var(--topoH,0px))}
+td.wrap,th.wrap{white-space:normal;text-align:left}
+td input[type=text]{padding:4px 6px;font-size:.82rem;min-width:110px}
+td input.obs{min-width:220px}
+td select{padding:3px 4px;font-size:.8rem;width:auto}
+/* Book compacto: usa a largura toda e cabe sem rolagem lateral */
+.wrap{max-width:none!important;padding:0 8px}
+#tab-conferencia .box{padding:12px 10px}
+table.bk{font-size:.72rem;table-layout:auto}
+table.bk th,table.bk td{padding:4px 4px}
+table.bk thead th{font-size:.68rem;white-space:normal;line-height:1.15;text-align:center}
+table.bk .dsc{width:112px;white-space:normal;line-height:1.2;overflow-wrap:anywhere}
+table.bk td input[type=text]{min-width:0;width:68px;padding:2px 4px;font-size:.72rem}
+table.bk td.obs{width:30%;min-width:175px}
+table.bk td.c-raz{width:22px;text-align:center}
+table.bk textarea.obs{width:100%;min-height:30px;font:inherit;font-size:.76rem;line-height:1.25;padding:3px 6px;border:1px solid #c5cbd3;border-radius:var(--aud-radius);resize:vertical;background:#fff;color:var(--aud-text)}
+table.bk textarea.obs:focus{outline:none;border-color:var(--aud-secondary)}
+table.bk .auto{font-size:.66rem;line-height:1.2}
+table.bk .lupa{font-size:.9rem;padding:0 2px}
+/* status: a própria etiqueta abre as opções */
+select.stsel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;padding:3px 18px 3px 8px;border-radius:999px;font:inherit;font-size:.68rem;font-weight:600;width:auto;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23122A4F' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center}
+select.stsel.ok{background-color:var(--aud-success);color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23fff' stroke-width='1.5' fill='none'/%3E%3C/svg%3E")}
+select.stsel.bad{background-color:#FFE3E6;color:var(--aud-danger-text);box-shadow:inset 0 0 0 1px #f5b5bb}
+select.stsel.warn{background-color:var(--aud-warning);color:var(--aud-text)}
+select.stsel.info{background-color:var(--aud-info);color:var(--aud-primary)}
+select.stsel.cinza{background-color:var(--aud-gray-100);color:var(--aud-gray-500)}
+select.stsel option{background:#fff;color:var(--aud-text);font-weight:400}
+select.stsel.manual{outline:2px dashed var(--aud-secondary);outline-offset:1px}
+tr.grp td{background:#EEF2F8;font-weight:700;color:var(--aud-primary)}
+tr.grp1 td{background:var(--aud-primary);color:#fff;font-weight:700}
+tr.grp0 td{background:#0C182B;color:#fff;font-weight:700;font-size:.95rem}
+tr.grp0 td .dsc{color:#CD9A56}
+.fech{margin-bottom:14px}
+.fech h2{margin-bottom:4px}
+.fech .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-top:10px}
+.fech .card{border:1px solid #e1e4e8;border-radius:var(--aud-radius);padding:12px 14px;background:#fff}
+.fech .card h3{font-size:.85rem;margin:0 0 8px;color:var(--aud-primary)}
+.fech .card table{width:100%;border-collapse:collapse;font-size:.85rem}
+.fech .card td{padding:3px 0;border-bottom:1px dashed #eceff3}
+.fech .card td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fech .card tr.tot td{font-weight:700;border-bottom:0;padding-top:6px}
+.fech .res{font-size:1.25rem;font-weight:700}
+.fech .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:700}
+.fech .pill.ok{background:#E3F4E7;color:var(--aud-success)}
+.fech .pill.bad{background:#FDE7E9;color:var(--aud-danger-text)}
+.fech .pill.info{background:#EEF2F8;color:var(--aud-primary)}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));margin-bottom:14px}
+.kpi{border-radius:var(--aud-radius);padding:12px 14px;background:#fff;border:1px solid #e1e4e8;border-top:4px solid var(--aud-secondary)}
+.kpi .t{font-size:.78rem;font-weight:600;color:var(--aud-gray-500)}
+.kpi .v{font-size:1.15rem;font-weight:700;color:var(--aud-primary)}
+.upl{border:2px dashed var(--aud-gold-soft);border-radius:var(--aud-radius);padding:14px;background:#fff}
+.upl h3{margin:0 0 4px;font-size:1rem}
+.empty{padding:24px;text-align:center;color:var(--aud-gray-500)}
+.dbad{color:var(--aud-danger-text);font-weight:600}
+.dok{color:var(--aud-success);font-weight:600}
+.lupa{border:0;background:transparent;cursor:pointer;font-size:1rem;padding:2px 4px}
+.lupa:hover{background:var(--aud-gray-100);color:inherit}
+.auto{font-size:.72rem;color:var(--aud-gray-500)}
+</style>
+<script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="hub-db.js?v=6"></script>
+<script src="recolher.js?v=3"></script>
+<script src="mes-hub.js?v=3" data-dados="aud-reinf-v1"></script>
+<style>
+.wrap{max-width:none!important;padding:0 8px}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin-bottom:14px}
+.kpi .s{font-size:.72rem;color:var(--aud-gray-500)}
+.kpi.ok{border-top-color:var(--aud-success)}.kpi.bad{border-top-color:var(--aud-danger)}
+table.pc{font-size:.82rem}
+table.pc th,table.pc td{padding:5px 9px}
+table.pc td:first-child{white-space:normal;text-align:left}
+table.pc tr.sub td{background:#F7F8FA;font-weight:700;color:var(--aud-primary)}
+table.pc tr.res td{background:#FFF8E6;font-weight:700;color:var(--aud-primary);border-top:2px solid var(--aud-secondary)}
+table.pc tr.cmp td{font-weight:700}
+table.pc td.ex{font-size:.72rem;color:var(--aud-gray-500);white-space:normal;text-align:left;max-width:360px}
+table.pc .neg{color:var(--aud-danger-text)}
+.upl-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#EEF2F8;color:var(--aud-primary);border-radius:999px;padding:2px 4px 2px 10px;font-size:.74rem;font-weight:600}
+.chip button{border:0;background:transparent;padding:0 6px;font-size:.9rem;line-height:1;color:var(--aud-gray-500)}
+.chip button:hover{background:#fff;color:var(--aud-danger-text)}
+td input.gv{width:120px;text-align:right;padding:3px 6px;font-size:.8rem}
+table.lanc td{padding:4px 8px;vertical-align:middle;line-height:1.3}
+table.lanc td.oq{width:24%;min-width:180px}
+table.lanc td.hist{min-width:360px;font-size:.74rem}
+table.lanc td .muted.small{font-size:.7rem;line-height:1.2}
+.passo{counter-reset:p}
+</style>
+<style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="eyebrow">Audicon Contadores · Controladoria</div>
+  <h1>EFD-Reinf — Distribuição de lucros × contabilidade</h1>
+  <p id="hdSub">Confere, por trimestre, a distribuição de lucros de cada sócio informada na EFD-Reinf com a lançada nas contas de distribuição de lucros do balancete</p>
+</div></header>
+<nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
+  <span class="brand">Reinf</span>
+  <button type="button" class="toggler" id="navToggle" aria-expanded="false" aria-controls="menuAbas" aria-label="Alternar menu">☰ Menu</button>
+  <div class="menu" id="menuAbas" role="tablist">
+    <button type="button" role="tab" aria-selected="false" data-tab="processo">1 · Processo trimestral</button>
+    <button type="button" role="tab" aria-selected="true" data-tab="conferencia">2 · Conferência</button>
+  </div>
+</div></nav>
+<main class="wrap">
+
+<div class="box">
+  <div class="toolbar">
+    <label>Trimestre:<select id="selTri" onchange="triAtual=this.value;render()"></select></label>
+    <button type="button" onclick="baixarXlsx()">Exportar Excel</button>
+    <span class="muted small" id="stTopo"></span>
+    <span class="muted small" id="stNuvem" style="flex-basis:100%"></span>
+  </div>
+  <div id="msgs"></div>
+</div>
+
+<section class="panel active" id="tab-conferencia">
+  <div class="kpis" id="kpis"></div>
+  <div class="box">
+    <h2>Distribuição de lucros por sócio <span class="muted small" id="titTab"></span></h2>
+    <div class="muted small" style="margin-bottom:8px">Contábil = débitos − créditos de cada conta de distribuição de lucros nos três meses do trimestre (balancetes do Book). Digite em “Informado na Reinf” o total do trimestre declarado para o sócio (aceita soma, ex.: <i>50.000,00 + 26.500,00</i>).</div>
+    <div class="tscroll" style="max-height:none"><table class="pc">
+      <thead id="tbHead"></thead><tbody id="tbBody"></tbody><tfoot id="tbFoot"></tfoot>
+    </table></div>
+    <label class="muted small" style="display:block;margin-top:10px">Observações do trimestre
+      <textarea id="obsTri" rows="2" style="width:100%;margin-top:4px" onchange="setObs(this.value)"></textarea></label>
+  </div>
+  <div class="box">
+    <h2>Divergências e o que fazer</h2>
+    <div id="divBox"></div>
+  </div>
+</section>
+
+<section class="panel" id="tab-processo">
+  <div class="box"><h2>Objetivo</h2><p>Ao fim de cada trimestre, conferir se a distribuição de lucros informada na <b>EFD-Reinf</b> para cada sócio é a mesma lançada na contabilidade (contas de distribuição de lucros do patrimônio líquido) e se a distribuição seguiu a participação de cada sócio no capital social.</p></div>
+  <div class="box"><h2>Passo a passo</h2><ol class="steps">
+    <li>Importar os balancetes dos três meses do trimestre no Hub (eles vão sozinhos para o Book de conciliação).</li>
+    <li>Aqui, escolher o trimestre e digitar, para cada sócio, o valor da distribuição informado na Reinf.</li>
+    <li>Ver as diferenças e as divergências; anotar nas observações o que foi feito (retificação da Reinf ou ajuste contábil).</li>
+  </ol></div>
+  <div class="box"><h2>Regras</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
+    <tr><td>RF1</td><td>Sócios = contas analíticas do grupo de <b>distribuição de lucros</b> do balancete; a participação vem das contas do <b>capital social subscrito</b> (mesmo sócio pelo primeiro nome da descrição).</td></tr>
+    <tr><td>RF2</td><td>Contábil do trimestre = soma de (débitos − créditos) da conta do sócio nos balancetes dos três meses. Mês sem balancete no Hub fica de fora e é avisado.</td></tr>
+    <tr><td>RF3</td><td>Conciliado quando o informado na Reinf = contábil do trimestre (diferença até R$ 0,01).</td></tr>
+    <tr><td>RF4</td><td>Proporcional = total distribuído no trimestre × % do capital do sócio (mesma fórmula da aba Book). Distribuição fora da proporção é apontada para avaliação com o cliente.</td></tr>
+  </tbody></table></div>
+</section>
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const LS = 'aud-reinf-v1';
+const r2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const fmt = v => (v === null || v === undefined || isNaN(v)) ? '—' : (Math.abs(v) < 0.005 ? 0 : v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const normN = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const ok = d => Math.abs(d) < 0.015;
+const MES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const mesLbl = m => m ? MES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4) : '';
+const triDoMes = m => m.slice(0, 4) + '-T' + Math.ceil(+m.slice(5, 7) / 3);
+const mesesTri = t => { const y = t.slice(0, 4), q = +t.slice(6); return [1, 2, 3].map(i => y + '-' + String((q - 1) * 3 + i).padStart(2, '0')); };
+const triLbl = t => t.slice(6) + 'º trimestre de ' + t.slice(0, 4);
+function lsGet(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
+function msg(t, tipo){ const d = document.createElement('div'); d.className = 'msg ' + (tipo || ''); d.innerHTML = t; $('msgs').appendChild(d); setTimeout(() => d.remove(), tipo === 'err' ? 15000 : 9000); }
+function num(v){ if (v === null || v === undefined || v === '') return NaN; if (typeof v === 'number') return v; let s = String(v).trim().replace(/\s|R\$/g, ''); if (!s || s === '-') return NaN; if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.'); return parseFloat(s); }
+const chk = (d, vazio) => isNaN(d) ? `<span class="muted small">${vazio || '—'}</span>` : ok(d) ? '<span class="dok">✓ OK</span>' : `<span class="dbad">dif. ${fmt(d)}</span>`;
+if (window.HubEmpresa && HubEmpresa.info && HubEmpresa.info.nome) $('hdSub').textContent = HubEmpresa.info.nome + ' · ' + $('hdSub').textContent;
+
+// ===================== dados (navegador + Firebase) =====================
+// dados.tri['aaaa-Tn'] = { valores: { conta: { txt, v } }, obs, em }
+let dados = lsGet(LS, null); if (!dados || typeof dados.tri !== 'object') dados = { tri: {} };
+let triAtual = '', BALS = {}, mesesBal = [], CALC = null;
+const HUB = (() => { try { return window.parent !== window && window.parent.HubAuth ? window.parent.HubAuth : null; } catch(e){ return null; } })();
+const DOC_NUVEM = 'reinf'; let tNuvem = null;
+function stNuvem(t, tipo){ const el = $('stNuvem'); el.textContent = t; el.style.color = tipo === 'err' ? 'var(--aud-danger-text)' : tipo === 'ok' ? 'var(--aud-success)' : ''; }
+function salvar(){ dados.savedAt = new Date().toISOString(); if (!lsSet(LS, dados)) msg('Não foi possível salvar neste navegador (espaço cheio).', 'err'); agendarNuvem(); }
+function agendarNuvem(){
+  if (!HUB || HUB.papel !== 'admin') return;
+  clearTimeout(tNuvem); stNuvem('Salvando no Firebase…');
+  tNuvem = setTimeout(async () => {
+    try { await HUB.gravarDoc(DOC_NUVEM, dados); stNuvem('Base salva no Firebase às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.', 'ok'); }
+    catch(e){ stNuvem('⚠︎ Não foi possível salvar no Firebase: ' + ((e && e.message) || e) + ' (os dados continuam neste navegador).', 'err'); }
+  }, 2500);
+}
+async function carregarNuvem(){
+  if (!HUB){ stNuvem('Base guardada neste navegador (abra pelo Hub para salvar no Firebase).'); return; }
+  try {
+    const d = await HUB.lerDoc(DOC_NUVEM);
+    if (d && d.tri && (!dados.savedAt || (d.savedAt || '') > dados.savedAt)){ dados = d; lsSet(LS, dados); stNuvem('Base carregada do Firebase.', 'ok'); }
+    else if (dados.savedAt && (!d || (d.savedAt || '') < dados.savedAt)) agendarNuvem();
+    else if (d) stNuvem('Base em dia com o Firebase.', 'ok');
+  } catch(e){ stNuvem('⚠︎ Não foi possível ler a base no Firebase: ' + ((e && e.message) || e) + ' — usando a deste navegador.', 'err'); }
+}
+
+// ===================== balancetes e sócios =====================
+async function carregarBals(){
+  BALS = {}; mesesBal = [];
+  try { if (window.HubDB) mesesBal = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)).sort(); } catch(e){}
+  for (const m of mesesTri(triAtual)) if (mesesBal.includes(m)) try { const b = await HubDB.getMeta('balancete:' + m); if (b && b.contas) BALS[m] = b.contas; } catch(e){}
+}
+const casarSocio = (C, k, cap) => { const n = normN(C[k].desc), ig = cap.find(x => normN(C[x].desc) === n); if (ig) return ig; const tk = s => normN(s).split(' ').filter(w => w.length > 2 && !/^(LTDA|S ?A|EIRELI|PARTICIPACOES|PART|DE|DA|DO|DOS|DAS|E)$/.test(w)), a = tk(C[k].desc); const sc = cap.map(x => [x, tk(C[x].desc).filter(w => a.includes(w)).length]).filter(z => z[1] > 0).sort((p, q) => q[1] - p[1]); return sc.length && (sc.length === 1 || sc[0][1] > sc[1][1]) ? sc[0][0] : ''; };
+function filhasAnal(C, pai){ const ks = Object.keys(C); return ks.filter(k => k.indexOf(pai + '.') === 0 && !ks.some(x => x !== k && x.indexOf(k + '.') === 0)); }
+function socios(C){
+  const ks = Object.keys(C), sint = re => ks.filter(k => re.test(normN(C[k].desc)) && ks.some(x => x.indexOf(k + '.') === 0)).sort((a, z) => z.length - a.length)[0] || '';
+  const pCap = sint(/^CAPITAL SOCIAL SUBSCRITO$/) || sint(/^CAPITAL SOCIAL INTEGRALIZADO$/) || sint(/^CAPITAL SOCIAL$/), pDis = sint(/^DISTRIBUI\w* DE LUCROS?$/);
+  if (!pDis) return null;
+  const cap = pCap ? filhasAnal(C, pCap).filter(k => Math.abs(+C[k].sf || 0) >= 0.005) : [], totCap = cap.reduce((a, k) => a + (+C[k].sf || 0), 0);
+  return { pDis, pCap, lista: filhasAnal(C, pDis).map(k => { const c = casarSocio(C, k, cap); return { conta: k, desc: C[k].desc, pct: c && totCap ? (+C[c].sf || 0) / totCap : 0, capConta: c || '' }; }) };
+}
+function calcular(){
+  const ms = mesesTri(triAtual), mBase = ms.slice().reverse().find(m => BALS[m]);
+  const S = mBase ? socios(BALS[mBase]) : null, T = dados.tri[triAtual] || { valores: {} };
+  if (!S) return { ms, mBase, S: null, L: [], T };
+  const L = S.lista.map(s => {
+    const porMes = ms.map(m => BALS[m] ? (BALS[m][s.conta] ? r2((+BALS[m][s.conta].d || 0) - (+BALS[m][s.conta].c || 0)) : 0) : NaN);
+    const ctb = r2(porMes.filter(v => !isNaN(v)).reduce((a, v) => a + v, 0)), x = T.valores[s.conta], reinf = x && !isNaN(x.v) ? x.v : NaN;
+    return Object.assign({}, s, { porMes, ctb, reinf, dif: isNaN(reinf) ? NaN : r2(reinf - ctb) });
+  });
+  const tot = r2(L.reduce((a, s) => a + s.ctb, 0));
+  L.forEach(s => { s.prop = r2(tot * s.pct); s.difProp = r2(s.ctb - s.prop); });
+  return { ms, mBase, S, L, T, tot, totReinf: r2(L.reduce((a, s) => a + (isNaN(s.reinf) ? 0 : s.reinf), 0)), faltaMes: ms.filter(m => !BALS[m]), semReinf: L.filter(s => isNaN(s.reinf) && !ok(s.ctb)) };
+}
+function setReinf(conta, txt){
+  const partes = String(txt).split('+').map(num).filter(x => !isNaN(x));
+  const T = dados.tri[triAtual] = dados.tri[triAtual] || { valores: {} };
+  if (!partes.length) delete T.valores[conta]; else T.valores[conta] = { txt: String(txt).trim(), v: r2(partes.reduce((a, x) => a + x, 0)) };
+  T.em = new Date().toISOString(); salvar(); render();
+}
+function setObs(t){ const T = dados.tri[triAtual] = dados.tri[triAtual] || { valores: {} }; T.obs = t; T.em = new Date().toISOString(); salvar(); }
+
+// ===================== telas =====================
+async function opcoesTri(){
+  let ms = []; try { if (window.HubDB) ms = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)); } catch(e){}
+  const ts = [...new Set(ms.map(triDoMes).concat(Object.keys(dados.tri)))].sort();
+  const mHub = window.mesDoHub ? mesDoHub() : '';
+  if (!triAtual) triAtual = mHub ? triDoMes(mHub) : (ts[ts.length - 1] || triDoMes(new Date().toISOString().slice(0, 7)));
+  if (!ts.includes(triAtual)) ts.push(triAtual);
+  $('selTri').innerHTML = ts.sort().reverse().map(t => `<option value="${t}" ${t === triAtual ? 'selected' : ''}>${triLbl(t)}</option>`).join('');
+}
+async function render(){
+  await opcoesTri(); await carregarBals();
+  const C = CALC = calcular();
+  $('titTab').textContent = '· ' + triLbl(triAtual) + ' (' + C.ms.map(mesLbl).join(', ') + ')';
+  $('stTopo').textContent = C.ms.map(m => mesLbl(m) + (BALS[m] ? ' ✓' : ' sem balancete')).join(' · ');
+  $('obsTri').value = (C.T && C.T.obs) || '';
+  const card = (t, v, s, cls) => `<div class="kpi ${cls || ''}"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
+  if (!C.S){
+    $('kpis').innerHTML = ''; $('tbHead').innerHTML = ''; $('tbFoot').innerHTML = '';
+    $('tbBody').innerHTML = `<tr><td class="empty">${C.mBase ? 'Não achei no balancete o grupo de distribuição de lucros (conta sintética “Distribuição de lucros”).' : 'Sem balancete de ' + C.ms.map(mesLbl).join(', ') + ' no Hub: importe os balancetes do trimestre.'}</td></tr>`;
+    $('divBox').innerHTML = ''; return;
+  }
+  const difT = r2(C.totReinf - C.tot), conc = C.L.every(s => ok(s.ctb) && isNaN(s.reinf) || ok(s.dif));
+  $('kpis').innerHTML = card('Distribuído no trimestre (contábil)', fmt(C.tot), C.ms.length - C.faltaMes.length + ' de 3 meses com balancete') +
+    card('Informado na Reinf', fmt(C.totReinf), C.semReinf.length ? C.semReinf.length + ' sócio(s) sem valor digitado' : 'todos os sócios preenchidos') +
+    card('Diferença', fmt(difT), ok(difT) && conc ? '✓ conciliado' : 'ver divergências', ok(difT) && conc ? 'ok' : 'bad') +
+    card('Proporção do capital', C.L.every(s => ok(s.difProp)) ? '✓ proporcional' : 'fora da proporção', 'distribuição × % do capital', C.L.every(s => ok(s.difProp)) ? 'ok' : 'bad');
+  $('tbHead').innerHTML = '<tr><th class="left">Sócio</th><th>% capital</th>' + C.ms.map(m => `<th>${mesLbl(m)}</th>`).join('') + '<th>Contábil no trimestre</th><th>Informado na Reinf</th><th>Reinf × contábil</th><th>Proporcional ao capital</th><th>Contábil × proporcional</th></tr>';
+  $('tbBody').innerHTML = C.L.map(s => `<tr><td class="left">${esc(s.desc)}<div class="muted small">${esc(s.conta)}${s.capConta ? '' : ' · sem conta no capital social'}</div></td><td>${(s.pct * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</td>` +
+    s.porMes.map(v => `<td>${isNaN(v) ? '<span class="muted small">—</span>' : fmt(v)}</td>`).join('') +
+    `<td><b>${fmt(s.ctb)}</b></td><td><input type="text" class="gv" value="${esc(C.T.valores[s.conta] ? C.T.valores[s.conta].txt : '')}" placeholder="—" onchange="setReinf('${s.conta}',this.value)"></td><td>${chk(s.dif, ok(s.ctb) ? 'sem distribuição' : 'digite o valor')}</td><td>${fmt(s.prop)}</td><td>${chk(s.difProp)}</td></tr>`).join('');
+  $('tbFoot').innerHTML = `<tr><td>Total</td><td></td>${C.ms.map((m, i) => `<td>${BALS[m] ? fmt(r2(C.L.reduce((a, s) => a + (isNaN(s.porMes[i]) ? 0 : s.porMes[i]), 0))) : ''}</td>`).join('')}<td>${fmt(C.tot)}</td><td>${fmt(C.totReinf)}</td><td>${chk(difT)}</td><td>${fmt(C.tot)}</td><td></td></tr>`;
+  renderDiv();
+}
+function item(tipo, titulo, txt){ return `<div class="msg ${tipo}"><b>${titulo}</b><div class="small" style="margin-top:3px">${txt}</div></div>`; }
+function renderDiv(){
+  const C = CALC, out = [];
+  if (C.faltaMes.length) out.push(item('warn', 'Falta balancete de ' + C.faltaMes.map(mesLbl).join(', '), 'Importe o balancete desses meses no Hub; sem ele o contábil do trimestre fica incompleto.'));
+  C.semReinf.forEach(s => out.push(item('warn', esc(s.desc) + ': sem o valor da Reinf', 'A contabilidade distribuiu ' + fmt(s.ctb) + ' no trimestre. Digite o valor informado na Reinf (ou 0 se não foi informado).')));
+  C.L.filter(s => !isNaN(s.reinf) && !ok(s.dif)).forEach(s => out.push(item('err', esc(s.desc) + ': Reinf ' + fmt(s.reinf) + ' × contábil ' + fmt(s.ctb),
+    (s.dif > 0 ? 'A Reinf tem ' + fmt(s.dif) + ' a mais que a contabilidade' : 'A contabilidade tem ' + fmt(-s.dif) + ' a mais que a Reinf') + ': confira pagamentos do trimestre, retifique a Reinf ou ajuste o lançamento contábil.')));
+  C.L.filter(s => !ok(s.difProp)).forEach(s => out.push(item('warn', esc(s.desc) + ': distribuição fora da proporção do capital', 'Recebeu ' + fmt(s.ctb) + ' no trimestre; pela participação de ' + (s.pct * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '% seriam ' + fmt(s.prop) + '. Distribuição desproporcional precisa ser comunicada ao cliente para avaliação dos demais sócios.')));
+  if (!out.length) out.push(item('ok', 'Reinf conciliada', 'A distribuição informada na Reinf é a lançada na contabilidade e segue a participação no capital.'));
+  $('divBox').innerHTML = out.join('');
+}
+function baixarXlsx(){
+  const C = CALC; if (!C || !C.S){ msg('Nada a exportar.', 'warn'); return; }
+  const rows = [['EFD-Reinf × contabilidade — distribuição de lucros — ' + triLbl(triAtual)], [], ['Conta', 'Sócio', '% capital'].concat(C.ms.map(mesLbl), ['Contábil', 'Reinf', 'Reinf × contábil', 'Proporcional', 'Contábil × proporcional'])];
+  C.L.forEach(s => rows.push([s.conta, s.desc, r2(s.pct * 100)].concat(s.porMes.map(v => isNaN(v) ? '' : v), [s.ctb, isNaN(s.reinf) ? '' : s.reinf, isNaN(s.dif) ? '' : s.dif, s.prop, s.difProp])));
+  rows.push(['Total', '', ''].concat(C.ms.map(() => ''), [C.tot, C.totReinf, r2(C.totReinf - C.tot), C.tot, '']));
+  if (C.T.obs) rows.push([], ['Observações', C.T.obs]);
+  const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 20 }, { wch: 40 }, { wch: 10 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Reinf'); XLSX.writeFile(wb, 'reinf-distribuicao-' + triAtual + '.xlsx');
+}
+(async () => { await carregarNuvem(); await render(); })();
+if (window.aoMudarMesHub) aoMudarMesHub(m => { triAtual = triDoMes(m); render(); });
+</script>
+
+<script>
+/* etapas (mesmo comportamento dos outros painéis) */
+(function(){
+  var KEY = location.pathname.split('/').pop() + ':etapa';
+  function abrir(t){
+    document.querySelectorAll('nav.tabs button[data-tab]').forEach(function(b){ b.setAttribute('aria-selected', b.getAttribute('data-tab') === t ? 'true' : 'false'); });
+    document.querySelectorAll('section.panel').forEach(function(s){ s.classList.toggle('active', s.id === 'tab-' + t); });
+    try { sessionStorage.setItem(KEY, t); } catch(e){}
+    var m = document.getElementById('menuAbas'); if (m) m.classList.remove('open');
+  }
+  window.abrirEtapa = abrir;
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(function(b){ b.addEventListener('click', function(){ abrir(b.getAttribute('data-tab')); }); });
+  var tg = document.getElementById('navToggle');
+  if (tg) tg.addEventListener('click', function(){ var m = document.getElementById('menuAbas'); var o = m.classList.toggle('open'); tg.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+  var salvo = null; try { salvo = sessionStorage.getItem(KEY); } catch(e){}
+  abrir(salvo || 'conferencia');
+})();
+</script>
+</body>
+</html>
