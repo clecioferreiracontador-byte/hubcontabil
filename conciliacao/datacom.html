@@ -306,11 +306,27 @@ const IDB_K = 'datacom-rel';
 let D = { meses: {}, bal: {}, cfg: {}, price: null };
 let mes = '', BAL = null, RED = {}, BAL_ORIGEM = '', RED_ORIGEM = '', R = null;
 const comLimite = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(undefined), ms))]);
+// a tabela Price vale para todos os meses: fica também no Firebase (doc "datacom-price"), assim abre em qualquer
+// computador sem importar de novo. Cada mês faz a conta pela linha do próprio mês (calcPrice).
+const HUBA = (() => { try { return window.parent !== window && window.parent.HubAuth ? window.parent.HubAuth : null; } catch(e){ return null; } })();
+const DOC_PRICE = 'datacom-price';
+let MESES_HUB = [];
+async function priceNuvem(gravar){
+  if (!HUBA) return;
+  try {
+    if (gravar){ if (HUBA.papel === 'admin') await HUBA.gravarDoc(DOC_PRICE, { price: D.price, savedAt: new Date().toISOString() }); return; }
+    const d = await comLimite(HUBA.lerDoc(DOC_PRICE), 6000);
+    if (d && (d.price || d.price === null) && (d.savedAt || '') > ((D.price && D.price.em) || '')){ D.price = d.price; if (D.price) D.price.em = d.savedAt; await salvar(true); }
+    else if (D.price && (!d || (d.savedAt || '') < (D.price.em || ''))) priceNuvem(true);
+  } catch(e){}
+}
 async function carregarD(){
   const loc = lsGet(LS, null) || {};
   D = { meses: {}, bal: {}, cfg: loc.cfg || {}, price: null };
   let x = null; try { if (window.HubDB) x = await comLimite(HubDB.getMeta(IDB_K), 4000); } catch(e){}
   if (x){ D.meses = x.meses || {}; D.bal = x.bal || {}; D.price = x.price || null; }
+  try { if (window.HubDB) MESES_HUB = (await comLimite(HubDB.metaKeys(), 4000) || []).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)); } catch(e){}
+  await priceNuvem(false);
   // versão anterior guardava tudo no localStorage: passa para o banco local e libera o espaço
   if ((loc.meses && Object.keys(loc.meses).length) || (loc.bal && Object.keys(loc.bal).length)){
     Object.keys(loc.meses || {}).forEach(m => { D.meses[m] = Object.assign({}, loc.meses[m], D.meses[m] || {}); });
@@ -408,11 +424,12 @@ function lerPriceBook(rows, nomePad){
 function guardarPrice(ct, arq){
   const ch = c => r2(c.valor) + '|' + c.prazo, ant = (D.price && D.price.contratos) || [];
   const novos = ant.filter(a => !ct.some(c => ch(c) === ch(a))).concat(ct.map(c => { const a = ant.find(x => ch(x) === ch(c)); return a && /^Contrato \d|^Emprestimo Price/i.test(c.nome) && !/^Contrato \d/.test(a.nome) ? Object.assign({}, c, { nome: a.nome }) : c; }));
-  D.price = { contratos: novos, arq, em: new Date().toISOString() };
+  D.price = { contratos: novos, arq, em: new Date().toISOString() }; PRICE_MUDOU = true;
 }
+let PRICE_MUDOU = false;
 function tirarContrato(i){
   if (!D.price || !D.price.contratos[i] || !confirm('Tirar o contrato “' + D.price.contratos[i].nome + '” da tabela Price guardada?')) return;
-  D.price.contratos.splice(i, 1); if (!D.price.contratos.length) D.price = null; salvar().then(atualizar);
+  D.price.contratos.splice(i, 1); if (D.price.contratos.length) D.price.em = new Date().toISOString(); else D.price = null; salvar().then(() => { priceNuvem(true); atualizar(); });
 }
 // Lançamentos Contábeis (Sankhya): Data Movimento | Nº Lote | Valor Débito | Valor Crédito | Complemento | ... | Conta contábil | Nº Documento
 // Fica só a conta Clientes; o número da nota sai do complemento ("... CONF. DOC. 043140 ...").
@@ -615,6 +632,7 @@ async function importarVarios(files){
     } catch(e){ ruins.push('“' + esc(file.name) + '”: ' + esc(e.message || e)); }
   }
   if (ok.length && !(await salvar())) ok.length = 0;
+  if (ok.length && PRICE_MUDOU){ PRICE_MUDOU = false; priceNuvem(true); }
   if (ok.length) msg('Importado para ' + mesLbl(mes) + ': ' + ok.join(' · ') + '.', 'ok');
   if (ruins.length) msg('Não importado: ' + ruins.join(' · '), 'err');
   await atualizar();
@@ -1087,7 +1105,7 @@ function priceH(X){
   const P = X.price;
   if (!P) return '<div class="empty">Importe a <b>planilha de empréstimo</b> (tabela Price, ex.: “Emprestimo Price.xlsx”) ou o <b>Book de conciliação</b> (.xlsx, aba Empréstimos) na etapa “1 · Processo mensal”. A tabela fica guardada: importe de novo só quando entrar contrato novo ou a planilha mudar.</div>';
   const ctb = c => BAL ? fmt(sf(c)) : '—';
-  let h = '<h3>Planilha Price · posição em ' + br(fimMes(mes)) + '</h3><div class="muted small" style="margin-bottom:6px">Última importação: “' + esc(D.price.arq) + '”. Em aberto: parcelas que vencem depois de ' + mesLbl(mes) + '; curto prazo: as 12 seguintes (até ' + mesLbl(P.lim) + '); juros do mês: parcelas que vencem em ' + mesLbl(mes) + '.</div>' +
+  let h = '<h3>Planilha Price · posição em ' + br(fimMes(mes)) + '</h3><div class="muted small" style="margin-bottom:6px">Última importação: “' + esc(D.price.arq) + '”. A conta é feita sozinha pela linha de ' + mesLbl(mes) + ' na tabela (não precisa atualizar nem importar todo mês). Em aberto: parcelas que vencem depois de ' + mesLbl(mes) + '; curto prazo: as 12 seguintes (até ' + mesLbl(P.lim) + '); juros do mês: parcelas que vencem em ' + mesLbl(mes) + '.</div>' +
     '<div class="tscroll"><table><thead><tr><th class="left">Contrato</th><th></th><th>Taxa a.a.</th><th>Parcelas em aberto</th><th>Próxima</th><th>Juros do mês</th><th>Curto prazo</th><th>Longo prazo</th><th>Juros a transc. CP</th><th>Juros a transc. LP</th><th>Saldo líquido</th></tr></thead><tbody>' +
     P.C.map((c, i) => '<tr><td class="wrap">' + esc(c.nome) + '</td><td>' + ('<button class="lk so-admin" type="button" title="Tirar este contrato da tabela guardada" onclick="tirarContrato(' + i + ')">tirar</button>') + '</td><td>' + (c.taxa ? fmt(c.taxa * 100) + '%' : '—') + '</td><td>' + c.n + (c.n ? '' : ' <span class="muted small">(quitado em ' + mesLbl(c.ult.venc) + ')</span>') + '</td><td>' + (c.prox ? mesLbl(c.prox.venc) + ' · ' + fmt(c.prox.prest) : '—') + '</td><td>' + fmt(c.jurMes) + '</td><td>' + fmt(c.prestCp) + '</td><td>' + fmt(c.prestLp) + '</td><td>' + fmt(c.jurCp) + '</td><td>' + fmt(c.jurLp) + '</td><td>' + fmt(r2(c.prestCp + c.prestLp - c.jurCp - c.jurLp)) + '</td></tr>').join('') +
     '</tbody><tfoot><tr><td class="left">Total</td><td></td><td></td><td>' + P.C.reduce((a, c) => a + c.n, 0) + '</td><td></td><td>' + fmt(P.T.jurMes) + '</td><td>' + fmt(P.T.prestCp) + '</td><td>' + fmt(P.T.prestLp) + '</td><td>' + fmt(P.T.jurCp) + '</td><td>' + fmt(P.T.jurLp) + '</td><td>' + fmt(r2(P.T.prestCp + P.T.prestLp - P.T.jurCp - P.T.jurLp)) + '</td></tr>' +
@@ -1257,7 +1275,7 @@ function abrir(t){
   const m = $('menuAbas'); if (m) m.classList.remove('open');
 }
 function montarMeses(){
-  const ms = new Set(Object.keys(D.meses).concat(Object.keys(D.bal))); if (mes) ms.add(mes);
+  const ms = new Set(Object.keys(D.meses).concat(Object.keys(D.bal), MESES_HUB)); if (mes) ms.add(mes);
   $('selMes').innerHTML = [...ms].filter(m => /^\d{4}-\d{2}$/.test(m)).sort().reverse().map(m => '<option value="' + m + '"' + (m === mes ? ' selected' : '') + '>' + mesLbl(m) + '</option>').join('');
 }
 function trocarMes(m){ mes = m; if (window.publicarMesHub) publicarMesHub(m); atualizar(); }
