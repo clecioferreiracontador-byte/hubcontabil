@@ -472,11 +472,20 @@ html[data-theme="light"] .main .ares-k.rec b{color:#8C6D1F}
 #lalurTableWrap .lal-in{min-width:0;width:100%;font-size:12.5px;padding:3px 5px}
 #lalurTableWrap .lal-orig{font-size:9.5px;font-weight:500;color:var(--gray,#8a9aac);letter-spacing:.03em;text-transform:uppercase}
 /* LALUR trimestral: bloco da conferência com o balancete em azul; diferença verde (zerou) ou vermelha */
-#lalurTableWrap tr.lt-conf-h td{background:rgba(52,152,219,.28)!important;color:#BFE1FA!important;font-weight:700;letter-spacing:.02em;border-top:2px solid rgba(52,152,219,.7)}
-#lalurTableWrap tr.lt-conf td{background:rgba(52,152,219,.10)!important;color:#D6EAF8}
+/* tema escuro: faixa azul forte no título, linhas azul-marinho com texto claro */
+#lalurTableWrap tr.lt-conf-h td{background:#1F5F99!important;color:#FFFFFF!important;font-weight:700;font-size:13.5px;letter-spacing:.02em;border-top:2px solid #3498DB}
+#lalurTableWrap tr.lt-conf td{background:#14304F!important;color:#E8F1FA!important;opacity:1!important;border-bottom:1px solid rgba(52,152,219,.25)}
+#lalurTableWrap tr.lt-conf td .dlbl{color:inherit!important}
+#lalurTableWrap tr.lt-conf-d td{background:#183A5E!important}
 #lalurTableWrap tr.lt-conf-d td:first-child{font-weight:700}
-#lalurTableWrap tr.lt-conf td[data-c="ok"]{color:var(--green2)!important;font-weight:700}
-#lalurTableWrap tr.lt-conf td[data-c="dif"]{color:var(--red2)!important;font-weight:700;background:rgba(231,76,60,.14)!important}
+#lalurTableWrap tr.lt-conf td[data-c="ok"]{color:#4ADE80!important;font-weight:700}
+#lalurTableWrap tr.lt-conf td[data-c="dif"]{color:#FFFFFF!important;font-weight:700;background:#B42318!important}
+/* tema claro: título azul-marinho com texto branco, linhas azul-claro com texto escuro */
+html[data-theme="light"] #lalurTableWrap tr.lt-conf-h td{background:#1A3A6B!important;color:#FFFFFF!important;border-top-color:#1A3A6B}
+html[data-theme="light"] #lalurTableWrap tr.lt-conf td{background:#EAF2FB!important;color:#1E2A38!important;border-bottom-color:#C9DCF0}
+html[data-theme="light"] #lalurTableWrap tr.lt-conf-d td{background:#DCEAF8!important}
+html[data-theme="light"] #lalurTableWrap tr.lt-conf td[data-c="ok"]{color:#137A41!important}
+html[data-theme="light"] #lalurTableWrap tr.lt-conf td[data-c="dif"]{color:#FFFFFF!important;background:#B42318!important}
 #lalurTableWrap .lal-orig.pl{color:#E3B470}
 /* ===== Comparativo (Centerfrio) ===== */
 .comp-sec{font-weight:700;color:var(--g2);margin:20px 0 10px;font-size:15px;display:flex;align-items:center}
