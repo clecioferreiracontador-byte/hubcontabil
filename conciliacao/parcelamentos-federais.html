@@ -233,6 +233,7 @@ footer{display:none}
     </table>
   </div>
   <div id="contInfo" style="font-size:12px; color:var(--muted); margin-top:8px;"></div>
+  <div id="contLanc"></div>
 </div>
 
 <div class="summary" id="movPanel" style="display:none;">
@@ -1370,6 +1371,60 @@ async function carregarBalContabil(){
     if (ym && meses.includes(ym)){ balContabil = await HubDB.getMeta('balancete:' + ym); balMesContabil = ym; }
   } catch(e){}
 }
+// Lançamentos sugeridos: levam as 4 contas ao valor dos extratos. Ordem: reclassificação entre curto e longo prazo
+// (mesmo grupo, diferenças de sinais opostos), juros incorporados ao saldo devedor (parcelamento a crédito ×
+// juros a apropriar a débito), apropriação dos juros ao resultado e o que sobrar no saldo devedor.
+function contaDespParc(){
+  const C = balContabil && balContabil.contas; if (!C) return '';
+  const ks = Object.keys(C), an = ks.filter(k => /^[34]/.test(k) && !ks.some(x => x !== k && x.indexOf(k + '.') === 0));
+  const nd = k => String(C[k].desc || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  return an.find(k => /PARCELAMENT/.test(nd(k)) && /JUROS|ATUALIZ|SELIC|ENCARG/.test(nd(k)))
+    || an.find(k => /ATUALIZA\w* MONETARIA|SELIC/.test(nd(k)) && !/ATIVA|RECEITA/.test(nd(k)))
+    || an.find(k => /JUROS/.test(nd(k)) && /TRIBUT|FISC|IMPOST/.test(nd(k)) && !/ATIVO|RECEB|RECEITA/.test(nd(k))) || '';
+}
+function lancParc(linhas){
+  if (!balContabil || !linhas.length || linhas.some(l => isNaN(l.dif)) || linhas.every(l => Math.abs(l.dif) < 1)) return '';
+  const aj = {}; linhas.forEach(l => { aj[l.k.campo] = r2(-l.dif); });   // + falta débito, − falta crédito
+  const nomeC = c => { const l = linhas.find(x => x.k.conta === c); return '<b>' + c + '</b> ' + (l ? l.desc : ''); };
+  const cd = contaDespParc(), desp = cd ? '<b>' + cd + '</b> ' + balContabil.contas[cd].desc : '<b>Despesa de juros / atualização monetária sobre parcelamentos</b>';
+  const mov = movimentacaoMes(), novaM = mov ? mov.tot.nova : 0, pagM = mov ? mov.tot.pag : 0;
+  const L = [], add = (d, c, v, h) => { if (Math.abs(v) >= 0.01) L.push({ d, c, v: r2(Math.abs(v)), h }); };
+  const tira = (k, v) => { aj[k] = r2(aj[k] - v); };
+  // 1) reclassificação CP × LP
+  [['curto', 'longo', 'principal'], ['jurosCurto', 'jurosLongo', 'juros a apropriar']].forEach(([cp, lp, nm]) => {
+    if (aj[cp] * aj[lp] >= 0) return;
+    const v = Math.min(Math.abs(aj[cp]), Math.abs(aj[lp])), deb = aj[cp] > 0 ? cp : lp, cre = deb === cp ? lp : cp;
+    const dir = (nm === 'principal' ? deb === lp : deb === cp) ? 'do longo para o curto prazo' : 'do curto para o longo prazo';
+    add(nomeC(CP_(deb)), nomeC(CP_(cre)), v, 'Reclassificação do ' + nm + ' ' + dir); tira(deb, v); tira(cre, -v);
+  });
+  // 2) juros incorporados ao saldo devedor: parcelamento falta crédito e juros a apropriar falta débito
+  [['curto', 'jurosCurto'], ['longo', 'jurosLongo'], ['curto', 'jurosLongo'], ['longo', 'jurosCurto']].forEach(([p, j]) => {
+    if (!(aj[p] < 0 && aj[j] > 0)) return;
+    const v = Math.min(-aj[p], aj[j]);
+    add(nomeC(CP_(j)), nomeC(CP_(p)), v, 'Juros (Selic) incorporados ao saldo devedor pelos extratos'); tira(j, v); tira(p, -v);
+  });
+  // 3) juros a apropriar que sobram
+  ['jurosCurto', 'jurosLongo'].forEach(j => {
+    if (aj[j] < 0) add(desp, nomeC(CP_(j)), aj[j], 'Apropriação dos juros (Selic) do parcelamento ao resultado');
+    else if (aj[j] > 0) add(nomeC(CP_(j)), desp, aj[j], 'Estorno de juros apropriados a maior (conferir o extrato)');
+  });
+  // 4) saldo devedor que sobra
+  ['curto', 'longo'].forEach(p => {
+    if (aj[p] < 0) add(novaM > 0.005 ? '<b>Tributo de origem</b> (débito consolidado no mês)' : desp, nomeC(CP_(p)), aj[p],
+      novaM > 0.005 ? 'Consolidação de débito no parcelamento' : 'Atualização do saldo devedor (juros/Selic) pelos extratos');
+    else if (aj[p] > 0) add(nomeC(CP_(p)), pagM > 0.005 ? '<b>Banco</b> (pagamento de parcela)' : '<b>Verificar</b> (pagamento ou baixa não identificados)', aj[p],
+      pagM > 0.005 ? 'Pagamento de parcela não lançado' : 'Saldo devedor contábil maior que o extrato');
+  });
+  if (!L.length) return '';
+  const totDesp = L.reduce((a, x) => a + (x.d === desp ? x.v : 0) - (x.c === desp ? x.v : 0), 0);
+  return '<h3 style="margin:16px 0 6px">Lançamentos sugeridos</h3><div style="overflow-x:auto;"><table><thead><tr><th>Débito</th><th>Crédito</th><th>Valor</th><th>Histórico</th></tr></thead><tbody>' +
+    L.map(x => '<tr><td style="text-align:left">' + x.d + '</td><td style="text-align:left">' + x.c + '</td><td>' + fmtBRL(x.v) + '</td><td style="text-align:left">' + x.h + '</td></tr>').join('') +
+    '</tbody></table></div><div style="font-size:12px; color:var(--muted); margin-top:6px;">Depois desses lançamentos as 4 contas ficam iguais aos extratos' +
+    (Math.abs(totDesp) >= 0.01 ? '; efeito no resultado: ' + fmtBRL(Math.abs(totDesp)) + (totDesp > 0 ? ' de despesa' : ' de redução de despesa') : '') + '. ' +
+    (mov ? 'Pelos extratos, juros do mês ' + fmtBRL(mov.tot.jur) + ', pagamentos do mês ' + fmtBRL(pagM) + (novaM > 0.005 ? ', consolidação no mês ' + fmtBRL(novaM) : '') + '. ' : '') +
+    'Confira no extrato se o aumento do saldo devedor é Selic do mês (despesa), débito novo incluído no parcelamento (tributo de origem) ou parcela paga ainda não lançada (banco).' +
+    (cd ? '' : ' Não achei no balancete a conta de despesa de juros/atualização de parcelamentos: use a conta do plano da empresa.') + '</div>';
+}
 function renderContabil(totals){
   const body = document.getElementById('contBody'); if (!body) return;
   const base = competencia ? competencia.slice(0, 7) : '';
@@ -1411,6 +1466,7 @@ function renderContabil(totals){
     } catch(e){}
   }
   document.getElementById('contInfo').textContent = info;
+  const lc = document.getElementById('contLanc'); if (lc) lc.innerHTML = lancParc(linhas);
 }
 
 // ---------- init ----------
