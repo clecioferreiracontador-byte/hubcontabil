@@ -268,13 +268,13 @@ tr.grp0 td .dsc{color:#CD9A56}
 </div>
 
 <section class="panel" id="tab-processo">
-  <div class="box"><h2>Objetivo</h2><p>Garantir todo mês que o <b>imobilizado</b> da contabilidade (custo e depreciação acumulada de cada conta 1.2.05) seja igual ao <b>controle patrimonial</b>, que as <b>aquisições e baixas</b> do mês estejam lançadas e que a <b>depreciação do mês</b> calculada no controle tenha sido contabilizada.</p></div>
+  <div class="box"><h2>Objetivo</h2><p>Garantir todo mês que o <b>imobilizado</b> da contabilidade (custo e depreciação acumulada de cada conta do imobilizado) seja igual ao <b>controle patrimonial</b>, que as <b>aquisições e baixas</b> do mês estejam lançadas e que a <b>depreciação do mês</b> calculada no controle tenha sido contabilizada.</p></div>
   <div class="box"><h2>Passo a passo</h2><ol class="steps">
     <li>Importar o balancete do mês em <b>Área técnica › Importações</b> no Hub (vai sozinho para o Book de conciliação).</li>
-    <li>Importar aqui o <b>Book NHD do mês</b> (aba “Controle Patrimonial”) <b>ou</b> clicar em <b>+ Novo mês</b> (parte dos bens do mês anterior) e lançar as <b>aquisições e baixas</b> do mês na etapa 3 · Bens.</li>
+    <li>Na primeira vez, importar aqui o <b>Book do mês</b> (aba “Controle Patrimonial” ou “Patrimonial”); nos meses seguintes o mês é criado sozinho com o balancete novo (ou clicar em <b>+ Novo mês</b> (parte dos bens do mês anterior) e lançar as <b>aquisições e baixas</b> do mês na etapa 3 · Bens.)</li>
     <li>Na etapa <b>2 · Conferência</b>, conferir cada classe: custo, depreciação acumulada e depreciação do mês contra o balancete. As contas sem classe no controle aparecem separadas.</li>
     <li>Conferir a <b>movimentação do mês</b>: aquisições × débitos, baixas × créditos e depreciação × créditos da depreciação acumulada.</li>
-    <li>Os saldos do controle vão sozinhos para o <b>Book de conciliação</b> como suporte das contas 1.2.05.</li>
+    <li>Os saldos do controle vão sozinhos para o <b>Book de conciliação</b> como suporte das contas do imobilizado.</li>
   </ol></div>
   <div class="box"><h2>Regras</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
     <tr><td>R1</td><td>Cada classe do controle é ligada à conta de custo e à conta de depreciação (etapa 4). Na importação, a ligação vem do <b>código reduzido</b> (coluna RED. do Book).</td></tr>
@@ -285,7 +285,7 @@ tr.grp0 td .dsc{color:#CD9A56}
   </tbody></table></div>
   <div class="box">
     <h2>Importar a planilha (opcional)</h2>
-    <div class="muted small" style="margin-bottom:10px">O controle é mantido aqui, mês a mês (lance as aquisições e baixas na etapa 3 · Bens). Só use se quiser substituir um mês pelo da aba “Controle Patrimonial” do Book NHD.</div>
+    <div class="muted small" style="margin-bottom:10px">O controle é mantido aqui, mês a mês (lance as aquisições e baixas na etapa 3 · Bens). Importe o Book uma vez para começar; depois só use se quiser substituir um mês pelo da aba “Controle Patrimonial” (NHD) ou “Patrimonial” (Datacom) do Book.</div>
     <button type="button" onclick="document.getElementById('inImob').click()">Importar controle patrimonial (.xlsx)</button>
     <input type="file" id="inImob" accept=".xlsx,.xlsm,.xls" onchange="importarImob(this.files[0]);this.value=''">
   </div>
@@ -416,7 +416,12 @@ function tempoUso(b, ate){ const ini = inicioBem(b); return ate < ini ? 0 : dias
 function deprEm(b, ate){
   if (ate < b.data && !(b.valor < 0)) return 0;
   if (ate < inicioBem(b)) return 0;
+  if (b.daFixa && typeof b.daBase === 'number') return b.daBase;
   const vida = +b.vida;
+  // antes da data da planilha, bem que já estava totalmente depreciado nela: fórmula desde a aquisição (sem passar do valor)
+  if (vida > 0 && b.refBase && ate < b.refBase && typeof b.daBase === 'number' && Math.abs(b.daBase) >= Math.abs(b.valor) - 0.005){
+    const v = b.valor / vida * dias(inicioBem(b), ate) / 30; return Math.abs(v) > Math.abs(b.valor) ? b.valor : v;
+  }
   if (!vida || vida <= 0) return b.daBase && b.refBase && ate >= b.refBase ? b.daBase : 0;
   const taxa = b.valor / vida;
   const da = (b.refBase && typeof b.daBase === 'number') ? b.daBase + taxa * dias(b.refBase, ate) / 30 : taxa * dias(inicioBem(b), ate) / 30;
@@ -476,8 +481,11 @@ const classeCfg = nome => cfg.classes.find(c => c.classe === nome);
 
 function linhas(wb, sn){ return XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null }); }
 function lerControle(wb){
-  const sn = wb.SheetNames.find(s => /CONTROLE PATRIMONIAL/.test(norm(s)));
-  if (!sn) throw new Error('não encontrei a aba “Controle Patrimonial”');
+  const sn = wb.SheetNames.find(s => /CONTROLE PATRIMONIAL/.test(norm(s))) || wb.SheetNames.find(s => norm(s) === 'PATRIMONIAL');
+  if (!sn) throw new Error('não encontrei a aba “Controle Patrimonial” (ou “Patrimonial”)');
+  // Book da Datacom (aba "Patrimonial"): alguns bens têm a depreciação acumulada digitada (não é a fórmula); ela fica
+  // fixa nos meses seguintes, como na planilha
+  const fixaDigitada = norm(sn) === 'PATRIMONIAL';
   const R = linhas(wb, sn);
   let ref = '';
   R.slice(0, 12).forEach(r => r.forEach((c, i) => { if (/DATA REFER/.test(norm(c))) for (let j = i + 1; j < r.length; j++){ const d = isoData(r[j]); if (d){ ref = d; break; } } }));
@@ -495,36 +503,60 @@ function lerControle(wb){
   const bens = [];
   if (hb >= 0){
     const B = R[hb].map(norm), bc = re => B.findIndex(h => re.test(h));
-    const cNf = bc(/NOTA/), cFo = bc(/FORNECEDOR/), cDe = bc(/^DESCRICAO/), cV = bc(/VALOR AQUISI/), cPe = bc(/PERIODO DEPRECIA/), cDA = bc(/DEPRECIACAO ACUM/), cDB = bc(/BEM BAIXADO/);
+    const cNf = bc(/NOTA/), cFo = bc(/FORNECEDOR/), cDe = bc(/^DESCRICAO/), cV = bc(/VALOR AQUISI/), cPe = bc(/PERIODO DEPRECIA/), cDA = bc(/DEPRECIACAO ACUM/), cDB = bc(/BEM BAIXADO/), cTU = bc(/TEMPO DE USO/);
     for (let i = hb + 1; i < R.length; i++){
       const r = R[i]; if (!r) continue;
       const d = isoData(r[0]); if (!d) continue;
-      bens.push({ id: uid(), data: d, classe: String(r[1] ?? '').trim(), nf: r[cNf] ?? '', fornecedor: String(r[cFo] ?? '').trim(), desc: String(r[cDe] ?? '').trim(),
-        valor: num(r[cV]) || 0, vida: num(r[cPe]), daBase: num(r[cDA]) || 0, refBase: ref, aqBaixado: cDB >= 0 ? isoData(r[cDB]) : '', origem: 'planilha' });
+      const b = { id: uid(), data: d, classe: String(r[1] ?? '').trim(), nf: r[cNf] ?? '', fornecedor: String(r[cFo] ?? '').trim(), desc: String(r[cDe] ?? '').trim(),
+        valor: num(r[cV]) || 0, vida: num(r[cPe]), daBase: num(r[cDA]) || 0, refBase: ref, aqBaixado: cDB >= 0 ? isoData(r[cDB]) : '', origem: 'planilha' };
+      if (fixaDigitada && cTU >= 0){
+        const tu = num(r[cTU]), v = b.valor, vida = +b.vida, formula = !vida || isNaN(tu) || tu < 0 ? 0 : (vida < tu ? v : v / vida * tu);
+        if (Math.abs(formula - b.daBase) > 0.01) b.daFixa = true;
+      }
+      bens.push(b);
     }
   }
   return { ref, classes, bens };
 }
 function lerReduzidos(wb){
-  const sn = wb.SheetNames.find(s => norm(s) === 'BOOK'); if (!sn) return {};
-  const R = linhas(wb, sn), hi = R.findIndex(r => r && /ANALITICA/.test(norm(r[0])) && /DESCRI/.test(norm(r[2])));
-  const m = {}; if (hi < 0) return m;
-  for (let i = hi + 1; i < R.length; i++){ const r = R[i]; if (r && r[0] && r[1] !== null && r[1] !== '') m[String(r[1]).trim()] = String(r[0]).trim(); }
+  const m = {};
+  const sn = wb.SheetNames.find(s => norm(s) === 'BOOK');
+  if (sn){
+    const R = linhas(wb, sn), hi = R.findIndex(r => r && /ANALITICA/.test(norm(r[0])) && /DESCRI/.test(norm(r[2])));
+    if (hi >= 0) for (let i = hi + 1; i < R.length; i++){ const r = R[i]; if (r && r[0] && r[1] !== null && r[1] !== '') m[String(r[1]).trim()] = String(r[0]).trim(); }
+  }
+  if (Object.keys(m).length) return m;
+  const sb = wb.SheetNames.find(s => norm(s) === 'BALANCETE');
+  if (sb){
+    const R = linhas(wb, sb), hi = R.findIndex(r => r && /^CONTA ?CONTABIL$/.test(norm(r[0])) && /^RED/.test(norm(r[1])));
+    if (hi >= 0) for (let i = hi + 1; i < R.length; i++){ const r = R[i]; if (r && r[0] && r[1] !== null && r[1] !== '') m[String(r[1]).trim().replace(/\.0+$/, '')] = String(r[0]).trim(); }
+  }
+  return m;
+}
+// reduzido -> conta pelo balancete do Book do Hub (o mais recente que tiver a coluna Red.)
+async function reduzidosDoHub(){
+  const m = {}; if (!window.HubDB) return m;
+  try {
+    const ks = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).sort().reverse();
+    for (const k of ks){ const b = await HubDB.getMeta(k); if (b && b.red && Object.keys(b.red).length){ Object.keys(b.red).forEach(c => { m[String(b.red[c])] = c; }); break; } }
+  } catch(e){}
   return m;
 }
 function lerBalanceteArquivo(wb){
-  for (const sn of wb.SheetNames){
-    const R = linhas(wb, sn), hi = R.findIndex(r => r && norm(r[0]) === 'CONTA' && /DESCRI/.test(norm(r[1])));
+  // a aba "Balancete" primeiro (o Book da Datacom tem antes a aba "Ajustes Transição Contábil", com o mesmo cabeçalho)
+  const abas = wb.SheetNames.filter(s => norm(s) === 'BALANCETE').concat(wb.SheetNames.filter(s => norm(s) !== 'BALANCETE'));
+  for (const sn of abas){
+    const R = linhas(wb, sn), hi = R.findIndex(r => r && /^CONTA( ?CONTABIL)?$/.test(norm(r[0])) && r.some(c => /DESCRI|TITULO/.test(norm(c))));
     if (hi < 0) continue;
     const H = R[hi].map(norm), col = (re, d) => { const i = H.findIndex(h => re.test(h)); return i >= 0 ? i : d; };
-    const cSA = col(/^SALDO ANT/, 2), cD = col(/^DEBITO/, 3), cC = col(/^CREDITO/, 4), cSF = col(/^SALDO (ATUAL|FINAL)/, 5);
+    const cDs = col(/DESCRI|TITULO/, 1), cSA = col(/^SALDO ANT/, 2), cD = col(/^DEBITO/, 3), cC = col(/^CREDITO/, 4), cSF = col(/^SALDO (ATUAL|FINAL)/, 5);
     const contas = {};
     for (let i = hi + 1; i < R.length; i++){
       const r = R[i]; if (!r || r[0] === null) continue;
       const conta = fmtConta(r[0]); if (!/^\d(\.\d+)*$/.test(conta)) continue;
-      // só o imobilizado/intangível: o resto do balancete fica no Book de conciliação
-      if (!/^1\.2\.(05|10)/.test(conta)) continue;
-      contas[conta] = { desc: String(r[1] ?? '').trim(), sa: num(r[cSA]) || 0, d: num(r[cD]) || 0, c: num(r[cC]) || 0, sf: num(r[cSF]) || 0 };
+      // só o ativo não circulante: o resto do balancete fica no Book de conciliação
+      if (!/^1\.2\./.test(conta)) continue;
+      contas[conta] = { desc: String(r[cDs] ?? '').trim(), sa: num(r[cSA]) || 0, d: num(r[cD]) || 0, c: num(r[cC]) || 0, sf: num(r[cSF]) || 0 };
     }
     return { contas };
   }
@@ -537,11 +569,17 @@ async function importarImob(f){
     const ctl = lerControle(wb);
     if (!ctl.ref) throw new Error('não encontrei a “Data referência” do controle patrimonial');
     let red = lerReduzidos(wb);
+    if (!Object.keys(red).length) red = await reduzidosDoHub();
     if (!Object.keys(red).length){ const r2c = lsGet('aud-book-red', {}); Object.keys(r2c).forEach(c => { red[String(r2c[c])] = c; }); }
     ctl.classes.forEach(k => {
       const c = classeCfg(k.classe), aq = k.redAq ? (red[k.redAq] || '') : '', dp = k.redDp ? (red[k.redDp] || '') : '';
       if (!c) cfg.classes.push({ classe: k.classe, contaAq: aq, contaDp: dp, vida: isNaN(k.vida) ? '' : k.vida });
       else { if (!c.contaAq && aq) c.contaAq = aq; if (!c.contaDp && dp) c.contaDp = dp; if ((c.vida === '' || c.vida === undefined) && !isNaN(k.vida)) c.vida = k.vida; }
+    });
+    ctl.classes.forEach(k => {
+      const c = classeCfg(k.classe); if (!c || c.junto !== undefined || !c.contaAq) return;
+      const lider = cfg.classes.find(x => x !== c && x.contaAq === c.contaAq && x.junto === undefined && cfg.classes.indexOf(x) < cfg.classes.indexOf(c));
+      if (lider) c.junto = lider.classe;
     });
     const m = ctl.ref.slice(0, 7);
     if (dados[m] && (dados[m].bens || []).some(b => b.origem === 'manual') && !confirm('O mês ' + mesLbl(m) + ' tem bens lançados aqui. Substituir pelo controle da planilha?')) return;
@@ -603,7 +641,7 @@ function gravarBem(){
   if (e.baixa && !g('aqBaixado')){ alert('Informe a data de aquisição do bem baixado (para tirar a depreciação certa).'); return; }
   const b = { id: e.id || uid(), data, classe: g('classe'), nf: g('nf').trim(), fornecedor: g('fornecedor').trim(), desc: g('desc').trim(), valor: e.baixa ? -valor : valor, vida: isNaN(vida) ? 0 : vida, aqBaixado: e.baixa ? g('aqBaixado') : '', origem: 'manual' };
   const L = dados[mesAtual].bens, k = L.findIndex(x => x.id === b.id);
-  if (k >= 0){ const ant = L[k]; if (ant.origem === 'planilha' && ant.valor === b.valor && ant.data === b.data && ant.vida === b.vida){ b.daBase = ant.daBase; b.refBase = ant.refBase; b.origem = 'planilha'; } L[k] = b; } else L.push(b);
+  if (k >= 0){ const ant = L[k]; if (ant.origem === 'planilha' && ant.valor === b.valor && ant.data === b.data && ant.vida === b.vida){ b.daBase = ant.daBase; b.refBase = ant.refBase; b.origem = 'planilha'; if (ant.daFixa) b.daFixa = true; } L[k] = b; } else L.push(b);
   L.sort((a, b2) => a.data.localeCompare(b2.data));
   salvar(); editando = null; formBem(); render();
   msg((e.id ? 'Bem atualizado' : (e.baixa ? 'Baixa lançada' : 'Aquisição lançada')) + ' em ' + mesLbl(mesAtual) + '. Para que valha nos meses seguintes já criados, lance também neles (ou recrie o mês a partir deste).', 'ok');
@@ -643,6 +681,7 @@ function grupoDe(nome){ const c = classeCfg(nome); return c && c.junto && c.junt
 // pega a conta do balancete de mesmo nome (ex.: FERRAMENTAS / DA FERRAMENTAS)
 function ajustarPadroes(){
   let mudou = false;
+  if (window.HubEmpresa && HubEmpresa.id !== 'nhd') return;
   const mov = cfg.classes.find(c => /MOVEIS E UTENSILIOS/.test(norm(c.classe))), maq = cfg.classes.find(c => /^MAQUINAS/.test(norm(c.classe)));
   cfg.classes.forEach(c => {
     if (mov && c !== mov && c.junto === undefined && /FERRAMENT/.test(norm(c.classe))){ c.junto = mov.classe; mudou = true; }
@@ -666,6 +705,7 @@ const RE_CRED_IMOB = /IMOBILIZ/, CRED_DESDE = '2026-08', CRED_CONTA = '1.2.05.10
 let PC = null;
 async function carregarPisCofins(){
   PC = lsGet('aud-piscofins-v1', null);
+  if (window.HubEmpresa && HubEmpresa.id !== 'nhd'){ PC = null; return; }
   if ((!PC || !PC.meses) && HUB) try { PC = await HUB.lerDoc('pis-cofins'); } catch(e){}
 }
 // conta escolhida no painel PIS/COFINS para a linha (Contas salvas); serve só se for conta do imobilizado
@@ -697,6 +737,7 @@ function creditosImob(ate, so){
 function setCred(k, v){ v = String(v || '').trim(); if (k === 'credConta' && v && !/^\d(\.\d+)+$/.test(v)){ msg('Conta inválida: ' + esc(v), 'err'); render(); return; } cfg[k] = v; salvar(); render(); }
 function renderCred(){
   const el = $('credBody'); if (!el) return;
+  if (window.HubEmpresa && HubEmpresa.id !== 'nhd'){ const bx = el.closest('.box'); if (bx) bx.style.display = 'none'; return; }
   $('credDesde').value = cfg.credDesde || CRED_DESDE; $('credConta').value = cfg.credConta || CRED_CONTA;
   const fimLista = Object.keys(dados).sort().pop() || mesAtual;
   const CI = creditosImob(fimLista);
@@ -706,6 +747,12 @@ function renderCred(){
 }
 
 // ===================== conferência =====================
+// conta do imobilizado/intangível: máscara da NHD ou analítica (último nível de 5 dígitos) dentro dos grupos das contas das classes
+function ehContaImob(c){
+  if (/^1\.2\.(05|10)\.\d\d\d\d$/.test(c)) return true;
+  const pref = [...new Set(cfg.classes.flatMap(k => [k.contaAq, k.contaDp]).filter(x => x && !/^1\.2\.(05|10)\./.test(x)).map(x => x.split('.').slice(0, 4).join('.') + '.'))];
+  return /\.\d{5}$/.test(c) && pref.some(p => c.indexOf(p) === 0);
+}
 async function carregarBal(m){
   balMes = null;
   try { if (window.HubDB) balMes = await HubDB.getMeta('balancete:' + m); } catch(e){}
@@ -793,11 +840,11 @@ async function render(){
     || '<tr><td colspan="5" class="muted">Sem depreciação no mês.</td></tr>';
   const faltaT = r2(tl.ctl - tl.feito);
   $('lancarFoot').innerHTML = `<tr><td colspan="2">TOTAL</td><td>${fmt(r2(tl.ctl))}</td><td>${balMes ? fmt(r2(tl.feito)) : '—'}</td><td>${Math.abs(faltaT) < 1 ? '✓' : fmt(faltaT)}</td></tr>`;
-  const contasImob = balMes && balMes.contas ? Object.keys(balMes.contas).filter(c => /^1\.2\.(05|10)\.\d\d\d\d$/.test(c)) : [];
-  const ehDA = c => /^1\.2\.(05|10)\.2/.test(c);
+  const contasImob = balMes && balMes.contas ? Object.keys(balMes.contas).filter(ehContaImob) : [];
+  const ehDA = c => /^1\.2\.(05|10)\.2/.test(c) || cfg.classes.some(k => k.contaDp === c) || /DEPREC|AMORT/.test(norm((balMes.contas[c] || {}).desc));
   contasImob.forEach(c => { const x = balMes.contas[c]; if (ehDA(c)){ T.dB += -x.sf; T.mB += x.c - x.d; } else T.cB += x.sf; });
   const credFora = Object.keys(CI.porConta).filter(c => !credUsado.has(c));
-  $('confFoot').innerHTML = `<tr><td colspan="2">TOTAL do controle × contas 1.2.05 / 1.2.10</td><td>${fmt(T.cC)}${CI.total ? '<div class="muted small">(−) créd. PIS/COFINS ' + fmt(CI.total) + '<br>= ' + fmt(r2(T.cC - CI.total)) + '</div>' : ''}</td><td>${balMes ? fmt(T.cB) : '—'}</td>${balMes ? difTd(r2(T.cB - T.cC + CI.total)) : '<td>—</td>'}<td>${T.dFix ? '<span class="muted small">controle + ' + fmt(T.dFix) + ' pelo saldo próprio</span>' : ''}</td><td>${fmt(r2(T.dC + T.dFix))}</td><td>${balMes ? fmt(T.dB) : '—'}</td>${balMes ? difTd(r2(T.dB - T.dC - T.dFix)) : '<td>—</td>'}<td>${fmt(T.mC)}</td><td>${balMes ? fmt(T.mB) : '—'}</td>${balMes ? difTd(r2(T.mB - T.mC)) : '<td>—</td>'}</tr>`;
+  $('confFoot').innerHTML = `<tr><td colspan="2">TOTAL do controle × contas do imobilizado</td><td>${fmt(T.cC)}${CI.total ? '<div class="muted small">(−) créd. PIS/COFINS ' + fmt(CI.total) + '<br>= ' + fmt(r2(T.cC - CI.total)) + '</div>' : ''}</td><td>${balMes ? fmt(T.cB) : '—'}</td>${balMes ? difTd(r2(T.cB - T.cC + CI.total)) : '<td>—</td>'}<td>${T.dFix ? '<span class="muted small">controle + ' + fmt(T.dFix) + ' pelo saldo próprio</span>' : ''}</td><td>${fmt(r2(T.dC + T.dFix))}</td><td>${balMes ? fmt(T.dB) : '—'}</td>${balMes ? difTd(r2(T.dB - T.dC - T.dFix)) : '<td>—</td>'}<td>${fmt(T.mC)}</td><td>${balMes ? fmt(T.mB) : '—'}</td>${balMes ? difTd(r2(T.mB - T.mC)) : '<td>—</td>'}</tr>`;
   const sem = contasImob.filter(c => !usadas.has(c) && (Math.abs(balMes.contas[c].sf) >= 0.005 || Math.abs(balMes.contas[c].d) >= 0.005 || Math.abs(balMes.contas[c].c) >= 0.005));
   $('semClasse').innerHTML = (sem.length ? `<div class="msg warn" style="margin-top:10px"><b>${sem.length} conta(s) com saldo sem classe no controle patrimonial</b> (entram só no total; ligue a conta a uma classe na etapa 4 · Classes e contas): ${sem.map(c => esc(c) + ' ' + esc(balMes.contas[c].desc) + ' (' + fmt(balMes.contas[c].sf) + ')').join(' · ')}</div>` : '')
     + (credFora.length ? `<div class="msg warn" style="margin-top:10px"><b>Crédito de PIS/COFINS em conta sem classe:</b> ${credFora.map(c => esc(c) + ' ' + fmt(CI.porConta[c])).join(' · ')} (entra só no total). Confira a conta na etapa 4 · Classes e contas.</div>` : '')
