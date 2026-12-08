@@ -242,7 +242,8 @@ tr.grp0 td .dsc{color:#CD9A56}
 <header class="top"><div class="wrap">
   <div class="eyebrow">Audicon Contadores · Controladoria</div>
   <h1>Patrimonial — Controle Patrimonial x Contabilidade</h1>
-  <p>NHD Foods · Controle patrimonial (aba “Controle Patrimonial” do Book) conferido com as contas 1.2.05 (imobilizado e depreciação acumulada) e 1.2.10 (intangível) do balancete</p>
+  <p id="hdSub">NHD Foods · Controle patrimonial (aba “Controle Patrimonial” do Book) conferido com as contas 1.2.05 (imobilizado e depreciação acumulada) e 1.2.10 (intangível) do balancete</p>
+  <script>if (window.HubEmpresa && HubEmpresa.id !== 'nhd') document.getElementById('hdSub').textContent = (HubEmpresa.info ? HubEmpresa.info.nome + ' · ' : '') + 'Controle patrimonial (aba “Patrimonial” do Book) conferido com as contas do imobilizado e do intangível do balancete';</script>
 </div></header>
 <nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
   <span class="brand">Patrimonial</span>
@@ -259,6 +260,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 <div class="box">
   <div class="toolbar">
     <label>Mês:<select id="selMes" onchange="mesAtual=this.value;render()"></select></label>
+    <button type="button" class="primary so-admin" onclick="document.getElementById('inImob').click()" title="Book do mês (.xlsx): aba “Controle Patrimonial” (NHD) ou “Patrimonial” (Datacom)">Importar Book (.xlsx)</button>
     <button type="button" onclick="novoMes()" title="Normalmente não precisa: o mês do balancete novo do Book é criado sozinho a partir do mês anterior">+ Novo mês</button>
     <button type="button" class="danger" onclick="apagarMes()">Remover mês</button>
     <span class="muted small" id="stTopo"></span>
@@ -292,7 +294,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 </section>
 
 <section class="panel active" id="tab-conferencia">
-  <div id="vazio" class="box empty">Ainda não há controle patrimonial neste navegador. Clique em “+ Novo mês” para começar ou importe a planilha na etapa 4 · Classes e contas.</div>
+  <div id="vazio" class="box empty">Ainda não há controle patrimonial neste navegador. Para começar, clique em <b>Importar Book (.xlsx)</b> no topo e escolha o Book do mês (aba “Controle Patrimonial” ou “Patrimonial”). Depois, os meses seguintes são criados sozinhos com o balancete e os bens novos são lançados na etapa 3 · Bens.</div>
   <div id="conteudo" style="display:none">
     <div class="kpis" id="kpis"></div>
     <div class="box">
