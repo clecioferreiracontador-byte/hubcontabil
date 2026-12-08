@@ -17,7 +17,7 @@ window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="conciliacao/hub-db.js?v=6"></script>
 <script src="conciliacao/razao-leitor.js?v=2"></script>
-<script src="lalur-trimestral.js?v=4"></script>
+<script src="lalur-trimestral.js?v=5"></script>
 <style>
 :root{--navy:#0D1B2E;--n2:#1A3A6B;--n3:#0F2035;--n4:#162840;--gold:#C9A84C;--g2:#E8C96A;--white:#EDEAE4;--gray:#6E7E8E;--gray2:#A0B0BE;--green:#27AE60;--green2:#2ECC71;--red:#C0392B;--red2:#E74C3C;--amber:#E67E22;--blue:#2980B9;--blue2:#3498DB;--bdr:rgba(201,168,76,.15);--r:10px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -486,6 +486,21 @@ html[data-theme="light"] #lalurTableWrap tr.lt-conf td{background:#EAF2FB!import
 html[data-theme="light"] #lalurTableWrap tr.lt-conf-d td{background:#DCEAF8!important}
 html[data-theme="light"] #lalurTableWrap tr.lt-conf td[data-c="ok"]{color:#137A41!important}
 html[data-theme="light"] #lalurTableWrap tr.lt-conf td[data-c="dif"]{color:#FFFFFF!important;background:#B42318!important}
+/* LALUR trimestral: botão "Onde pegar" e o card com o passo a passo (ícone em traço, sem cor própria) */
+#lalurTableWrap .lt-aj-bt{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 7px;border-radius:10px;border:1px solid rgba(201,168,76,.55);background:transparent;color:var(--g2);font:600 11px Calibri,"Segoe UI",Arial,sans-serif;cursor:pointer;vertical-align:1px;white-space:nowrap}
+#lalurTableWrap .lt-aj-bt svg{width:12px;height:12px}
+#lalurTableWrap .lt-aj-bt:hover,#lalurTableWrap .lt-aj-bt.on{background:rgba(201,168,76,.18)}
+#lalurTableWrap tr.lt-aj-row td{padding:4px 10px 10px 26px!important;background:transparent!important;white-space:normal!important;max-width:none!important;width:auto!important}
+#lalurTableWrap .lt-aj-card{max-width:760px;text-align:left;background:#1B2E47;border:1px solid rgba(201,168,76,.45);border-left:4px solid #C9A84C;border-radius:8px;padding:10px 14px;color:#EDEAE4;font-size:13.5px;line-height:1.45}
+#lalurTableWrap .lt-aj-tit{font-weight:700;color:#E8C96A;margin-bottom:6px}
+#lalurTableWrap .lt-aj-card ol{margin:0;padding-left:20px}
+#lalurTableWrap .lt-aj-card li{margin:2px 0}
+#lalurTableWrap .lt-aj-card textarea{width:100%;box-sizing:border-box;font:13px Calibri,"Segoe UI",Arial,sans-serif;padding:6px 8px;border-radius:6px;border:1px solid rgba(201,168,76,.45);background:#0F2035;color:#EDEAE4;resize:vertical}
+#lalurTableWrap .lt-aj-acoes{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+html[data-theme="light"] #lalurTableWrap .lt-aj-bt{color:#7A5E17;border-color:#C9A84C}
+html[data-theme="light"] #lalurTableWrap .lt-aj-card{background:#FFF8E6;color:#1E2A38;border-color:#E3CC8F;border-left-color:#A8842E}
+html[data-theme="light"] #lalurTableWrap .lt-aj-tit{color:#7A5E17}
+html[data-theme="light"] #lalurTableWrap .lt-aj-card textarea{background:#FFFFFF;color:#1E2A38;border-color:#D9C48A}
 #lalurTableWrap .lal-orig.pl{color:#E3B470}
 /* ===== Comparativo (Centerfrio) ===== */
 .comp-sec{font-weight:700;color:var(--g2);margin:20px 0 10px;font-size:15px;display:flex;align-items:center}

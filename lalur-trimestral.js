@@ -6,6 +6,40 @@
 var lalurTrim = { man: {}, prejIR: 0, baseCS: 0 };
 var LT_ABERTOS = {};   // trimestres com os meses abertos na tela ({0..3: true})
 
+/* Cards "Onde pegar": o passo a passo de onde sai cada valor digitado. O texto padrão fica aqui (sem dados do cliente,
+   o repositório é público); o admin pode editar e o texto dele vai em lalurTrim.ajuda[chave] (nuvem do Hub). */
+var LT_AJUDA_PADRAO = {
+  depArr: 'Book de conciliação › aba Patrimonial › filtrar o item MÁQUINAS E EQUIPAMENTOS - ARRENDAMENTOS e pegar a depreciação do mês.\n' +
+    'No Hub: quando o controle patrimonial do mês está no painel Imobilizado, o valor já vem sozinho (aparece em cinza no campo do mês); digite só para trocar.',
+  contra: 'Financeiro › ativar o filtro por arrendamentos pagos no período (já traz as duas naturezas criadas: máquinas e equipamentos e serviços) › filtrar o parceiro do arrendamento.\n' +
+    'Sempre conferir no controle patrimonial se há fornecedor novo.\n' +
+    'No resultado, classificar o histórico e tirar do total os valores que contenham "JUROS" e o que não for arrendamento.'
+};
+var LT_AJUDA_ABERTA = {}, LT_AJUDA_EDIT = null;
+function ltAjudaTexto(k){ var a = lalurTrim.ajuda && lalurTrim.ajuda[k]; return a ? a : LT_AJUDA_PADRAO[k]; }
+function ltAjuda(k){ LT_AJUDA_ABERTA[k] = !LT_AJUDA_ABERTA[k]; if (!LT_AJUDA_ABERTA[k] && LT_AJUDA_EDIT === k) LT_AJUDA_EDIT = null; buildLalurTrim(); }
+function ltAjudaEditar(k){ LT_AJUDA_EDIT = k; buildLalurTrim(); var t = document.getElementById('ltAjTxt'); if (t) t.focus(); }
+function ltAjudaSalvar(k, padrao){
+  var t = document.getElementById('ltAjTxt'); lalurTrim.ajuda = lalurTrim.ajuda || {};
+  if (padrao || !t || !t.value.trim()) delete lalurTrim.ajuda[k]; else lalurTrim.ajuda[k] = t.value.trim();
+  LT_AJUDA_EDIT = null; saveLalurParams(); buildLalurTrim();
+  var st = document.getElementById('lalurParamStatus'); if (st){ st.textContent = 'Texto salvo. Clique em "Publicar para o cliente" para gravar na nuvem.'; st.style.color = 'var(--green2)'; }
+}
+function ltAjudaCard(lin){
+  var k = lin.k, ed = IS_ADMIN && LT_AJUDA_EDIT === k, prop = !!(lalurTrim.ajuda && lalurTrim.ajuda[k]);
+  var h = '<div class="lt-aj-card"><div class="lt-aj-tit">Onde pegar · ' + ltEsc(lin.nome) + '</div>';
+  if (ed){
+    h += '<textarea id="ltAjTxt" rows="5">' + ltEsc(ltAjudaTexto(k)) + '</textarea>' +
+      '<div class="lt-aj-acoes"><button type="button" class="fs" onclick="ltAjudaSalvar(\'' + k + '\')">Salvar</button>' +
+      '<button type="button" class="fs" onclick="LT_AJUDA_EDIT=null;buildLalurTrim()">Cancelar</button>' +
+      (prop ? '<button type="button" class="fs" onclick="ltAjudaSalvar(\'' + k + '\',true)">Voltar ao texto padrão</button>' : '') + '</div>';
+  } else {
+    h += '<ol>' + ltAjudaTexto(k).split('\n').filter(function(s){ return s.trim(); }).map(function(s){ return '<li>' + ltEsc(s) + '</li>'; }).join('') + '</ol>';
+    if (IS_ADMIN) h += '<div class="lt-aj-acoes"><button type="button" class="fs" onclick="ltAjudaEditar(\'' + k + '\')">Editar texto</button></div>';
+  }
+  return h + '</div>';
+}
+
 function ltF(v){ return (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 // arredonda como a planilha/ERP: meio centavo vai para cima (40.027,005 → 40.027,01), sem o erro do ponto flutuante
 function ltR(v){ v = +v || 0; return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * 100 + 1e-6) / 100; }
@@ -164,7 +198,10 @@ function buildLalurTrim(){
   var rowLin = function(lin){
     var tip = lin.man ? (lin.auto === 'imob' ? 'Valor do mês digitado; sem valor digitado, vem do controle patrimonial (painel Imobilizado, classe dos bens arrendados). A coluna mostra o acumulado do trimestre.' : 'Valor do mês digitado aqui; a coluna mostra o acumulado do trimestre.') :
       'Conta ' + lin.conta + ' · ' + (lin.tipo === 'dc' ? 'débitos − créditos' : lin.tipo === 'cd' ? 'créditos − débitos' : lin.tipo === 'd' ? 'débitos' : 'créditos') + ' do balancete, acumulado no trimestre';
-    var h = '<tr class="rs"><td style="padding-left:26px"><span class="dlbl" data-tip="' + ltEsc(tip) + '">' + ltEsc(lin.nome) + '</span></td>';
+    var temAj = lin.k && LT_AJUDA_PADRAO[lin.k], abAj = temAj && LT_AJUDA_ABERTA[lin.k];
+    var h = '<tr class="rs"><td style="padding-left:26px"><span class="dlbl" data-tip="' + ltEsc(tip) + '">' + ltEsc(lin.nome) + '</span>' +
+      (temAj ? '<button type="button" class="lt-aj-bt' + (abAj ? ' on' : '') + '" onclick="ltAjuda(\'' + lin.k + '\')" title="' + (abAj ? 'Fechar' : 'Ver') + ' de onde vem este valor" aria-expanded="' + (abAj ? 'true' : 'false') + '">' +
+        '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M8 7.2v4"/><path d="M8 4.9v.1"/></svg>Onde pegar</button>' : '') + '</td>';
     cols.forEach(function(col){
       var m = col.m, c = colC(col);
       if (lin.man && IS_ADMIN && m !== 'T' && (c || ltTemMes(m))){
@@ -175,7 +212,9 @@ function buildLalurTrim(){
       }
       h += c ? ltNum(ltValLinha(lin, c.i)) : '<td class="dre-blank">—</td>';
     });
-    return h + '</tr>';
+    h += '</tr>';
+    if (abAj) h += '<tr class="lt-aj-row"><td colspan="' + (cols.length + 1) + '">' + ltAjudaCard(lin) + '</td></tr>';
+    return h;
   };
   var h = '<table class="dt"><thead><tr><th>Conta</th>';
   cols.forEach(function(col){
