@@ -164,7 +164,8 @@
       logoSeloClaro: semLogo ? true : !!sv.logoSeloClaro,
       favicon: { x0: 0, x1: semLogo ? 0.2 : 1, auto: !semLogo, bg: '#0D1B2E' },   // auto: logo com símbolo + nome › só o símbolo na aba
       // personalização posterior: LALUR, mercado/mapa de vendas e as conciliações próprias da empresa
-      ocultarPaginas: ['mercado', 'mapa', 'lalur'],
+      ocultarPaginas: LALUR_EMP(sv) ? ['mercado', 'mapa'] : ['mercado', 'mapa', 'lalur'],
+      LALUR: LALUR_EMP(sv),
       paineis: ['book'].concat(PAINEIS_EMP(sv)),
       resultado: new RegExp('^[' + (Object.keys(digs).join('') || '3') + ']'),
       DTREE: DTREE, DRE_RECIPE: REC,
@@ -173,6 +174,27 @@
       DRE_EXTRA_PAI: EXTRA,
       BAL_RECIPE: BR, BAL_GRUPOS: BG, BAL_DET: {},
       ROT: {}, DESCS: {}, guardarMov: true
+    };
+  }
+  // LALUR próprio da empresa: Nuvem Datacom = Lucro Real trimestral, no padrão da planilha "LALUR - DATACOM" (lalur-trimestral.js)
+  function LALUR_EMP(sv){
+    if (!/datacom/i.test((sv.id || '') + ' ' + (sv.titulo || ''))) return null;
+    return {
+      trimestral: true,
+      resultado: ['3'], provisao: ['3.4'],          // resultado antes do IRPJ/CSLL = grupo 3 sem a provisão
+      adicNT: [                                      // débitos − créditos da conta no trimestre ('man' = digitado)
+        ['3.2.1.01.02.00005', 'PATROCÍNIO'], ['3.2.1.01.02.00006', 'BRINDES'], ['3.2.1.01.05.00006', 'MULTAS DE TRÂNSITO'],
+        ['3.2.1.01.06.00003', 'PATROCÍNIOS'], ['3.2.1.01.06.00005', 'BRINDES'], ['3.2.1.01.06.00007', 'CONFRATERNIZAÇÕES'],
+        ['3.2.1.01.07.00007', 'CARTÃO DE CRÉDITO (parcela indedutível)', 'man'],
+        ['3.2.1.01.09.00001', 'BRINDES E DOAÇÕES INDEDUTÍVEIS'], ['3.2.1.01.09.00002', 'MULTAS POR INFRAÇÃO'], ['3.2.1.01.09.00003', 'MULTAS DE TRÂNSITO']
+      ],
+      ajustePL: ['2.3.3.01.01.00002', 'AJUSTE DE EXERCÍCIOS ANTERIORES'],   // crédito = adição, débito = exclusão
+      adicT: [['depArr', 'DEPRECIAÇÃO - ARRENDAMENTOS', 'imob'], ['jurArr', 'JUROS SOBRE ARRENDAMENTOS']],
+      exclNT: [['contra', 'CONTRAPRESTAÇÃO PAGA - ARRENDAMENTOS', 'man'], ['3.2.2.01.01.00006', 'ATUALIZAÇÃO SELIC', 'cd']],
+      classeArrend: /ARREND/i,                       // classe do controle patrimonial com os bens arrendados
+      retIR: [['1.1.3.01.01.00006', 'IRRF retido na fonte'], ['1.1.3.01.01.00005', 'IRRF s/ aplicação financeira']],
+      retCS: [['1.1.3.01.01.00002', 'CSLL a recuperar']],
+      provIR: '3.4.1.01.01.00001', provCS: '3.4.1.01.02.00001', recIR: '2.1.1.02.01.00001', recCS: '2.1.1.02.01.00002'
     };
   }
   // conciliações próprias de uma empresa do cadastro (Nuvem Datacom: relatórios do Sankhya, conciliacao/datacom.html)

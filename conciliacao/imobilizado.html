@@ -794,6 +794,8 @@ async function render(){
   let ok = 0, div = 0;
   ajustarPadroes();
   const RES = resumo(D, mesAtual);
+  // depreciação do mês por classe, de todos os meses do controle: o LALUR trimestral (bens arrendados) lê daqui
+  try { const dm = {}; Object.keys(dados).forEach(m => { dm[m] = {}; resumo(dados[m], m).forEach(k => { dm[m][k.classe] = k.daMes; }); }); lsSet('aud-imob-depmes', dm); } catch(e){}
   // classes conciliadas juntas viram uma linha só: soma das classes × soma das contas
   const G = {};
   RES.forEach(k => { const g = grupoDe(k.classe), x = G[g] = G[g] || { classes: [], custo: 0, da: 0, daMes: 0 };

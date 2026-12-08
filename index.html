@@ -9,7 +9,7 @@
 <script>try{if(localStorage.getItem('hubTema')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
 <script>if(window.HubEmpresa&&HubEmpresa.id!=='nhd'&&!(HubEmpresa.info&&HubEmpresa.info.dinamica))document.write('<script src="empresas/'+HubEmpresa.id+'.js?v=28"><\/script>');</script>
 <!-- empresas cadastradas pelo Hub (Área técnica › Nova empresa): configuração montada a partir do cadastro -->
-<script src="empresas/generica.js?v=13"></script>
+<script src="empresas/generica.js?v=15"></script>
 <script>/* o painel só carrega os dados depois do login (auth/hub-auth.js resolve esta promessa) */
 window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
 <script type="module" src="auth/hub-auth.js?v=17"></script>
@@ -17,6 +17,7 @@ window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="conciliacao/hub-db.js?v=6"></script>
 <script src="conciliacao/razao-leitor.js?v=2"></script>
+<script src="lalur-trimestral.js?v=2"></script>
 <style>
 :root{--navy:#0D1B2E;--n2:#1A3A6B;--n3:#0F2035;--n4:#162840;--gold:#C9A84C;--g2:#E8C96A;--white:#EDEAE4;--gray:#6E7E8E;--gray2:#A0B0BE;--green:#27AE60;--green2:#2ECC71;--red:#C0392B;--red2:#E74C3C;--amber:#E67E22;--blue:#2980B9;--blue2:#3498DB;--bdr:rgba(201,168,76,.15);--r:10px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -2042,7 +2043,7 @@ async function listarRazaoHub(){
 function fmtBR(v){return v.toFixed(2).replace('.',',');}
 function saveLalurParams(keepAt){
   if(!keepAt)lalurAt=new Date().toISOString();
-  try{localStorage.setItem('nhdLalurParams',JSON.stringify({v:2,prejIni:lalurPrejFiscalIni,adic:lalurAdic,excl:lalurExcl,plan:lalurPlan,at:lalurAt}));return true;}catch(e){return false;}
+  try{localStorage.setItem('nhdLalurParams',JSON.stringify({v:2,prejIni:lalurPrejFiscalIni,adic:lalurAdic,excl:lalurExcl,plan:lalurPlan,trim:lalurTrim,at:lalurAt}));return true;}catch(e){return false;}
 }
 function lalurSetArrays(st){
   if(st&&Array.isArray(st.adic))for(var i=0;i<12;i++)lalurAdic[i]=+st.adic[i]||0;
@@ -2054,6 +2055,7 @@ function applyLalurState(l){
   lalurSetArrays(l);
   if(l.prejIni!==undefined)lalurPrejFiscalIni=l.prejIni;
   if(l.plan!==undefined)lalurPlan=l.plan;
+  if(l.trim)lalurTrim=l.trim;
   lalurAt=l.at||lalurAt;
   saveLalurParams(true);
 }
@@ -2102,6 +2104,7 @@ function loadLalurParams(){
   try{st=JSON.parse(localStorage.getItem('nhdLalurParams')||'null');}catch(e){}
   if(st&&st.prejIni!==undefined)lalurPrejFiscalIni=st.prejIni;
   if(st&&st.plan)lalurPlan=st.plan;
+  if(st&&st.trim)lalurTrim=st.trim;
   if(st&&Array.isArray(st.excl)){lalurSetArrays(st);lalurAt=st.at||'';}
   else lalurExcl[0]=(st&&st.ajuste!==undefined)?st.ajuste:lalurAjusteExAnt; // migração: o ajuste fixo de exercícios anteriores vira exclusão de janeiro (efeito acumulado idêntico)
 }
@@ -2301,6 +2304,7 @@ function buildLalurResumo(){
 }
 function buildLalur(){
   ensureTip();
+  if(CFG&&CFG.LALUR&&CFG.LALUR.trimestral){var pc0=document.getElementById('lalurParamCard');if(pc0)pc0.style.display='';buildLalurTrim();return;}   // Lucro Real trimestral (lalur-trimestral.js)
   var temEst=!!(CFG&&CFG.LALUR&&CFG.LALUR.estimativa);if(!temEst)LALUR_VIEW='lalur';
   var tb=document.getElementById('lalurTabs');
   if(tb){tb.style.display=temEst?'flex':'none';[].forEach.call(tb.querySelectorAll('button'),function(b){b.classList.toggle('on',b.getAttribute('data-v')===LALUR_VIEW);});}
@@ -3015,7 +3019,7 @@ function saveCurrentBase(){
   }
 }
 function buildBaseState(){
-  return {numMeses:numMeses,D:D,DTREE:DTREE,dreExtra:DRE_EXTRA,BALHIST:BALHIST,balSelMes:balSelMes,nomes:CONTA_NOMES,ant:ANT,anos:ANOS_HIST,ajustes:AJUSTES,dreOf:DRE_OF,recs:REC_TXT,icvMeta:ICV_META,icvContas:ICV_CONTAS,icvDim:ICV_DIM,lalur:{v:2,adic:lalurAdic,excl:lalurExcl,prejIni:lalurPrejFiscalIni,plan:lalurPlan,at:lalurAt},savedAt:new Date().toISOString()};
+  return {numMeses:numMeses,D:D,DTREE:DTREE,dreExtra:DRE_EXTRA,BALHIST:BALHIST,balSelMes:balSelMes,nomes:CONTA_NOMES,ant:ANT,anos:ANOS_HIST,ajustes:AJUSTES,dreOf:DRE_OF,recs:REC_TXT,icvMeta:ICV_META,icvContas:ICV_CONTAS,icvDim:ICV_DIM,lalur:{v:2,adic:lalurAdic,excl:lalurExcl,prejIni:lalurPrejFiscalIni,plan:lalurPlan,trim:lalurTrim,at:lalurAt},savedAt:new Date().toISOString()};
 }
 // Base publicada no Firebase (dados/base). Só o admin grava; as regras do banco garantem isso.
 var BASE_REMOTA_EM=null;
@@ -3516,6 +3520,7 @@ function relSecIdx(d){
 
 /* ---------- 7. LALUR ---------- */
 function relSecLalur(d){
+  if(CFG&&CFG.LALUR&&CFG.LALUR.trimestral)return relSecLalurTrim(d);
   var bm=Math.min(d.bm,numMeses-1),calc=computeLALUR(bm),c=calc[bm];
   if(!c)return {html:'<p>Sem dados para apuração do LALUR na data-base.</p>',xl:{name:'LALUR',rows:[['Sem dados.']],w:[60]}};
   var pIr=relNum(D.ir[bm]),pCs=relNum(D.cs[bm]);
