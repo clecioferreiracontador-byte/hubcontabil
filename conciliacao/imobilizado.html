@@ -172,6 +172,10 @@ body.leitura .ro-aviso{display:block}
 .box.bensMain{overflow:visible}
 .bensTopo{position:sticky;top:var(--navH,0px);z-index:6;background:var(--aud-white);margin:0 -20px;padding:8px 20px 10px}
 .bensMain .tscroll{overflow:visible;max-height:none}
+/* ações do bem empilhadas e compactas: a tabela cabe no quadro (o cabeçalho fixo não deixa rolar para o lado) */
+.bensMain td.wrap{overflow-wrap:anywhere;min-width:110px}
+.bensMain td.acoes{width:1%;white-space:nowrap;padding-left:6px;padding-right:6px}
+.bensMain td.acoes button{display:block;width:100%;padding:3px 10px;font-size:.78rem;line-height:1.3;margin:2px 0}
 .bensMain .tscroll thead th{top:calc(var(--navH,0px) + var(--topoH,0px))}
 td.wrap,th.wrap{white-space:normal;text-align:left}
 td input[type=text]{padding:4px 6px;font-size:.82rem;min-width:110px}
@@ -878,7 +882,7 @@ function renderBens(){
   const linha = b => { const da = b.data > fim ? 0 : deprEm(b, fim);
     return `<tr><td>${br(b.data)}</td><td>${esc(b.classe)}</td><td>${esc(b.nf)}</td><td class="wrap">${esc(b.fornecedor)}</td><td class="wrap">${esc(b.desc)}${b.aqBaixado ? '<div class="muted small">bem adquirido em ' + br(b.aqBaixado) + '</div>' : ''}${b.origem === 'manual' ? ' <span class="pill info">lançado aqui</span>' : ''}</td>
     <td class="${b.valor < 0 ? 'dbad' : ''}">${fmt(b.valor)}</td><td>${b.vida || '—'}</td><td>${tempoUso(b, fim).toFixed(2).replace('.', ',')}</td><td>${fmt(da)}</td><td>${fmt(b.valor - da)}</td>
-    <td style="white-space:nowrap"><button type="button" onclick="editarBem('${b.id}')">Editar</button> <button type="button" class="danger" onclick="excluirBem('${b.id}')">Excluir</button></td></tr>`; };
+    <td class="acoes"><button type="button" onclick="editarBem('${b.id}')">Editar</button><button type="button" class="danger" onclick="excluirBem('${b.id}')">Excluir</button></td></tr>`; };
   $('bensBody').innerHTML = L.map(linha).join('') || '<tr><td colspan="11" class="muted">Nenhum bem com esses filtros.</td></tr>';
   const sv = L.reduce((a, b) => a + b.valor, 0), sd = L.reduce((a, b) => a + (b.data > fim ? 0 : deprEm(b, fim)), 0);
   $('bensFoot').innerHTML = `<tr><td colspan="5">TOTAL (${L.length})</td><td>${fmt(sv)}</td><td></td><td></td><td>${fmt(sd)}</td><td>${fmt(sv - sd)}</td><td></td></tr>`;
