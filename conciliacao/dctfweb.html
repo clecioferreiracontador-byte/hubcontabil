@@ -268,7 +268,7 @@ table.lanc td .muted.small{font-size:.7rem;line-height:1.2}
 <header class="top"><div class="wrap">
   <div class="eyebrow">Audicon Contadores · Controladoria</div>
   <h1>DCTFWeb — Recibo × Razão (tributos federais unificados)</h1>
-  <p>NHD Foods · Confere o resumo do recibo da DCTFWeb com as contas de INSS, IRRF, CSRF e a 2.1.15.1011 no razão do Book de conciliação, aponta as divergências e gera as reclassificações para a conta da DCTFWeb</p>
+  <p id="hdSub">NHD Foods · Confere o resumo do recibo da DCTFWeb com as contas de INSS, IRRF, CSRF e a 2.1.15.1011 no razão do Book de conciliação, aponta as divergências e gera as reclassificações para a conta da DCTFWeb</p>
 </div></header>
 <nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
   <span class="brand">DCTFWeb</span>
@@ -311,7 +311,7 @@ table.lanc td .muted.small{font-size:.7rem;line-height:1.2}
   <div class="kpis" id="kpis"></div>
   <div class="box">
     <h2>Composição do saldo <span class="muted small" id="titComp"></span></h2>
-    <div class="muted small" style="margin-bottom:8px">Passivo com saldo credor positivo. A DCTFWeb do mês fica toda na 2.1.15.1011: as contas de origem (INSS e IRRF da folha, CSRF, IRRF e INSS retidos de terceiros) são transferidas para ela no fechamento e o pagamento do DARF baixa a 2.1.15.1011.</div>
+    <div class="muted small" style="margin-bottom:8px" id="notaComp">Passivo com saldo credor positivo. A DCTFWeb do mês fica toda na 2.1.15.1011: as contas de origem (INSS e IRRF da folha, CSRF, IRRF e INSS retidos de terceiros) são transferidas para ela no fechamento e o pagamento do DARF baixa a 2.1.15.1011.</div>
     <div class="tscroll" style="max-height:none"><table class="pc">
       <thead><tr><th class="left">Conta</th><th>Saldo inicial</th><th>Pagamentos no mês</th><th>Provisões e ajustes</th><th>Transferências</th><th>Saldo final</th><th class="left">Situação</th></tr></thead>
       <tbody id="compBody"></tbody><tfoot id="compFoot"></tfoot>
@@ -330,7 +330,7 @@ table.lanc td .muted.small{font-size:.7rem;line-height:1.2}
   </div>
   <div class="box">
     <h2>Lançamentos a fazer (reclassificações) <span class="muted small" id="titLanc"></span></h2>
-    <div class="muted small" style="margin-bottom:10px">Leva para a 2.1.15.1011 o que ficou nas contas de origem: provisões ainda não transferidas e pagamentos de DARF lançados fora da conta da DCTFWeb. Depois de importados, a 2.1.15.1011 passa a mostrar o saldo da DCTFWeb do mês.</div>
+    <div class="muted small" style="margin-bottom:10px" id="notaLanc">Leva para a 2.1.15.1011 o que ficou nas contas de origem: provisões ainda não transferidas e pagamentos de DARF lançados fora da conta da DCTFWeb. Depois de importados, a 2.1.15.1011 passa a mostrar o saldo da DCTFWeb do mês.</div>
     <div class="tscroll"><table class="pc lanc">
       <thead><tr><th class="left">O que é</th><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead>
       <tbody id="lancBody"></tbody><tfoot id="lancFoot"></tfoot>
@@ -378,6 +378,7 @@ table.lanc td .muted.small{font-size:.7rem;line-height:1.2}
 </section>
 
 <section class="panel" id="tab-processo">
+  <div class="box" id="notaUnica" style="display:none"></div>
   <div class="box"><h2>Objetivo</h2><p>Conferir, todo mês, se o saldo da conta <b>2.1.15.1011 — Tributos federais unificados (DCTFWeb)</b> é o saldo a pagar declarado no recibo da DCTFWeb da competência, se as provisões de INSS, IRRF e CSRF bateram com o declarado e se o DARF foi pago pelo valor do recibo. As contas de origem não podem ficar com saldo: o que estiver nelas vira reclassificação para a 2.1.15.1011.</p></div>
   <div class="box"><h2>Passo a passo</h2><ol class="steps">
     <li>Importar o balancete do mês em <b>Área técnica › Importações</b> no Hub (vai sozinho para o Book) e, no <b>Book de conciliação</b>, o razão do mês (e, para conferir o pagamento, o razão do mês seguinte). O mês escolhido lá abre aqui.</li>
@@ -441,19 +442,54 @@ const TRIB = [
   ['irpj', 'IRPJ', 'IRPJ', 'outros'], ['csll', 'CSLL', 'CSLL', 'outros'], ['ipi', 'IPI', 'IPI', 'outros'], ['iof', 'IOF', 'IOF', 'outros'],
   ['cosirf', 'COSIRF', 'COSIRF', 'outros'], ['cpss', 'CPSS', 'CPSS', 'outros'], ['ret', 'RET/Pagamento unificado', 'RET/PAGAMENTO UNIFICADO', 'outros']
 ];
-const C_DCTF = '2.1.15.1011';
-const GR = {
+let C_DCTF = '2.1.15.1011', UNICA = false;
+let GR = {
   cp: { nome: 'Contribuição previdenciária', fontes: ['2.1.10.1004', '2.1.15.1007'] },
   irrf: { nome: 'IRRF', fontes: ['2.1.10.1005', '2.1.15.1006'] },
   csrf: { nome: 'CSRF', fontes: ['2.1.15.1001'] }
 };
-const KG = ['cp', 'irrf', 'csrf'];
-const INFO = { pis: '2.1.15.1002', cofins: '2.1.15.1003' };   // conciliados no painel PIS/COFINS
-const NOME_C = { '2.1.15.1011': 'Tributos federais unificados (DCTFWeb)', '2.1.10.1004': 'INSS folha a recolher', '2.1.10.1005': 'IRRF folha a recolher',
+let KG = ['cp', 'irrf', 'csrf'];
+const KG3 = ['cp', 'irrf', 'csrf'], NOMEG = { cp: 'Contribuição previdenciária', irrf: 'IRRF', csrf: 'CSRF' };
+let INFO = { pis: '2.1.15.1002', cofins: '2.1.15.1003' };   // conciliados no painel PIS/COFINS
+let NOME_C = { '2.1.15.1011': 'Tributos federais unificados (DCTFWeb)', '2.1.10.1004': 'INSS folha a recolher', '2.1.10.1005': 'IRRF folha a recolher',
   '2.1.15.1001': 'PIS/COFINS/CSLL retidos a recolher', '2.1.15.1006': 'IRRF a recolher (terceiros)', '2.1.15.1007': 'INSS retido a recolher', '2.1.15.1002': 'PIS a recolher', '2.1.15.1003': 'COFINS a recolher' };
-const FONTES = KG.flatMap(g => GR[g].fontes), GRUPO = [C_DCTF].concat(FONTES), TODAS = GRUPO;
+let FONTES = KG.flatMap(g => GR[g].fontes), GRUPO = [C_DCTF].concat(FONTES), TODAS = GRUPO;
 const grupoDaConta = c => KG.find(g => GR[g].fontes.includes(c)) || '';
-const PUBLICA = [C_DCTF, '2.1.15.1001', '2.1.15.1006', '2.1.15.1007'];   // 2.1.10.1004/1005 são suporte do painel Fol. Pag.
+let PUBLICA = [C_DCTF, '2.1.15.1001', '2.1.15.1006', '2.1.15.1007'];   // 2.1.10.1004/1005 são suporte do painel Fol. Pag.
+// Outras empresas (cadastro do Hub): a DCTFWeb é lançada direto numa conta única (provisão e DARF),
+// sem contas de origem nem reclassificações. A conta é achada no balancete pela descrição (DCTF).
+let cfgEmp = false;
+async function configurarEmpresa(){
+  if (cfgEmp) return; cfgEmp = true;
+  if (!window.HubEmpresa || HubEmpresa.id === 'nhd') return;
+  const nomeEmp = HubEmpresa.info && HubEmpresa.info.nome ? HubEmpresa.info.nome : 'Empresa';
+  let contas = {};
+  try {
+    const ks = window.HubDB ? (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).sort().reverse() : [];
+    for (const k of ks){ const b = await HubDB.getMeta(k); if (b && b.contas){ contas = b.contas; break; } }
+  } catch(e){}
+  const acha = re => Object.keys(contas).filter(c => /^2/.test(c) && re.test(norm(contas[c].desc))).sort((a, b) => b.length - a.length)[0] || '';
+  const cd = acha(/DCTF/);
+  UNICA = true;
+  C_DCTF = cd || '(conta da DCTFWeb)';
+  NOME_C = {}; NOME_C[C_DCTF] = cd ? contas[cd].desc : 'Tributos DCTFWeb a recolher';
+  INFO = {}; const pis = acha(/^PIS A RECOLHER/), cof = acha(/^COFINS A RECOLHER/);
+  if (pis){ INFO.pis = pis; NOME_C[pis] = contas[pis].desc; } if (cof){ INFO.cofins = cof; NOME_C[cof] = contas[cof].desc; }
+  GR = { dctf: { nome: 'DCTFWeb (CP + IRRF + CSRF)', fontes: [C_DCTF] } }; KG = ['dctf'];
+  FONTES = []; GRUPO = [C_DCTF]; TODAS = GRUPO; PUBLICA = [C_DCTF];
+  $('hdSub').textContent = nomeEmp + ' · Confere o resumo do recibo da DCTFWeb (contribuição previdenciária, IRRF e CSRF) com a conta ' + C_DCTF + ' — ' + NOME_C[C_DCTF] + ' no razão do Book de conciliação e aponta as divergências';
+  $('notaComp').textContent = 'Passivo com saldo credor positivo. Na ' + nomeEmp + ' a DCTFWeb é lançada direto na ' + C_DCTF + ': a provisão (INSS e IRRF da folha, retenções de terceiros) a crédito e o DARF a débito. Não há contas de origem para transferir.';
+  $('notaLanc').textContent = 'Na ' + nomeEmp + ' não há contas de origem: provisão e pagamento são lançados direto na ' + C_DCTF + '. As diferenças aparecem em “Divergências e o que fazer”.';
+  const nu = $('notaUnica'); nu.style.display = '';
+  nu.innerHTML = '<h2>' + esc(nomeEmp) + ' — conta única</h2><p>A ' + esc(nomeEmp) + ' lança a DCTFWeb direto na conta <b>' + esc(C_DCTF) + ' — ' + esc(NOME_C[C_DCTF]) + '</b> (provisão a crédito, DARF a débito). As regras R1 a R3 (contas de origem e reclassificações) valem só para a NHD; aqui a conferência é: saldo da conta = saldo a pagar do recibo, provisão do mês = débitos apurados (CP + IRRF + CSRF) e pagamento do mês seguinte = saldo a pagar.' +
+    (cd ? '' : ' <b>Não achei no balancete uma conta de passivo com “DCTF” na descrição</b>: importe o balancete no Book.') + '</p>';
+  if (!cd) msg('Não achei no balancete a conta da DCTFWeb (descrição com “DCTF”). Importe o balancete no Book de conciliação.', 'warn');
+}
+function trocarConta(){
+  if (!UNICA) return;
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) if (n.nodeValue.indexOf('2.1.15.1011') >= 0) n.nodeValue = n.nodeValue.split('2.1.15.1011').join(C_DCTF);
+}
 
 // ===================== dados (navegador + Firebase) =====================
 // dados.recibos['aaaa-mm'] = { arquivo, em, retif, numero, transm, trib: { chave: { deb, saldo } }, total: { deb, saldo }, manual }
@@ -550,8 +586,8 @@ function setTrib(k, campo, txt){
 }
 const sal = (R, k) => R && R.trib[k] ? R.trib[k].saldo : 0;
 const debA = (R, k) => R && R.trib[k] ? R.trib[k].deb : 0;
-const salGrupo = (R, g) => soma(TRIB.filter(t => t[3] === g).map(t => sal(R, t[0])));
-const debGrupo = (R, g) => soma(TRIB.filter(t => t[3] === g).map(t => debA(R, t[0])));
+const salGrupo = (R, g) => g === 'dctf' ? soma(KG3.map(x => salGrupo(R, x))) : soma(TRIB.filter(t => t[3] === g).map(t => sal(R, t[0])));
+const debGrupo = (R, g) => g === 'dctf' ? soma(KG3.map(x => debGrupo(R, x))) : soma(TRIB.filter(t => t[3] === g).map(t => debA(R, t[0])));
 const salDctf = R => soma(KG.map(g => salGrupo(R, g)));
 
 // ===================== balancete e razão (Book) =====================
@@ -581,7 +617,7 @@ async function carregarRazao(m){
 // classificação de um lançamento numa conta do grupo
 function classe(l, c){
   const h = norm(l.hist), cp = l.cp || '', cpd = dig(cp);
-  if (l.deb > 0 && (/^1101[12]/.test(cpd) || /^DEB-(DAR|INS|GPS)|\bDARF\b|\bGPS\b|PAGTO|PAGAMENTO/.test(h))) return 'pag';
+  if (l.deb > 0 && (/^1101[12]/.test(cpd) || (UNICA && /^1\.1\.1\./.test(cp)) || /^DEB-(DAR|INS|GPS)|\bDARF\b|\bGPS\b|PAGTO|PAGAMENTO/.test(h))) return 'pag';
   if (l.deb > 0 && /COMPENSA|PER\/?DCOMP|PERDCOMP/.test(h)) return 'comp';
   if (cp && GRUPO.includes(cp) && cp !== c && (c === C_DCTF || cp === C_DCTF || grupoDaConta(cp) === grupoDaConta(c))) return 'transf';
   return 'mov';
@@ -614,7 +650,7 @@ function calcular(m){
   });
   const grp = GRUPO.map(c => X[c]);
   const tot = { sa: soma(grp.map(x => x.sa)), pag: soma(grp.map(x => x.pag)), mov: soma(grp.map(x => x.mov)), transf: soma(grp.map(x => x.transf)), sf: soma(grp.map(x => x.sf)) };
-  const outros1011 = X[C_DCTF].mov, resid = r2(tot.sa - tot.pag);
+  const outros1011 = UNICA ? 0 : X[C_DCTF].mov, resid = r2(tot.sa - tot.pag);
   const esperado = R ? salDctf(R) : NaN, dif = R ? r2(tot.sf - esperado) : NaN;
   const decAnt = RA ? salDctf(RA) : NaN;
   // reclassificações: zera as contas de origem contra a 2.1.15.1011
@@ -648,6 +684,7 @@ function pagamentos(m){
   const pagos = c => (RAZ1[c] || []).filter(l => { const k = classe(l, c); return k === 'pag' || k === 'comp'; }).map(l => Object.assign({ conta: c }, l));
   const lin = [];
   const add = (nome, dec, contas) => { const ls = contas.flatMap(pagos), v = soma(ls.map(l => l.deb - l.cred)); lin.push({ nome, dec, pago: v, dif: r2(v - dec), ls }); };
+  if (UNICA){ add('DCTFWeb (DARF unificado: CP + IRRF + CSRF)', salDctf(R), [C_DCTF]); return lin; }
   add('CSRF', salGrupo(R, 'csrf'), GR.csrf.fontes);
   add('Contribuição previdenciária + IRRF (DARF unificado)', r2(salGrupo(R, 'cp') + salGrupo(R, 'irrf')), GR.cp.fontes.concat(GR.irrf.fontes, [C_DCTF]));
   return lin;
@@ -655,6 +692,7 @@ function pagamentos(m){
 
 // ===================== telas =====================
 async function render(){
+  await configurarEmpresa();
   await carregarMeses();
   balMes = await getBal(mesAtual); await carregarRazao(mesAtual);
   CALC = calcular(mesAtual);
@@ -662,7 +700,7 @@ async function render(){
   $('stTopo').textContent = (balMes ? 'Balancete de ' + mesLbl(mesAtual) + ' carregado do Book' : 'Sem balancete de ' + mesLbl(mesAtual) + ' no Book') + ' · ' + (RAZ.__ok ? 'razão do mês carregado' : 'sem razão do mês') + ' · ' + (RAZ1.__ok ? 'razão de ' + mesLbl(m1) + ' carregado (pagamentos)' : 'sem razão de ' + mesLbl(m1)) + '.';
   $('stBase').innerHTML = $('stTopo').textContent;
   ['titComp', 'titTrib', 'titDiv'].forEach(i => $(i).textContent = '· ' + mesLbl(mesAtual) + ' · data-base ' + br(fimMes(mesAtual)));
-  renderChips(); renderKpis(); renderComp(); renderTrib(); renderDiv(); renderLanc(); renderPag(); renderRec(); renderRazao(); publicarSuportes();
+  renderChips(); renderKpis(); renderComp(); renderTrib(); renderDiv(); renderLanc(); renderPag(); renderRec(); renderRazao(); publicarSuportes(); trocarConta();
 }
 function renderChips(){
   const ms = Object.keys(dados.recibos).sort().reverse();
@@ -675,7 +713,7 @@ function renderKpis(){
   $('kpis').innerHTML =
     card('Recibo · saldo a pagar (sem PIS/COFINS)', C.R ? fmt(salDctf(C.R)) : '—', C.R ? 'CP + IRRF + CSRF' + (C.R.retif ? ' · retificadora' : '') : 'importe o recibo de ' + mesLbl(mesAtual)) +
     card('DCTFWeb esperada na 2.1.15.1011', fmt(C.esperado), 'CP + IRRF + CSRF do recibo') +
-    card('Grupo na contabilidade', balMes ? fmt(C.tot.sf) : '—', '2.1.15.1011 + contas de origem') +
+    card(UNICA ? 'Saldo na contabilidade' : 'Grupo na contabilidade', balMes ? fmt(C.tot.sf) : '—', UNICA ? 'conta única da DCTFWeb' : '2.1.15.1011 + contas de origem') +
     card('Diferença', fmt(C.dif), isNaN(C.dif) ? '' : ok(C.dif) ? '✓ conciliado' : 'ver divergências', isNaN(C.dif) ? '' : ok(C.dif) ? 'ok' : 'bad') +
     card('Saldo atual da 2.1.15.1011', balMes ? fmt(C.X[C_DCTF].sf) : '—', nL ? nL + ' reclassificação(ões) a fazer' : 'sem reclassificações', nL ? 'bad' : (balMes ? 'ok' : '')) +
     card('Pagamento em ' + mesLbl(mesSeg(mesAtual)), P ? fmt(soma(P.map(x => x.pago))) : '—', P ? (pOk ? '✓ igual ao recibo' : 'diferente do recibo') : (C.R ? 'sem razão de ' + mesLbl(mesSeg(mesAtual)) : ''), P ? (pOk ? 'ok' : 'bad') : '');
@@ -697,8 +735,8 @@ function renderTrib(){
   let h = '';
   KG.forEach(g => {
     const o = C.G[g], onde = o.fs.map(x => `${x.conta}: ${fmt(x.mov)}`).join(' · ');
-    h += `<tr class="cmp"><td>${GR[g].nome}</td><td>${fmt(o.deb)}</td><td>${fmt(o.dec)}</td><td>${RAZ.__ok ? fmt(o.prov) : '—'}</td><td>${RAZ.__ok ? chk(o.dif) : '<span class="muted small">sem razão</span>'}</td><td class="ex">Provisões do mês — ${onde}</td></tr>`;
-    if (g === 'cp') TRIB.filter(t => t[3] === 'cp' && (debA(R, t[0]) || sal(R, t[0]))).forEach(t => {
+    h += `<tr class="cmp"><td>${GR[g].nome}</td><td>${fmt(o.deb)}</td><td>${fmt(o.dec)}</td><td>${RAZ.__ok ? fmt(o.prov) : '—'}</td><td>${RAZ.__ok ? chk(o.dif) : '<span class="muted small">sem razão</span>'}</td><td class="ex">${UNICA ? 'Provisões e ajustes do mês na ' : 'Provisões do mês — '}${onde}</td></tr>`;
+    if (g === 'cp' || g === 'dctf') TRIB.filter(t => (g === 'dctf' ? KG3.includes(t[3]) : t[3] === 'cp') && (debA(R, t[0]) || sal(R, t[0]))).forEach(t => {
       const ded = r2(debA(R, t[0]) - sal(R, t[0]));
       h += `<tr><td style="padding-left:24px">${t[1]}</td><td>${fmt(debA(R, t[0]))}</td><td>${fmt(sal(R, t[0]))}</td><td></td><td></td><td class="ex">${ded ? 'Deduções no recibo ' + fmt(ded) + ' (salário-família/maternidade, retenções)' : ''}</td></tr>`; });
   });
@@ -731,7 +769,8 @@ function renderDiv(){
         if (!ok(o.prox)) dica += ` Inclui ${fmt(o.prox)} de INSS de férias do mês seguinte (vai na DCTFWeb do próximo mês).`;
         const ret = C.X['2.1.15.1007'].mov; if (!ok(ret)) dica += ` INSS retido de terceiros no mês: ${fmt(ret)} (Reinf R-2010; confira se entrou na DCTFWeb).`;
         dica += ' Se o recibo estiver certo, ajustar a provisão da folha (D 2.1.10.1004 / C despesa de INSS) ou retificar a DCTFWeb.';
-      } else if (g === 'irrf') dica = ' IRRF de terceiros entra na Reinf (R-4000) pela data do pagamento; a contabilidade provisiona pela nota — diferença de competência ou de retenção.';
+      } else if (g === 'dctf') dica = ' Confira a provisão de INSS e IRRF da folha (painel Folha), as retenções de terceiros (Reinf R-2010 e R-4020, pela data do pagamento) e se entrou no mês provisão de outra competência (ex.: INSS de férias do mês seguinte). Se o recibo estiver certo, ajustar a provisão; se não, retificar a DCTFWeb.';
+      else if (g === 'irrf') dica = ' IRRF de terceiros entra na Reinf (R-4000) pela data do pagamento; a contabilidade provisiona pela nota — diferença de competência ou de retenção.';
       else dica = ' A CSRF entra na Reinf (R-4020) pela data do pagamento ao fornecedor; a contabilidade retém na entrada da nota. Diferença de competência: confira as notas pagas no mês.';
       out.push(item('warn', GR[g].nome + ': provisionado ' + fmt(o.prov) + ' × declarado ' + fmt(o.dec), (o.dif > 0 ? 'Provisão maior que a DCTFWeb em ' : 'Provisão menor que a DCTFWeb em ') + '<b>' + fmt(Math.abs(o.dif)) + '</b>.' + dica));
     });
@@ -748,13 +787,13 @@ function renderDiv(){
     (x.dif < 0 ? 'Falta localizar ' : 'Pago a mais ') + '<b>' + fmt(Math.abs(x.dif)) + '</b> (DARF em outro banco ainda não lançado, compensação, juros/multa ou DARF de outra competência).')));
   if (P){ const fora = P.flatMap(x => x.ls).filter(l => FONTES.includes(l.conta));
     if (fora.length) out.push(item('', 'Em ' + mesLbl(mesSeg(mesAtual)) + ' o DARF foi lançado fora da 2.1.15.1011', fora.map(l => esc(l.conta + ' ' + br(l.data) + ' ' + fmt(l.deb))).join(' · ') + ' — vai aparecer como reclassificação no fechamento de ' + mesLbl(mesSeg(mesAtual)) + '.')); }
-  if (!out.length && R && balMes) out.push(item('ok', 'DCTFWeb conciliada', 'O saldo da 2.1.15.1011 é o saldo a pagar do recibo e as contas de origem estão zeradas.'));
+  if (!out.length && R && balMes) out.push(item('ok', 'DCTFWeb conciliada', UNICA ? 'O saldo da ' + C_DCTF + ' é o saldo a pagar do recibo.' : 'O saldo da 2.1.15.1011 é o saldo a pagar do recibo e as contas de origem estão zeradas.'));
   $('divBox').innerHTML = out.join('');
 }
 function renderLanc(){
   const L = CALC.LANC;
   $('titLanc').textContent = '· ' + mesLbl(mesAtual) + ' · data ' + br(fimMes(mesAtual));
-  if (!L.length){ $('lancBody').innerHTML = `<tr><td colspan="5" class="empty">${balMes ? 'Nada a reclassificar: as contas de origem estão zeradas.' : 'Sem balancete de ' + mesLbl(mesAtual) + ' no Book de conciliação.'}</td></tr>`; $('lancFoot').innerHTML = ''; return; }
+  if (!L.length){ $('lancBody').innerHTML = `<tr><td colspan="5" class="empty">${balMes ? (UNICA ? 'Nada a reclassificar: a DCTFWeb é lançada direto na conta única.' : 'Nada a reclassificar: as contas de origem estão zeradas.') : 'Sem balancete de ' + mesLbl(mesAtual) + ' no Book de conciliação.'}</td></tr>`; $('lancFoot').innerHTML = ''; return; }
   const td = c => `<td class="left">${esc(c)}<div class="muted small">${esc(descConta(c))}</div></td>`;
   $('lancBody').innerHTML = L.map(o => `<tr><td class="left wrap oq">${esc(o.nome)}</td>${td(o.deb)}${td(o.cred)}<td>${fmt(o.valor)}</td><td class="left wrap hist">${esc(o.hist)}</td></tr>`).join('');
   const efeito = r2(L.reduce((s, o) => s + (o.cred === C_DCTF ? o.valor : -o.valor), 0));
@@ -774,7 +813,7 @@ function renderRec(){
   const info = R ? `<div class="muted small" style="margin-bottom:8px">${R.arquivo ? 'Arquivo “' + esc(R.arquivo) + '”' : 'Valores digitados'}${R.numero ? ' · recibo nº ' + esc(R.numero) : ''}${R.transm ? ' · transmitida em ' + br(R.transm) : ''}${R.retif ? ' · <b>retificadora</b>' : ''}${R.editado ? ' · <b>valores editados aqui</b>' : ''}</div>` : `<div class="muted small" style="margin-bottom:8px">Sem recibo de ${mesLbl(mesAtual)}: importe o PDF em 1 · Processo mensal ou digite os valores.</div>`;
   const sd = R ? soma(Object.values(R.trib).map(x => x.saldo)) : 0;
   $('recBox').innerHTML = info + `<div class="tscroll" style="max-height:none"><table class="pc"><thead><tr><th class="left">Tributo</th><th>Débitos apurados</th><th>Saldo a pagar</th><th class="left">Grupo / conta</th></tr></thead><tbody>` +
-    TRIB.map(t => `<tr><td>${t[1]}</td><td>${inp(t[0], 'deb')}</td><td>${inp(t[0], 'saldo')}</td><td class="ex">${t[3] === 'outros' ? 'Tributos a pagar' : INFO[t[3]] ? INFO[t[3]] + ' · não conciliado aqui (painel PIS/COFINS)' : GR[t[3]].nome + ' → ' + C_DCTF}</td></tr>`).join('') +
+    TRIB.map(t => `<tr><td>${t[1]}</td><td>${inp(t[0], 'deb')}</td><td>${inp(t[0], 'saldo')}</td><td class="ex">${t[3] === 'outros' ? 'Tributos a pagar' : KG3.includes(t[3]) ? NOMEG[t[3]] + ' → ' + C_DCTF : INFO[t[3]] ? INFO[t[3]] + ' · não conciliado aqui (painel PIS/COFINS)' : t[3] === 'pis' || t[3] === 'cofins' ? 'não conciliado aqui (painel PIS/COFINS)' : NOMEG[t[3]] + ' → ' + C_DCTF}</td></tr>`).join('') +
     `</tbody><tfoot><tr><td>Total</td><td>${R && R.total ? fmt(R.total.deb) : ''}</td><td>${R ? fmt(R.total ? R.total.saldo : sd) : ''}${R && R.total && !ok(sd - R.total.saldo) ? ' <span class="dbad">soma ' + fmt(sd) + '</span>' : ''}</td><td></td></tr></tfoot></table></div>`;
   const ms = Object.keys(dados.recibos).sort().reverse(), cols = [['DCTFWeb (CP+IRRF+CSRF)', R => salDctf(R)], ['CP', R => salGrupo(R, 'cp')], ['IRRF', R => salGrupo(R, 'irrf')], ['CSRF', R => salGrupo(R, 'csrf')], ['Total do recibo', R => R.total ? R.total.saldo : soma(Object.values(R.trib).map(x => x.saldo))]];
   $('recHead').innerHTML = '<tr><th class="left">Competência</th>' + cols.map(c => `<th>${c[0]}</th>`).join('') + '<th class="left">Arquivo</th></tr>';
@@ -822,7 +861,7 @@ function publicarSuportes(){
   const LS_SUP = 'aud-hub-suportes', FONTE = 'DCTFWeb', fim = fimMes(mesAtual), sup = lsGet(LS_SUP, {}), R = dados.recibos[mesAtual];
   Object.keys(sup).forEach(c => { if (sup[c] && sup[c].fonte === FONTE) delete sup[c]; });
   if (R){
-    sup[C_DCTF] = { fonte: FONTE, saldo: r2(-CALC.esperado), data: fim, detalhe: 'Recibo DCTFWeb ' + mesLbl(mesAtual) + (R.retif ? ' (retificadora)' : '') + ' · saldo a pagar CP + IRRF + CSRF (após as reclassificações das contas de origem)' };
+    sup[C_DCTF] = { fonte: FONTE, saldo: r2(-CALC.esperado), data: fim, detalhe: 'Recibo DCTFWeb ' + mesLbl(mesAtual) + (R.retif ? ' (retificadora)' : '') + ' · saldo a pagar CP + IRRF + CSRF' + (UNICA ? '' : ' (após as reclassificações das contas de origem)') };
     PUBLICA.filter(c => c !== C_DCTF).forEach(c => { sup[c] = { fonte: FONTE, saldo: 0, data: fim, detalhe: 'Saldo transferido para a DCTFWeb (2.1.15.1011) no fechamento' }; });
   }
   lsSet(LS_SUP, sup);
