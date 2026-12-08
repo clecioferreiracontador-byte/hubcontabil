@@ -1357,7 +1357,10 @@ const CONTAS_PARC_EMP = {
     { conta: '2.2.1.02.02.00080', desc: 'Atualização monetária parcelamentos LP (juros a apropriar)', campo: 'jurosLongo', sinal: 1 }
   ]
 };
-const CONTAS_PARC = (function(){ const i = window.HubEmpresa && HubEmpresa.info; return /datacom/i.test(((i && i.id) || '') + ' ' + ((i && i.nome) || '')) ? CONTAS_PARC_EMP.datacom : CONTAS_PARC_EMP.nhd; })();
+const EMP_PARC = (function(){ const i = window.HubEmpresa && HubEmpresa.info; return /datacom/i.test(((i && i.id) || '') + ' ' + ((i && i.nome) || '')) ? 'datacom' : 'nhd'; })();
+const CONTAS_PARC = CONTAS_PARC_EMP[EMP_PARC];
+// conta de despesa dos juros dos parcelamentos (lançamentos sugeridos); sem conta fixa, é achada no balancete pela descrição
+const DESP_PARC_EMP = { datacom: { conta: '3.2.2.01.02.00011', desc: 'Juros sobre parcelamentos' } };
 const CP_ = k => CONTAS_PARC.find(x => x.campo === k).conta, curtoC = c => c.split('.').pop();
 const LS_SUP_HUB = 'aud-hub-suportes', FONTE_PARC = 'Parcelamentos federais';
 let balContabil = null, balMesContabil = '';
@@ -1375,7 +1378,9 @@ async function carregarBalContabil(){
 // (mesmo grupo, diferenças de sinais opostos), juros incorporados ao saldo devedor (parcelamento a crédito ×
 // juros a apropriar a débito), apropriação dos juros ao resultado e o que sobrar no saldo devedor.
 function contaDespParc(){
-  const C = balContabil && balContabil.contas; if (!C) return '';
+  const C = balContabil && balContabil.contas, fx = DESP_PARC_EMP[EMP_PARC];
+  if (fx) return fx.conta;
+  if (!C) return '';
   const ks = Object.keys(C), an = ks.filter(k => /^[34]/.test(k) && !ks.some(x => x !== k && x.indexOf(k + '.') === 0));
   const nd = k => String(C[k].desc || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   return an.find(k => /PARCELAMENT/.test(nd(k)) && /JUROS|ATUALIZ|SELIC|ENCARG/.test(nd(k)))
@@ -1386,7 +1391,7 @@ function lancParc(linhas){
   if (!balContabil || !linhas.length || linhas.some(l => isNaN(l.dif)) || linhas.every(l => Math.abs(l.dif) < 1)) return '';
   const aj = {}; linhas.forEach(l => { aj[l.k.campo] = r2(-l.dif); });   // + falta débito, − falta crédito
   const nomeC = c => { const l = linhas.find(x => x.k.conta === c); return '<b>' + c + '</b> ' + (l ? l.desc : ''); };
-  const cd = contaDespParc(), desp = cd ? '<b>' + cd + '</b> ' + balContabil.contas[cd].desc : '<b>Despesa de juros / atualização monetária sobre parcelamentos</b>';
+  const cd = contaDespParc(), desp = cd ? '<b>' + cd + '</b> ' + ((balContabil.contas[cd] && balContabil.contas[cd].desc) || (DESP_PARC_EMP[EMP_PARC] || {}).desc || '') : '<b>Despesa de juros / atualização monetária sobre parcelamentos</b>';
   const mov = movimentacaoMes(), novaM = mov ? mov.tot.nova : 0, pagM = mov ? mov.tot.pag : 0;
   const L = [], add = (d, c, v, h) => { if (Math.abs(v) >= 0.01) L.push({ d, c, v: r2(Math.abs(v)), h }); };
   const tira = (k, v) => { aj[k] = r2(aj[k] - v); };
@@ -1418,7 +1423,7 @@ function lancParc(linhas){
   if (!L.length) return '';
   const totDesp = L.reduce((a, x) => a + (x.d === desp ? x.v : 0) - (x.c === desp ? x.v : 0), 0);
   return '<h3 style="margin:16px 0 6px">Lançamentos sugeridos</h3><div style="overflow-x:auto;"><table><thead><tr><th>Débito</th><th>Crédito</th><th>Valor</th><th>Histórico</th></tr></thead><tbody>' +
-    L.map(x => '<tr><td style="text-align:left">' + x.d + '</td><td style="text-align:left">' + x.c + '</td><td>' + fmtBRL(x.v) + '</td><td style="text-align:left">' + x.h + '</td></tr>').join('') +
+    L.map(x => '<tr><td style="text-align:left">' + x.d + '</td><td style="text-align:left">' + x.c + '</td><td>' + fmtBRL(x.v) + '</td><td style="text-align:left">' + x.h.toUpperCase() + '</td></tr>').join('') +
     '</tbody></table></div><div style="font-size:12px; color:var(--muted); margin-top:6px;">Depois desses lançamentos as 4 contas ficam iguais aos extratos' +
     (Math.abs(totDesp) >= 0.01 ? '; efeito no resultado: ' + fmtBRL(Math.abs(totDesp)) + (totDesp > 0 ? ' de despesa' : ' de redução de despesa') : '') + '. ' +
     (mov ? 'Pelos extratos, juros do mês ' + fmtBRL(mov.tot.jur) + ', pagamentos do mês ' + fmtBRL(pagM) + (novaM > 0.005 ? ', consolidação no mês ' + fmtBRL(novaM) : '') + '. ' : '') +
