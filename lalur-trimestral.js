@@ -44,6 +44,8 @@ function ltF(v){ return (+v || 0).toLocaleString('pt-BR', { minimumFractionDigit
 // arredonda como a planilha/ERP: meio centavo vai para cima (40.027,005 → 40.027,01), sem o erro do ponto flutuante
 function ltR(v){ v = +v || 0; return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * 100 + 1e-6) / 100; }
 function ltTemMes(m){ return !!(BALHIST[m] && BALHIST[m]._mov); }
+// débitos − créditos de todas as contas do mês: num balancete lido certo dá zero
+function ltMovDif(m){ var mv = BALHIST[m] && BALHIST[m]._mov; if (!mv) return null; var t = 0; Object.keys(mv).forEach(function(c){ t += mv[c][0] - mv[c][1]; }); return ltR(t); }
 // movimento acumulado do 1º mês do trimestre até o mês i ('d', 'c' ou 'dc' = débito − crédito)
 function ltMovQ(i, code, tipo){ var t = 0; for (var m = i - i % 3; m <= i; m++) t += lalMovMes(m, code, tipo); return t; }
 function ltManMes(k, m){ var a = lalurTrim.man && lalurTrim.man[k]; return a && a[m] !== undefined && a[m] !== null && a[m] !== '' ? +a[m] : null; }
@@ -166,7 +168,14 @@ function buildLalurTrim(){
   var tb = document.getElementById('lalurTabs');
   if (tb){ tb.style.display = 'flex';
     tb.innerHTML = '<button class="fs" onclick="ltAbrirTodos(' + (algumAberto ? 'false' : 'true') + ')">' + (algumAberto ? 'Recolher todos os meses' : 'Abrir todos os meses') + '</button>'; }
-  var av = document.getElementById('lalurAviso'); if (av) av.style.display = 'none';
+  // mês com débitos ≠ créditos: balancete lido errado (ex.: importado antes da correção do leitor) — o resultado dele não vale
+  var ruins = []; for (var mm = 0; mm < 12; mm++){ var dd = ltMovDif(mm); if (dd !== null && Math.abs(dd) >= 1) ruins.push(mm); }
+  var av = document.getElementById('lalurAviso');
+  if (av){
+    if (ruins.length){ av.style.display = '';
+      av.innerHTML = '<b>Balancete de ' + ruins.map(function(m){ return M[m]; }).join(', ') + ' com débitos diferentes dos créditos.</b> O resultado desse(s) mês(es) e o acumulado do trimestre ficam errados. Importe de novo o balancete (aba Balancete do Book) desse(s) mês(es) na tela Importar e publique.';
+    } else av.style.display = 'none';
+  }
   var pb = document.getElementById('lalurPlanBox'); if (pb) pb.style.display = 'none';
   var inf = document.getElementById('lalurInfo');
   if (inf) inf.textContent = 'Lucro Real trimestral: clique no trimestre para abrir ou recolher os meses; cada mês mostra o acumulado do trimestre até ele e o trimestre mostra o último mês com balancete · passe o mouse sobre uma linha para ver de onde vem';
@@ -218,9 +227,10 @@ function buildLalurTrim(){
   };
   var h = '<table class="dt"><thead><tr><th>Conta</th>';
   cols.forEach(function(col){
-    if (col.m !== 'T'){ h += '<th class="lt-mes">' + M[col.m] + '<div class="lal-orig">' + (calc[col.m] ? 'acum. trimestre' : 'sem balancete') + '</div></th>'; return; }
-    var q = col.q, u = ultQ[q], ab = !!LT_ABERTOS[q];
-    h += '<th class="lt-tri" style="cursor:pointer;white-space:nowrap" onclick="ltAbrir(' + q + ')" title="' + (ab ? 'Recolher' : 'Abrir') + ' os meses do ' + (q + 1) + 'º trimestre">' +
+    if (col.m !== 'T'){ var rm = ruins.indexOf(col.m) >= 0;
+      h += '<th class="lt-mes' + (rm ? ' lt-ruim' : '') + '"' + (rm ? ' title="Débitos ≠ créditos no balancete deste mês: importe o balancete de novo"' : '') + '>' + M[col.m] + '<div class="lal-orig">' + (rm ? 'importar de novo' : calc[col.m] ? 'acum. trimestre' : 'sem balancete') + '</div></th>'; return; }
+    var q = col.q, u = ultQ[q], ab = !!LT_ABERTOS[q], rq = ruins.some(function(m){ return Math.floor(m / 3) === q; });
+    h += '<th class="lt-tri' + (rq ? ' lt-ruim' : '') + '" style="cursor:pointer;white-space:nowrap" onclick="ltAbrir(' + q + ')" title="' + (rq ? 'Há mês deste trimestre com débitos ≠ créditos: importe o balancete de novo. ' : '') + (ab ? 'Recolher' : 'Abrir') + ' os meses do ' + (q + 1) + 'º trimestre">' +
       '<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:11px;height:11px;vertical-align:-1px;margin-right:4px"><path d="' + (ab ? 'M10 4 6 8l4 4' : 'M6 4l4 4-4 4') + '"/></svg>' +
       (q + 1) + 'º trimestre<div class="lal-orig">' + (u === null ? 'sem balancete' : u === 3 * q + 2 ? 'fechado' : 'parcial até ' + M[u]) + '</div></th>';
   });

@@ -17,7 +17,7 @@ window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="conciliacao/hub-db.js?v=6"></script>
 <script src="conciliacao/razao-leitor.js?v=2"></script>
-<script src="lalur-trimestral.js?v=5"></script>
+<script src="lalur-trimestral.js?v=6"></script>
 <style>
 :root{--navy:#0D1B2E;--n2:#1A3A6B;--n3:#0F2035;--n4:#162840;--gold:#C9A84C;--g2:#E8C96A;--white:#EDEAE4;--gray:#6E7E8E;--gray2:#A0B0BE;--green:#27AE60;--green2:#2ECC71;--red:#C0392B;--red2:#E74C3C;--amber:#E67E22;--blue:#2980B9;--blue2:#3498DB;--bdr:rgba(201,168,76,.15);--r:10px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -486,6 +486,9 @@ html[data-theme="light"] #lalurTableWrap tr.lt-conf td{background:#EAF2FB!import
 html[data-theme="light"] #lalurTableWrap tr.lt-conf-d td{background:#DCEAF8!important}
 html[data-theme="light"] #lalurTableWrap tr.lt-conf td[data-c="ok"]{color:#137A41!important}
 html[data-theme="light"] #lalurTableWrap tr.lt-conf td[data-c="dif"]{color:#FFFFFF!important;background:#B42318!important}
+/* LALUR trimestral: mês com balancete lido errado (débitos ≠ créditos) */
+#lalurTableWrap th.lt-ruim{color:#FFFFFF!important;background:#B42318!important}
+#lalurTableWrap th.lt-ruim .lal-orig{color:#FFE4E0!important}
 /* LALUR trimestral: botão "Onde pegar" e o card com o passo a passo (ícone em traço, sem cor própria) */
 #lalurTableWrap .lt-aj-bt{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 7px;border-radius:10px;border:1px solid rgba(201,168,76,.55);background:transparent;color:var(--g2);font:600 11px Calibri,"Segoe UI",Arial,sans-serif;cursor:pointer;vertical-align:1px;white-space:nowrap}
 #lalurTableWrap .lt-aj-bt svg{width:12px;height:12px}
@@ -2901,7 +2904,11 @@ function doImport(mIdx,codeMap,soMovimento){
   if(CFG&&CFG.guardarMov){
     // débito/crédito do mês de cada conta analítica com movimento (adições/exclusões automáticas do LALUR)
     var mv={},cods=Object.keys(codeMap);
-    cods.forEach(function(c){var m=codeMap[c];if((!m.d&&!m.c)||cods.some(function(o){return o!==c&&o.indexOf(c)===0;}))return;mv[c]=[Math.round(m.d*100)/100,Math.round(m.c*100)/100];});
+    // LALUR trimestral: o movimento do próprio arquivo, sem o ajuste do saldo anterior do mês seguinte (lançamento
+    // feito depois do fechamento entraria só de um lado e mudaria o resultado do mês em relação à planilha e à provisão)
+    var orig=!!(CFG&&CFG.LALUR&&CFG.LALUR.trimestral);
+    cods.forEach(function(c){var m=codeMap[c],d=orig&&m.d0!==undefined?m.d0:m.d,cr=orig&&m.d0!==undefined?m.c0:m.c;
+      if((!d&&!cr)||cods.some(function(o){return o!==c&&o.indexOf(c)===0;}))return;mv[c]=[Math.round(d*100)/100,Math.round(cr*100)/100];});
     bal._mov=mv;
     cods.forEach(function(c){var n=codeMap[c].n;if(n&&/^[1-9]/.test(c))CONTA_NOMES[c]=n;});
   }
@@ -2972,6 +2979,7 @@ async function handleBalanceteFiles(files,meses){
       var fin=nx.cm[c].a,x=cur.cm[c];
       if(!x){if(Math.abs(fin)<0.005)return;x=cur.cm[c]={a:0,d:0,c:0,f:0,n:nx.cm[c].n};}
       var dl=fin-x.f;if(Math.abs(dl)<0.005)return;
+      if(x.d0===undefined){x.d0=x.d;x.c0=x.c;}   // movimento como veio no arquivo (o LALUR trimestral usa este, igual à planilha)
       if(dl>0)x.d+=dl;else x.c-=dl;x.f=fin;mexeu=true;
     });
     if(mexeu)ajustados.push(M[cur.mes]);
