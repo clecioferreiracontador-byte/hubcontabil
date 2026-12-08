@@ -111,6 +111,7 @@ table.pv td.wrap,table.pv th.wrap{white-space:normal;text-align:left;min-width:1
 .msg.ok{border-left-color:var(--aud-success);background:#EAF6EC;color:#0b4f1a}
 .note{font-size:.82rem;margin:10px 0;padding:8px 12px;border-radius:var(--aud-radius);background:#FFF8E6;border-left:4px solid var(--aud-warning)}
 .note.info{background:#EEF2F8;border-left-color:var(--aud-primary)}
+.note.ok{background:#EAF5EC;border-left-color:var(--aud-success)}
 .filters{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
 .filters label{display:flex;gap:6px;align-items:center;font-size:.82rem;font-weight:600;color:var(--aud-gray-700)}
 .empty{padding:22px;text-align:center;color:var(--aud-gray-500)}
@@ -252,7 +253,7 @@ const REC = { clientes: '1.1.2.01.01.00001', adtoForn: '1.1.2.02.02.00001', devo
 const PAG = { prefForn: '2.1.1.03.01.', adtoCli: '2.1.1.04.01.00001', duplDesc: '2.1.1.06.01.00001',
   natAdtoCli: ['2001002003', '2008001004'], natDuplDesc: ['2005001002'], natFora: ['2004006001', '2004006002'] };
 const CONS = { conta: '1.2.1.01.02.00001', ajuste: 9620 };
-const EMP = { cp: '2.1.1.05.01.00008', lp: '2.2.1.02.01.00003', jurCp: '2.1.1.05.01.00002', jurLp: '2.2.1.02.01.00002' };
+const EMP = { cp: '2.1.1.05.01.00008', lp: '2.2.1.02.01.00003', jurCp: '2.1.1.05.01.00002', jurLp: '2.2.1.02.01.00002', desp: '3.2.2.01.02.00002' };
 // PDD: a conta redutora = −(soma do Valor Líquido dos títulos da planilha "Empresas em PDD"), como a aba Controle PDD do Book
 // Adiantamento de viagem: a conta = soma do Saldo Remanescente do relatório da Expresso (aba Adto de Viagem do Book)
 const PDD = { conta: '1.1.2.01.01.00002' }, VIAGEM = { conta: '1.1.2.03.01.00004' };
@@ -303,14 +304,14 @@ const difH = v => isNaN(v) ? '—' : Math.abs(v) <= TOL ? '<span class="dok">' +
 // ~5 MB para o site inteiro (todas as empresas e telas) e o 1361 sozinho passa de 300 KB. No localStorage ficam só a
 // configuração (cfg) e a hora da última gravação (ver), que avisa as outras abas da Datacom (evento "storage").
 const IDB_K = 'datacom-rel';
-let D = { meses: {}, bal: {}, cfg: {} };
+let D = { meses: {}, bal: {}, cfg: {}, price: null };
 let mes = '', BAL = null, RED = {}, BAL_ORIGEM = '', RED_ORIGEM = '', R = null;
 const comLimite = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(undefined), ms))]);
 async function carregarD(){
   const loc = lsGet(LS, null) || {};
-  D = { meses: {}, bal: {}, cfg: loc.cfg || {} };
+  D = { meses: {}, bal: {}, cfg: loc.cfg || {}, price: null };
   let x = null; try { if (window.HubDB) x = await comLimite(HubDB.getMeta(IDB_K), 4000); } catch(e){}
-  if (x){ D.meses = x.meses || {}; D.bal = x.bal || {}; }
+  if (x){ D.meses = x.meses || {}; D.bal = x.bal || {}; D.price = x.price || null; }
   // versão anterior guardava tudo no localStorage: passa para o banco local e libera o espaço
   if ((loc.meses && Object.keys(loc.meses).length) || (loc.bal && Object.keys(loc.bal).length)){
     Object.keys(loc.meses || {}).forEach(m => { D.meses[m] = Object.assign({}, loc.meses[m], D.meses[m] || {}); });
@@ -320,7 +321,7 @@ async function carregarD(){
 }
 async function salvar(semAviso){
   let ok = false;
-  try { if (window.HubDB) ok = await comLimite(HubDB.setMeta(IDB_K, { meses: D.meses, bal: D.bal }).then(() => true), 10000) === true; } catch(e){}
+  try { if (window.HubDB) ok = await comLimite(HubDB.setMeta(IDB_K, { meses: D.meses, bal: D.bal, price: D.price }).then(() => true), 10000) === true; } catch(e){}
   if (!ok){ msg('Não foi possível guardar os relatórios no banco local deste navegador: abra esta tela pelo Hub e importe de novo.', 'err'); return false; }
   if (!lsSet(LS, { cfg: D.cfg, ver: semAviso ? 0 : Date.now() })) msg('Os relatórios foram guardados, mas a configuração (vínculos dos bancos e ajuste dos consórcios) não coube no localStorage.', 'warn');
   return true;
@@ -384,6 +385,25 @@ function lerBalanceteBook(rows){
     if (r[1] !== null && r[1] !== '') red[c] = cod(r[1]);
   });
   return Object.keys(contas).length ? { mes: mesB, contas, red } : null;
+}
+// Aba "Empréstimos" do Book: uma tabela Price por contrato (cabeçalho Vencto | Parc | Saldo Inicial | Juros | Saldo Atualizado |
+// Amortização | Prestação | Saldo Devedor; nome do contrato na coluna J acima do cabeçalho). Lê os valores calculados.
+function lerPriceBook(rows){
+  const contratos = [];
+  rows.forEach((r, h) => {
+    if (norm(r[0]) !== 'VENCTO' || !/^PARC/.test(norm(r[1]))) return;
+    let nome = '';
+    for (let i = Math.max(0, h - 6); i < h && !nome; i++){ const v = String(rows[i][9] ?? '').trim(); if (v && !/:$/.test(v) && !/DEVIDO/.test(norm(v)) && /GIRO|CONTRAT|EMPREST|FINANC|\d{6,}/.test(norm(v))) nome = v; }
+    const p = rows[h - 2] || [], linhas = [];
+    for (let i = h + 1; i < rows.length; i++){
+      const x = rows[i], venc = isoData(x[0]);
+      if (!venc || !ehNum(x[1]) || x[1] <= 0) break;
+      const num = v => ehNum(v) ? Math.round(v * 1e6) / 1e6 : 0;   // sem arredondar por linha: os totais é que vão a 2 casas
+      linhas.push({ venc: venc.slice(0, 7), parc: x[1], juros: num(x[3]), amort: num(x[5]), prest: num(x[6]), saldo: num(x[7]) });
+    }
+    if (linhas.length) contratos.push({ nome: nome || 'Contrato ' + (contratos.length + 1), valor: ehNum(p[1]) ? r2(p[1]) : 0, prazo: ehNum(p[3]) ? p[3] : linhas.length, taxa: ehNum(p[4]) ? p[4] : 0, linhas });
+  });
+  return contratos;
 }
 // Lançamentos Contábeis (Sankhya): Data Movimento | Nº Lote | Valor Débito | Valor Crédito | Complemento | ... | Conta contábil | Nº Documento
 // Fica só a conta Clientes; o número da nota sai do complemento ("... CONF. DOC. 043140 ...").
@@ -534,6 +554,9 @@ async function importarVarios(files){
         const b = lerBalanceteBook(XLSX.utils.sheet_to_json(wb.Sheets[nb], { header: 1, raw: true, defval: null }));
         if (!b) throw new Error('a aba Balancete não tem contas');
         const m = b.mes || mes; D.bal[m] = { contas: b.contas, red: b.red, arq: file.name }; ok.push('balancete de ' + mesLbl(m) + ' (' + esc(file.name) + ')');
+        const ne = wb.SheetNames.find(s => norm(s) === 'EMPRESTIMOS');
+        if (ne){ const ct = lerPriceBook(XLSX.utils.sheet_to_json(wb.Sheets[ne], { header: 1, raw: true, defval: null }));
+          if (ct.length){ D.price = { contratos: ct, arq: file.name, em: new Date().toISOString() }; ok.push('tabela Price de empréstimos (' + ct.length + ' contrato' + (ct.length > 1 ? 's' : '') + ')'); } }
         continue;
       }
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
@@ -738,8 +761,49 @@ function calcConsorcios(){
     detalhe: 'Parcelas pagas de consórcios (1367) até ' + br(fim) + ': ' + fmt(tot) + ' menos o ajuste do Book de ' + fmt(aj) })];
   return { linhas: L, rel, tot, aj, depois };
 }
+// Tabela Price do Book na data-base (fim do mês m): em aberto = parcelas com vencimento depois de m; curto prazo = as 12
+// seguintes (o Book "sempre deixa 12x no CP"); juros do mês = juros das parcelas que vencem em m.
+const somaM = (m, k) => { const [y, mm] = m.split('-').map(Number), d = new Date(y, mm - 1 + k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+function calcPrice(m){
+  if (!D.price || !D.price.contratos || !D.price.contratos.length) return null;
+  const lim = somaM(m, 12), T = { prestCp: 0, prestLp: 0, jurCp: 0, jurLp: 0, jurMes: 0 };
+  const C = D.price.contratos.map(c => {
+    const ab = c.linhas.filter(l => l.venc > m), cp = ab.filter(l => l.venc <= lim), lp = ab.filter(l => l.venc > lim), dm = c.linhas.filter(l => l.venc === m);
+    const o = { nome: c.nome, taxa: c.taxa, prazo: c.prazo, n: ab.length, prox: ab[0] || null, ult: c.linhas[c.linhas.length - 1],
+      prestCp: soma(cp, l => l.prest), prestLp: soma(lp, l => l.prest), jurCp: soma(cp, l => l.juros), jurLp: soma(lp, l => l.juros), jurMes: soma(dm, l => l.juros), pagoMes: soma(dm, l => l.prest) };
+    ['prestCp', 'prestLp', 'jurCp', 'jurLp', 'jurMes'].forEach(k => T[k] = r2(T[k] + o[k]));
+    return o;
+  });
+  return { C, T, lim };
+}
+function lancPrice(P){
+  if (!P || !BAL) return [];
+  const L = [], H = ' ' + mesLbl(mes).toUpperCase(), add = (deb, cred, v, nome, hist) => { if (Math.abs(v) > TOL) L.push({ deb, cred, valor: r2(Math.abs(v)), nome, hist: hist + H }); };
+  // juros do mês: despesa × juros a transcorrer do curto prazo
+  const mov = BAL[EMP.desp] ? r2((+BAL[EMP.desp].d || 0) - (+BAL[EMP.desp].c || 0)) : 0, dj = r2(P.T.jurMes - mov);
+  if (dj > 0) add(EMP.desp, EMP.jurCp, dj, 'Juros do mês lançados a menos (tabela Price ' + fmt(P.T.jurMes) + ' × contábil ' + fmt(mov) + ')', 'VR APROPRIACAO JUROS EMPRESTIMOS CONF TABELA PRICE');
+  else add(EMP.jurCp, EMP.desp, dj, 'Juros do mês lançados a mais (tabela Price ' + fmt(P.T.jurMes) + ' × contábil ' + fmt(mov) + ')', 'VR ESTORNO JUROS EMPRESTIMOS A MAIOR CONF TABELA PRICE');
+  // principal: o longo prazo fica com as parcelas depois das 12 seguintes
+  const dl = r2(P.T.prestLp - (-sf(EMP.lp)));
+  if (dl > 0) add(EMP.cp, EMP.lp, dl, 'Longo prazo menor que a tabela (' + fmt(-sf(EMP.lp)) + ' × ' + fmt(P.T.prestLp) + '): devolver do curto para o longo prazo', 'VR RECLASS EMPRESTIMOS CP P/ LP CONF TABELA PRICE');
+  else add(EMP.lp, EMP.cp, dl, 'Longo prazo maior que a tabela (' + fmt(-sf(EMP.lp)) + ' × ' + fmt(P.T.prestLp) + '): transferir do longo para o curto prazo', 'VR TRANSF EMPRESTIMOS LP P/ CP CONF TABELA PRICE');
+  // juros a transcorrer do longo prazo
+  const dj2 = r2(P.T.jurLp - sf(EMP.jurLp));
+  if (dj2 > 0) add(EMP.jurLp, EMP.jurCp, dj2, 'Juros a transcorrer do longo prazo menores que a tabela (' + fmt(sf(EMP.jurLp)) + ' × ' + fmt(P.T.jurLp) + ')', 'VR RECLASS JUROS A TRANSCORRER CP P/ LP CONF TABELA PRICE');
+  else add(EMP.jurCp, EMP.jurLp, dj2, 'Juros a transcorrer do longo prazo maiores que a tabela (' + fmt(sf(EMP.jurLp)) + ' × ' + fmt(P.T.jurLp) + ')', 'VR TRANSF JUROS A TRANSCORRER LP P/ CP CONF TABELA PRICE');
+  return L;
+}
 function calcEmprestimos(){
-  const rel = relMes(mes, 'emprestimos'); if (!rel) return null;
+  const rel = relMes(mes, 'emprestimos'), P = calcPrice(mes); if (!rel && !P) return null;
+  const LP_ = P ? [
+    linha({ sec: 'emprestimos', contas: [EMP.cp], nome: 'Empréstimos e financiamentos — curto prazo (12 parcelas seguintes)', esperado: -P.T.prestCp, detalhe: 'Tabela Price do Book: prestações que vencem de ' + mesLbl(somaM(mes, 1)) + ' a ' + mesLbl(P.lim) }),
+    linha({ sec: 'emprestimos', contas: [EMP.lp], nome: 'Empréstimos e financiamentos — longo prazo', esperado: -P.T.prestLp, detalhe: 'Tabela Price do Book: prestações que vencem depois de ' + mesLbl(P.lim) }),
+    linha({ sec: 'emprestimos', contas: [EMP.jurCp], nome: '(−) Juros a transcorrer — curto prazo', esperado: P.T.jurCp, detalhe: 'Tabela Price do Book: juros das 12 parcelas seguintes' }),
+    linha({ sec: 'emprestimos', contas: [EMP.jurLp], nome: '(−) Juros a transcorrer — longo prazo', esperado: P.T.jurLp, detalhe: 'Tabela Price do Book: juros das parcelas depois de ' + mesLbl(P.lim) }),
+    linha({ sec: 'emprestimos', contas: [EMP.desp], nome: 'Juros de empréstimos do mês (despesa)', esperado: P.T.jurMes, lado: -1, obs: 'confere o movimento do mês (débitos − créditos)',
+      ctb: BAL ? (BAL[EMP.desp] ? r2((+BAL[EMP.desp].d || 0) - (+BAL[EMP.desp].c || 0)) : 0) : NaN, detalhe: 'Tabela Price do Book: juros das parcelas que vencem em ' + mesLbl(mes) })
+  ] : [];
+  if (!rel) return { linhas: LP_, rel: null, price: P, lanc: lancPrice(P) };
   const lp = x => /SUPERIOR/i.test(norm(x.prazo));
   const tot = soma(rel.linhas, x => x.desdob + x.juro), totCp = soma(rel.linhas.filter(x => !lp(x)), x => x.desdob + x.juro), totLp = r2(tot - totCp);
   const L = [linha({ sec: 'emprestimos', contas: [EMP.cp, EMP.lp], nome: 'Empréstimos e financiamentos (curto + longo prazo)', esperado: -tot,
@@ -747,7 +811,7 @@ function calcEmprestimos(){
     detalhe: 'Empréstimos a pagar (1368) em ' + br(fimMes(mes)) + ': Vlr. Desdob. + Vlr. Juro (' + rel.linhas.length + ' parcelas); curto e longo prazo conferidos juntos' })];
   const contratos = {};
   rel.linhas.forEach(x => { const k = x.parc + (x.nota ? ' · ' + x.nota : ''); const c = contratos[k] = contratos[k] || { parc: k, n: 0, cp: 0, lp: 0, juro: 0 }; c.n++; c[lp(x) ? 'lp' : 'cp'] = r2(c[lp(x) ? 'lp' : 'cp'] + x.desdob + x.juro); c.juro = r2(c.juro + x.juro); });
-  return { linhas: L, rel, tot, totCp, totLp, contratos: Object.values(contratos) };
+  return { linhas: L.concat(LP_), rel, tot, totCp, totLp, contratos: Object.values(contratos), price: P, lanc: lancPrice(P) };
 }
 function calcFaturamento(){
   const rc = relMes(mes, 'recibos'), nf = relMes(mes, 'nfse'), ca = relMes(mes, 'cancel');
@@ -1015,13 +1079,35 @@ function renderConsorcios(){
     tabela(X.linhas, 'c') + (X.depois.length ? '<div class="note info">' + X.depois.length + ' parcela(s) paga(s) depois de ' + br(fimMes(mes)) + ' (' + fmt(-soma(X.depois, x => x.vbaixa)) + ') ficaram fora do saldo do mês.</div>' : '');
 }
 function trocarAjuste(v){ const n = +String(v).replace(',', '.'); D.cfg.ajCons = isFinite(n) ? n : CONS.ajuste; salvar(); atualizar(); }
-function renderEmprestimos(){
-  const X = R.emprestimos; if (!X) return semRel('emprestimos');
+function priceH(X){
+  const P = X.price;
+  if (!P) return '<h3>Tabela Price do Book (juros e curto/longo prazo)</h3><div class="empty">Importe o <b>Book de conciliação</b> (.xlsx) na etapa “1 · Processo mensal”: a aba <b>Empréstimos</b> é lida junto com o balancete e fica guardada (não precisa importar de novo todo mês).</div>';
   const ctb = c => BAL ? fmt(sf(c)) : '—';
-  return origemRel(X.rel) + kpis(X.linhas, kpi('Total do relatório', fmt(-X.tot))) + tabela(X.linhas, 'e') +
-    '<h3>Curto e longo prazo</h3><div class="tscroll"><table><thead><tr><th class="left">Prazo</th><th>Relatório (coluna Prazo CP_LP)</th><th>Contábil</th><th class="left">Conta</th></tr></thead><tbody>' +
+  let h = '<h3>Tabela Price do Book · posição em ' + br(fimMes(mes)) + '</h3><div class="muted small" style="margin-bottom:6px">Aba Empréstimos de “' + esc(D.price.arq) + '”. Em aberto: parcelas que vencem depois de ' + mesLbl(mes) + '; curto prazo: as 12 seguintes (até ' + mesLbl(P.lim) + '); juros do mês: parcelas que vencem em ' + mesLbl(mes) + '.</div>' +
+    '<div class="tscroll"><table><thead><tr><th class="left">Contrato</th><th>Taxa a.a.</th><th>Parcelas em aberto</th><th>Próxima</th><th>Juros do mês</th><th>Curto prazo</th><th>Longo prazo</th><th>Juros a transc. CP</th><th>Juros a transc. LP</th><th>Saldo líquido</th></tr></thead><tbody>' +
+    P.C.map(c => '<tr><td class="wrap">' + esc(c.nome) + '</td><td>' + (c.taxa ? fmt(c.taxa * 100) + '%' : '—') + '</td><td>' + c.n + (c.n ? '' : ' <span class="muted small">(quitado em ' + mesLbl(c.ult.venc) + ')</span>') + '</td><td>' + (c.prox ? mesLbl(c.prox.venc) + ' · ' + fmt(c.prox.prest) : '—') + '</td><td>' + fmt(c.jurMes) + '</td><td>' + fmt(c.prestCp) + '</td><td>' + fmt(c.prestLp) + '</td><td>' + fmt(c.jurCp) + '</td><td>' + fmt(c.jurLp) + '</td><td>' + fmt(r2(c.prestCp + c.prestLp - c.jurCp - c.jurLp)) + '</td></tr>').join('') +
+    '</tbody><tfoot><tr><td class="left">Total</td><td></td><td>' + P.C.reduce((a, c) => a + c.n, 0) + '</td><td></td><td>' + fmt(P.T.jurMes) + '</td><td>' + fmt(P.T.prestCp) + '</td><td>' + fmt(P.T.prestLp) + '</td><td>' + fmt(P.T.jurCp) + '</td><td>' + fmt(P.T.jurLp) + '</td><td>' + fmt(r2(P.T.prestCp + P.T.prestLp - P.T.jurCp - P.T.jurLp)) + '</td></tr>' +
+    '<tr><td class="left">Contabilidade</td><td></td><td></td><td></td><td>' + (BAL ? fmt(BAL[EMP.desp] ? r2((+BAL[EMP.desp].d || 0) - (+BAL[EMP.desp].c || 0)) : 0) : '—') + '</td><td>' + (BAL ? fmt(-sf(EMP.cp)) : '—') + '</td><td>' + (BAL ? fmt(-sf(EMP.lp)) : '—') + '</td><td>' + ctb(EMP.jurCp) + '</td><td>' + ctb(EMP.jurLp) + '</td><td>' + (BAL ? fmt(r2(-sf(EMP.cp) - sf(EMP.lp) - sf(EMP.jurCp) - sf(EMP.jurLp))) : '—') + '</td></tr></tfoot></table></div>';
+  if (!BAL) return h;
+  const L = X.lanc || [];
+  h += '<h3>Lançamentos sugeridos (tabela Price)</h3>' + (L.length ? '<div class="tscroll"><table><thead><tr><th class="left">O que é</th><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody>' +
+    L.map(o => '<tr><td class="wrap">' + esc(o.nome) + '</td><td class="left">' + esc(o.deb) + '<div class="muted small">' + esc(descConta(o.deb)) + '</div></td><td class="left">' + esc(o.cred) + '<div class="muted small">' + esc(descConta(o.cred)) + '</div></td><td>' + fmt(o.valor) + '</td><td class="wrap small">' + esc(o.hist) + '</td></tr>').join('') + '</tbody></table></div>'
+    : '<div class="note ok">Juros do mês, curto e longo prazo e juros a transcorrer batem com a tabela Price do Book.</div>');
+  // o que sobra depois dos lançamentos: total da dívida (prestações) e total dos juros a transcorrer
+  const dTot = r2(-sf(EMP.cp) - sf(EMP.lp) - (P.T.prestCp + P.T.prestLp));
+  const mov = BAL[EMP.desp] ? r2((+BAL[EMP.desp].d || 0) - (+BAL[EMP.desp].c || 0)) : 0, dJur = r2(sf(EMP.jurCp) + sf(EMP.jurLp) + (P.T.jurMes - mov) - (P.T.jurCp + P.T.jurLp));
+  if (Math.abs(dTot) > TOL) h += '<div class="note warn"><b>Total das prestações em aberto:</b> contábil ' + fmt(-sf(EMP.cp) - sf(EMP.lp)) + ' × tabela ' + fmt(P.T.prestCp + P.T.prestLp) + ' — diferença <b>' + fmt(dTot) + '</b>. ' + (dTot > 0 ? 'A contabilidade tem dívida a mais: confira se o pagamento das parcelas de ' + mesLbl(mes) + ' foi lançado pelo valor cheio da prestação (o financeiro costuma baixar só o principal; o juro da parcela também baixa o empréstimo).' : 'A contabilidade tem dívida a menos: confira pagamentos lançados em duplicidade ou contrato novo que não está na tabela do Book.') + ' Não entra nos lançamentos sugeridos.</div>';
+  if (Math.abs(dJur) > TOL) h += '<div class="note warn"><b>Total dos juros a transcorrer</b> (depois do ajuste dos juros do mês): contábil ' + fmt(r2(sf(EMP.jurCp) + sf(EMP.jurLp) + P.T.jurMes - mov)) + ' × tabela ' + fmt(P.T.jurCp + P.T.jurLp) + ' — diferença <b>' + fmt(dJur) + '</b>. Juros de meses anteriores lançados a mais ou a menos, ou contrato novo sem os juros a transcorrer.</div>';
+  return h;
+}
+function renderEmprestimos(){
+  const X = R.emprestimos; if (!X) return semRel('emprestimos') + priceH({ price: null });
+  const ctb = c => BAL ? fmt(sf(c)) : '—';
+  if (!X.rel) return '<div class="note info">Sem o relatório 1368 de ' + mesLbl(mes) + ': a conferência abaixo usa só a tabela Price do Book.</div>' + kpis(X.linhas) + tabela(X.linhas, 'e', 'Tabela Price') + priceH(X);
+  return origemRel(X.rel) + kpis(X.linhas, kpi('Total do relatório', fmt(-X.tot))) + tabela(X.linhas, 'e', 'Relatório / tabela Price') + priceH(X) +
+    '<h3>Curto e longo prazo no relatório 1368</h3><div class="tscroll"><table><thead><tr><th class="left">Prazo</th><th>Relatório (coluna Prazo CP_LP)</th><th>Contábil</th><th class="left">Conta</th></tr></thead><tbody>' +
     '<tr><td class="left">Curto prazo</td><td>' + fmt(-X.totCp) + '</td><td>' + ctb(EMP.cp) + '</td><td class="left">' + EMP.cp + '</td></tr><tr><td class="left">Longo prazo</td><td>' + fmt(-X.totLp) + '</td><td>' + ctb(EMP.lp) + '</td><td class="left">' + EMP.lp + '</td></tr></tbody></table></div>' +
-    '<div class="note info">A separação entre curto e longo prazo do relatório não é a da contabilidade (o Book mantém 12 parcelas fixas no curto prazo); por isso a conciliação é pelo total e a divisão fica só como informação. Juros a transcorrer (curto ' + ctb(EMP.jurCp) + ', longo ' + ctb(EMP.jurLp) + ') vêm da tabela Price do Book e não deste relatório.</div>' +
+    '<div class="note info">A separação entre curto e longo prazo do relatório não é a da contabilidade (o Book mantém 12 parcelas fixas no curto prazo): fica só como informação. Curto e longo prazo e juros a transcorrer são conferidos pela tabela Price do Book (acima).</div>' +
     '<h3>Por contrato</h3><div class="tscroll"><table><thead><tr><th class="left">Parceiro · nota</th><th>Parcelas</th><th>Curto prazo</th><th>Longo prazo</th><th>Juros</th><th>Total</th></tr></thead><tbody>' +
     X.contratos.map(c => '<tr><td class="wrap">' + esc(c.parc) + '</td><td>' + c.n + '</td><td>' + fmt(c.cp) + '</td><td>' + fmt(c.lp) + '</td><td>' + fmt(c.juro) + '</td><td>' + fmt(r2(c.cp + c.lp)) + '</td></tr>').join('') + '</tbody></table></div>';
 }
@@ -1217,9 +1303,11 @@ const PROC = {
       ['P4', 'Os códigos reduzidos vêm do balancete do Book da Datacom (coluna Reduzido da aba Balancete).']] },
   consorcios: { passo: 'Emitir o relatório <b>1367 - Parcelas Pagas Consórcios</b>.',
     regras: [['C1', 'Consórcios (1.2.1.01.02.00001) = soma do Vlr. Baixa das parcelas pagas até o fim do mês, menos o ajuste fixo do Book (R$ 9.620,00, editável na etapa 2).']] },
-  emprestimos: { passo: 'Emitir o relatório <b>1368 - Empréstimos a Pagar</b> com as parcelas em aberto no último dia do mês.',
+  emprestimos: { passo: 'Emitir o relatório <b>1368 - Empréstimos a Pagar</b> com as parcelas em aberto no último dia do mês. A <b>tabela Price</b> (aba Empréstimos do Book) é lida quando o Book de conciliação é importado e fica guardada: importe o Book de novo só quando entrar contrato novo.',
     regras: [['E1', 'Empréstimos (2.1.1.05.01.00008 + 2.2.1.02.01.00003) = −soma de Vlr. Desdob. + Vlr. Juro, conferidos pelo total. Se o total fechar, cada conta vai ao Book com o próprio saldo.'],
-      ['E2', 'A coluna Prazo CP_LP do relatório não segue a separação da contabilidade (12 parcelas fixas no curto prazo): fica só como informação. Juros a transcorrer vêm da tabela Price do Book.']] },
+      ['E2', 'A coluna Prazo CP_LP do relatório não segue a separação da contabilidade (12 parcelas fixas no curto prazo): fica só como informação. Juros a transcorrer vêm da tabela Price do Book.'],
+      ['E3', 'Tabela Price do Book (aba Empréstimos): na data-base, as parcelas que vencem depois do mês estão em aberto. Curto prazo (' + EMP.cp + ') = prestações das 12 seguintes; longo prazo (' + EMP.lp + ') = as demais; juros a transcorrer CP (' + EMP.jurCp + ') e LP (' + EMP.jurLp + ') = juros dessas mesmas parcelas.'],
+      ['E4', 'Juros do mês (' + EMP.desp + ', débitos − créditos) = juros das parcelas que vencem no mês. As diferenças viram lançamentos sugeridos: juros (despesa × juros a transcorrer CP), principal (CP × LP) e juros a transcorrer (CP × LP).']] },
   pdd: { passo: 'Atualizar a planilha <b>Empresas em PDD</b> (títulos em perda estimada, com a coluna Valor Líquido) até o fim do mês.',
     regras: [['D1', '( - ) PCLD (' + PDD.conta + ') = −soma do Valor Líquido dos títulos da planilha (o bloco de cima, até a linha de total), como a aba Controle PDD do Book.'],
       ['D2', 'Títulos incluídos no mês são os que têm no histórico “incluído em PDD dd/mm/aaaa” com data do mês; linhas abaixo da linha de total ficam fora da soma.']] },
