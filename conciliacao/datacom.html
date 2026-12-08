@@ -93,6 +93,18 @@ tbody tr:hover td{background:#fbf3e8}
 .pill.cinza{background:var(--aud-gray-100);color:var(--aud-gray-500)}
 .dbad{color:var(--aud-danger-text);font-weight:600}
 .dok{color:var(--aud-success);font-weight:600}
+/* provisões: grade mês a mês no modelo do painel de provisões da NHD */
+table.pv{font-size:.78rem}
+table.pv th,table.pv td{padding:4px 5px;text-align:right;white-space:nowrap}
+table.pv th:first-child,table.pv td:first-child{text-align:left;white-space:normal;min-width:170px}
+table.pv td:nth-child(2){text-align:left;color:var(--aud-gray-500);font-size:.72rem}
+table.pv .base{background:#FFF8E6}
+table.pv thead th.base{background:var(--aud-secondary);color:var(--aud-primary)}
+table.pv tr.grp td{background:#EEF2F8;font-weight:700;color:var(--aud-primary);text-align:left}
+table.pv tr.tot td{font-weight:700;border-top:1px solid #c5cbd3}
+table.pv tr.dif td{font-weight:600}
+table.pv tr.info td{color:var(--aud-gray-500)}
+table.pv td.wrap,table.pv th.wrap{white-space:normal;text-align:left;min-width:180px}
 .msg{padding:9px 13px;border-radius:var(--aud-radius);margin:8px 0;font-size:.88rem;background:#fff;border:1px solid #e1e4e8;border-left:5px solid var(--aud-primary)}
 .msg.err{border-left-color:var(--aud-danger);background:#FFF1F2;color:var(--aud-danger-text)}
 .msg.warn{border-left-color:var(--aud-warning);background:#FFF8E6}
@@ -179,11 +191,10 @@ const SECOES = {
   faturamento: { nome: 'Faturamento', fonte: 'Faturamento Sankhya', rels: ['recibos', 'nfse', 'cancel'] },   // contas de resultado: o Book confere o movimento do mês
   pdd: { nome: 'PDD', fonte: 'PDD', rels: ['pdd'] },
   viagem: { nome: 'Adiantamento de viagem', fonte: 'Adiantamento de viagem', rels: ['viagem'] },
-  prov13: { nome: 'Provisão de 13º', fonte: 'Provisão de 13º', rels: ['prov13'] },
-  provferias: { nome: 'Provisão de férias', fonte: 'Provisão de férias', rels: ['provfer'] },
+  provisoes: { nome: 'Provisões de férias e 13º', fonte: 'Provisões de férias e 13º', rels: ['prov13', 'provfer'] },
   folha: { nome: 'Folha de pagamento', fonte: 'Folha de pagamento', rels: ['folmes', 'foladto', 'fol13', 'folfer'] }
 };
-const SEC = (location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento|pdd|viagem|prov13|provferias|folha)\b/) || [])[1] || '';
+const SEC = ((location.search.match(/[?&]sec=(bancos|receber|pagar|consorcios|emprestimos|faturamento|pdd|viagem|provisoes|prov13|provferias|folha)\b/) || [])[1] || '').replace(/^prov(13|ferias)$/, 'provisoes');
 const FONTES = Object.values(SECOES).map(s => s.fonte).filter(Boolean);
 // relatórios do Sankhya: tipo, nome e como reconhecer pelo título da 1ª linha
 const RELS = [
@@ -797,6 +808,11 @@ function calcProv(sec){
   });
   return { linhas: L, rel, func: fun };
 }
+// as duas provisões (13º e férias) na mesma aba; as linhas por conta vão ao Book como suporte
+function calcProvisoes(){
+  const a = calcProv('prov13'), b = calcProv('provferias'); if (!a && !b) return null;
+  return { linhas: (a ? a.linhas : []).concat(b ? b.linhas : []), p13: a, pfe: b };
+}
 // Folha: contas a pagar e adiantamentos pelo saldo esperado (saldo anterior + débitos − créditos que a folha gera);
 // despesas e contas a pagar quitadas no mês pelo movimento (lado: +1 créditos, −1 débitos), como no Faturamento
 function calcFolha(){
@@ -858,7 +874,7 @@ function calcFolha(){
 }
 function calcular(){
   return { bancos: calcBancos(), receber: calcReceber(), pagar: calcPagar(), consorcios: calcConsorcios(), emprestimos: calcEmprestimos(), faturamento: calcFaturamento(), pdd: calcPdd(), viagem: calcViagem(),
-    prov13: calcProv('prov13'), provferias: calcProv('provferias'), folha: calcFolha() };
+    provisoes: calcProvisoes(), folha: calcFolha() };
 }
 /* #FIM:CALCULO */
 
@@ -1045,19 +1061,85 @@ function renderViagem(){
     Object.keys(porSt).sort().map(s => '<tr><td class="left">' + esc(s) + '</td><td>' + fmt(porSt[s]) + '</td></tr>').join('') + '</tbody></table></div>' +
     (X.rel.linhas.some(x => x.data && x.data < (+mes.slice(0, 4) - 1) + mes.slice(4)) ? '<div class="note">Há adiantamento com mais de um ano em aberto: ' + X.rel.linhas.filter(x => x.data && x.data < (+mes.slice(0, 4) - 1) + mes.slice(4)).map(x => '#' + esc(x.num) + ' ' + esc(x.parc) + ' (' + br(x.data) + ', ' + esc(x.status) + ', ' + fmt(x.saldo) + ')').join('; ') + '. Confira se ele está na contabilidade.</div>' : '');
 }
-function renderProv(sec){
-  const X = R[sec]; if (!X) return semRel(sec);
-  const tot = soma(X.rel.linhas, r => r.sf), dep = {};
-  X.func.forEach(f => { dep[f.dep] = r2((dep[f.dep] || 0) + f.sf); });
-  const B = c => BAL && BAL[c] ? BAL[c] : null;
-  let h = origemRel(X.rel) + kpis(X.linhas, kpi('Saldo atual do relatório', fmt(tot)) + kpi('Funcionários', new Set(X.func.map(f => f.func)).size)) + tabela(X.linhas, sec, 'Relatório');
-  h += '<h3>Movimento do mês</h3><div class="muted small" style="margin-bottom:6px">Saldo anterior e movimento do relatório (provisão do mês e baixas) contra o balancete: mostra se a diferença já vinha do mês anterior ou nasceu no mês.</div>' +
-    '<div class="tscroll"><table><thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Anterior · relatório</th><th>Anterior · contábil</th><th>Provisão + baixas · relatório</th><th>Créditos − débitos · contábil</th><th>Dif. anterior</th><th>Dif. movimento</th></tr></thead><tbody>' +
-    X.linhas.map(x => { const r = x.rr, b = B(x.contas[0]), saC = b ? r2(-(+b.sa || 0)) : NaN, mvC = b ? r2((+b.c || 0) - (+b.d || 0)) : NaN, mvR = r2(r.prov + r.bx);
-      return '<tr><td class="left">' + esc(x.contas[0] || '—') + '</td><td class="wrap">' + esc(r.desc) + '</td><td>' + fmt(r.sa) + '</td><td>' + fmt(saC) + '</td><td>' + fmt(mvR) + '</td><td>' + fmt(mvC) + '</td><td>' + difH(isNaN(saC) ? NaN : r2(saC - r.sa)) + '</td><td>' + difH(isNaN(mvC) ? NaN : r2(mvC - mvR)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
-  if (Object.keys(dep).length) h += '<h3>Por departamento</h3><div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Departamento</th><th>Saldo atual (todas as contas)</th></tr></thead><tbody>' +
-    Object.keys(dep).sort().map(d => '<tr><td class="left">' + esc(d) + '</td><td>' + fmt(dep[d]) + '</td></tr>').join('') + '</tbody></table></div>';
-  return h + '<div class="note info">“ver” mostra o saldo de cada funcionário na conta, com o saldo anterior, as baixas e a provisão do mês.</div>';
+// Provisões no modelo do painel de provisões da NHD: grade mês a mês (relatório × contábil), movimento do mês,
+// saldo por funcionário e variações mensais
+const PROV_G = [
+  { sec: 'prov13', tipo: 'prov13', nome: 'Provisão de 13º salário', itens: [['102', 'Provisão de 13º salário'], ['103', 'INSS s/ 13º salário'], ['104', 'FGTS s/ 13º salário']] },
+  { sec: 'provferias', tipo: 'provfer', nome: 'Provisão de férias', itens: [['99', 'Provisão de férias'], ['100', 'INSS s/ férias'], ['101', 'FGTS s/ férias']] }
+];
+let BALS = {};   // balancetes dos meses do ano com relatório de provisão (para a grade)
+async function carregarBalsProv(){
+  BALS = {}; if (!mes) return;
+  const y = mes.slice(0, 4);
+  for (let k = 1; k <= 12; k++){
+    const m = y + '-' + String(k).padStart(2, '0');
+    if (m === mes){ if (BAL) BALS[m] = BAL; continue; }
+    if (!relMes(m, 'prov13') && !relMes(m, 'provfer')) continue;
+    let b = null; try { if (window.HubDB) b = await comLimite(HubDB.getMeta('balancete:' + m), 3000); } catch(e){}
+    if (b && b.contas) BALS[m] = b.contas; else if (D.bal[m]) BALS[m] = D.bal[m].contas;
+  }
+}
+function contaProv(g, red){ const inv = {}; Object.keys(RED).forEach(c => { inv[cod(RED[c])] = c; }); return inv[red] || PROV[g.sec].contas[red] || ''; }
+const okP = v => !isNaN(v) && Math.abs(v) <= TOL;
+function renderProvisoes(){
+  if (!R.provisoes) return semRel('provisoes');
+  const y = mes.slice(0, 4), MM = Array.from({ length: 12 }, (_, k) => y + '-' + String(k + 1).padStart(2, '0'));
+  const relV = (m, g, red) => { const r = relMes(m, g.tipo); if (!r) return NaN; const x = r.linhas.find(l => l.red === red); return x ? x.sf : NaN; };
+  const ctbV = (m, c) => BALS[m] && c ? (BALS[m][c] ? r2(-(+BALS[m][c].sf || 0)) : 0) : NaN;
+  const tot = (m, g) => { const v = g.itens.map(([red]) => relV(m, g, red)); return v.every(isNaN) ? NaN : r2(v.reduce((a, x) => a + (isNaN(x) ? 0 : x), 0)); };
+  const ctbT = (m, g) => { const v = g.itens.map(([red]) => ctbV(m, contaProv(g, red))); return v.some(isNaN) ? NaN : r2(v.reduce((a, x) => a + x, 0)); };
+  const cl = m => m === mes ? 'base' : '';
+  const th = '<tr><th class="wrap">Provisão</th><th>Conta</th>' + MM.map(m => '<th class="' + cl(m) + '">' + MESES[+m.slice(5) - 1] + '/' + m.slice(2, 4) + '</th>').join('') + '</tr>';
+  let grade = '', vari = '', mov = '', func = '', nOk = 0, nDiv = 0; const kp = [];
+  PROV_G.forEach(g => {
+    const rel = relMes(mes, g.tipo);
+    // grade mês a mês
+    grade += '<tr class="grp"><td colspan="' + (MM.length + 2) + '">' + esc(g.nome) + '</td></tr>';
+    g.itens.forEach(([red, nome]) => { grade += '<tr><td class="wrap">' + esc(nome) + ' <span class="muted small">(red. ' + red + ')</span></td><td>' + esc(contaProv(g, red)) + '</td>' + MM.map(m => { const v = relV(m, g, red); return '<td class="' + cl(m) + '">' + (isNaN(v) ? '' : fmt(v)) + '</td>'; }).join('') + '</tr>'; });
+    grade += '<tr class="tot"><td>Total relatório da folha</td><td></td>' + MM.map(m => { const v = tot(m, g); return '<td class="' + cl(m) + '">' + (isNaN(v) ? '' : fmt(v)) + '</td>'; }).join('') + '</tr>';
+    grade += '<tr><td>Saldo contábil</td><td></td>' + MM.map(m => { const v = ctbT(m, g); return '<td class="' + cl(m) + '">' + (isNaN(v) ? '' : fmt(v)) + '</td>'; }).join('') + '</tr>';
+    grade += '<tr class="dif"><td>Diferença</td><td></td>' + MM.map(m => { const t = tot(m, g), c = ctbT(m, g);
+      if (isNaN(t) && isNaN(c)) return '<td class="' + cl(m) + '"></td>';
+      if (isNaN(t)) return '<td class="' + cl(m) + '">' + (m === mes ? '<span class="pill warn">sem relatório</span>' : '') + '</td>';
+      if (isNaN(c)) return '<td class="' + cl(m) + '"><span class="pill cinza">sem balancete</span></td>';
+      const dd = r2(c - t); if (m === mes) (okP(dd) ? nOk++ : nDiv++);
+      return '<td class="' + cl(m) + ' ' + (okP(dd) ? 'dok' : 'dbad') + '">' + (okP(dd) ? 'OK' : fmt(dd)) + '</td>'; }).join('') + '</tr>';
+    // variações mensais
+    const ant = m => { const yy = +m.slice(0, 4), mm = +m.slice(5); return mm === 1 ? (yy - 1) + '-12' : yy + '-' + String(mm - 1).padStart(2, '0'); };
+    const varr = (f, nome, cls) => '<tr class="' + (cls || '') + '"><td class="wrap">' + esc(nome) + '</td><td></td>' + MM.map(m => { const a = f(m), b = f(ant(m)); return '<td class="' + cl(m) + '">' + (isNaN(a) || isNaN(b) ? '' : fmt(r2(a - b))) + '</td>'; }).join('') + '</tr>';
+    vari += '<tr class="grp"><td colspan="' + (MM.length + 2) + '">' + esc(g.nome) + '</td></tr>';
+    g.itens.forEach(([red, nome]) => { vari += varr(m => relV(m, g, red), nome); });
+    vari += varr(m => tot(m, g), 'Total relatório da folha', 'tot') + varr(m => ctbT(m, g), 'Variação contábil');
+    // movimento do mês: relatório (saldo anterior, provisão + baixas, saldo atual) × balancete, conta a conta
+    mov += '<tr class="grp"><td colspan="5">' + esc(g.nome) + (rel ? ' · “' + esc(rel.arq) + '”' : '') + '</td></tr>';
+    if (!rel){ mov += '<tr><td colspan="5" class="muted small">Importe o relatório ' + esc(NOME_REL[g.tipo]) + ' de ' + mesLbl(mes) + '.</td></tr>'; }
+    else {
+      const L = (it, a, b, obs, cls) => { const dd = isNaN(a) || isNaN(b) ? NaN : r2(b - a); const inf = cls === 'info'; return '<tr class="' + (cls || '') + '"><td class="wrap">' + it + '</td><td>' + fmt(a) + '</td><td>' + fmt(b) + '</td><td class="' + (isNaN(dd) || inf ? '' : okP(dd) ? 'dok' : 'dbad') + '">' + (isNaN(dd) || inf ? '' : okP(dd) ? 'OK' : fmt(dd)) + '</td><td class="wrap muted small">' + (obs || '') + '</td></tr>'; };
+      const B = red => { const c = contaProv(g, red); return BAL && BAL[c] ? BAL[c] : null; };
+      const rr = red => rel.linhas.find(l => l.red === red) || {};
+      const sum = f => r2(g.itens.reduce((a, [red]) => a + (+f(red) || 0), 0));
+      mov += L('Saldo anterior', sum(red => rr(red).sa), BAL ? sum(red => B(red) ? -(+B(red).sa || 0) : 0) : NaN, 'Se houver diferença aqui, ela já vinha do mês anterior.');
+      g.itens.forEach(([red, nome]) => mov += L('Movimento do mês · ' + esc(nome), r2((rr(red).prov || 0) + (rr(red).bx || 0)), BAL ? (B(red) ? r2((+B(red).c || 0) - (+B(red).d || 0)) : 0) : NaN, 'Relatório: provisão do mês + baixas. Contábil: créditos − débitos.'));
+      mov += L('Baixas do mês (pagos)', sum(red => -(rr(red).bx || 0)), BAL ? sum(red => B(red) ? +B(red).d || 0 : 0) : NaN, 'Contábil: débitos das contas (baixas e estornos de provisão), só como informação.', 'info');
+      g.itens.forEach(([red, nome]) => mov += L('Saldo final · ' + esc(nome), rr(red).sf, BAL ? (B(red) ? r2(-(+B(red).sf || 0)) : 0) : NaN, esc(contaProv(g, red))));
+      mov += L('Total do saldo final', sum(red => rr(red).sf), BAL ? sum(red => B(red) ? -(+B(red).sf || 0) : 0) : NaN, '', 'tot');
+    }
+    // saldo de cada funcionário
+    const F = rel && rel.extra && rel.extra.func || [], porF = {};
+    F.forEach(f => { const o = porF[f.func] = porF[f.func] || { func: f.func, nome: f.nome, dep: f.dep, adm: f.adm, v: {} }; o.v[f.red] = f; });
+    const FL = Object.values(porF).sort((a, b) => a.nome.localeCompare(b.nome));
+    if (FL.length) func += '<h3 style="margin-top:6px">' + esc(g.nome) + ' · ' + FL.length + ' funcionário(s)</h3><div class="tscroll" style="max-height:360px"><table class="pv"><thead><tr><th class="wrap">Funcionário</th><th>Departamento</th><th>Admissão</th>' + g.itens.map(([, n]) => '<th>' + esc(n) + '</th>').join('') + '<th>Total</th></tr></thead><tbody>' +
+      FL.map(o => '<tr><td class="wrap">' + esc(o.func + ' - ' + o.nome) + '</td><td>' + esc(o.dep) + '</td><td>' + br(o.adm) + '</td>' + g.itens.map(([red]) => '<td>' + (o.v[red] ? fmt(o.v[red].sf) : '') + '</td>').join('') + '<td><b>' + fmt(r2(g.itens.reduce((a, [red]) => a + (o.v[red] ? o.v[red].sf : 0), 0))) + '</b></td></tr>').join('') +
+      '</tbody><tfoot><tr><td class="left" colspan="3">Total</td>' + g.itens.map(([red]) => '<td>' + fmt(soma(F.filter(f => f.red === red), f => f.sf)) + '</td>').join('') + '<td>' + fmt(soma(F, f => f.sf)) + '</td></tr></tfoot></table></div>';
+    kp.push([g.nome + ' em ' + mesLbl(mes), rel ? fmt(tot(mes, g)) + ' · contábil ' + fmt(ctbT(mes, g)) : 'sem relatório']);
+  });
+  kp.push(['Conferência na data-base', nOk + ' OK · ' + nDiv + ' com diferença']);
+  return '<div class="kpis">' + kp.map(([t, v]) => kpi(t, v)).join('') + '</div>' +
+    '<div class="muted small" style="margin-bottom:6px">Saldo atual do relatório de provisão (Pessoal W, Resumo por Empresas) mês a mês contra o saldo das contas no balancete; a coluna destacada é ' + mesLbl(mes) + ', enviada ao Book.</div>' +
+    '<div class="tscroll"><table class="pv"><thead>' + th + '</thead><tbody>' + grade + '</tbody></table></div>' +
+    '<h3>Movimento do mês: relatório da folha × contábil · ' + mesLbl(mes) + '</h3><div class="tscroll" style="max-height:none"><table class="pv"><thead><tr><th class="wrap">Item</th><th>Relatório da folha</th><th>Contábil</th><th>Diferença</th><th class="wrap">Observação</th></tr></thead><tbody>' + mov + '</tbody></table></div>' +
+    '<h3>Saldo por funcionário · ' + mesLbl(mes) + '</h3>' + (func || '<div class="muted small">Sem as linhas por funcionário no relatório.</div>') +
+    '<h3>Variações mensais</h3><div class="tscroll"><table class="pv"><thead>' + th + '</thead><tbody>' + vari + '</tbody></table></div>';
 }
 function renderFolha(){
   const X = R.folha; if (!X) return semRel('folha');
@@ -1074,7 +1156,7 @@ function renderFolha(){
   return h + '<div class="note info">Despesas e contas quitadas no mês são conferidas pelo movimento (débitos ou créditos do balancete); contas a pagar e adiantamentos pelo saldo final (anterior + débitos − créditos que a folha gera). “ver” mostra os eventos da folha usados.</div>';
 }
 const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPagar, consorcios: renderConsorcios, emprestimos: renderEmprestimos, faturamento: renderFaturamento, pdd: renderPdd, viagem: renderViagem,
-  prov13: () => renderProv('prov13'), provferias: () => renderProv('provferias'), folha: renderFolha };
+  provisoes: renderProvisoes, folha: renderFolha };
 function renderStatusRel(){
   const M = D.meses[mes] || {};
   $('relStatus').innerHTML = '<div class="tscroll" style="max-height:none"><table><thead><tr><th class="left">Relatório</th><th class="left">Arquivo</th><th class="left">Emissão</th><th>Linhas</th><th class="left">Aba</th></tr></thead><tbody>' +
@@ -1099,6 +1181,7 @@ function trocarMes(m){ mes = m; if (window.publicarMesHub) publicarMesHub(m); at
 async function atualizar(){
   montarMeses();
   await carregarBal(mes);
+  if (!SEC || SEC === 'provisoes') await carregarBalsProv();
   const emp = window.HubEmpresa && HubEmpresa.info ? HubEmpresa.info.nome : '';
   $('hdSub').textContent = (emp ? emp + ' · ' : '') + 'relatórios do Sankhya contra o balancete de ' + mesLbl(mes);
   $('stBal').innerHTML = BAL ? 'Balancete: ' + esc(BAL_ORIGEM) : '<span class="dbad">Sem balancete de ' + mesLbl(mes) + ': importe-o no Book de conciliação do Hub (ou o Book da Datacom aqui).</span>';
@@ -1142,11 +1225,9 @@ const PROC = {
       ['D2', 'Títulos incluídos no mês são os que têm no histórico “incluído em PDD dd/mm/aaaa” com data do mês; linhas abaixo da linha de total ficam fora da soma.']] },
   viagem: { passo: 'Exportar da <b>Expresso</b> os adiantamentos em aberto no último dia do mês (adiantamentos-exportados.xlsx).',
     regras: [['V1', 'Adiantamento de viagem (' + VIAGEM.conta + ') = soma do Saldo Remanescente dos adiantamentos exportados, como a aba Adto de Viagem - Saldo Expresso do Book.']] },
-  prov13: { passo: 'Emitir no Pessoal W o relatório <b>Provisões de 13º</b> do mês (PDF, com o Resumo por Empresas).',
-    regras: [['PT1', 'Cada linha do Resumo por Empresas (contas 102 provisão, 103 INSS e 104 FGTS) vai para a conta do balancete com o mesmo código reduzido; saldo esperado = −Sdo. Atual.'],
-      ['PT2', 'A tabela de movimento compara o saldo anterior e a provisão + baixas do relatório com o saldo anterior e créditos − débitos do balancete, para mostrar se a diferença já vinha do mês anterior.']] },
-  provferias: { passo: 'Emitir no Pessoal W o relatório <b>Provisões de Férias</b> do mês (PDF, com o Resumo por Empresas).',
-    regras: [['PF1', 'Cada linha do Resumo por Empresas (contas 99 provisão, 100 INSS e 101 FGTS) vai para a conta do balancete com o mesmo código reduzido; saldo esperado = −Sdo. Atual.']] },
+  provisoes: { passo: 'Emitir no Pessoal W os relatórios <b>Provisões de 13º</b> e <b>Provisões de Férias</b> do mês (PDF, com o Resumo por Empresas).',
+    regras: [['PT1', 'Cada linha do Resumo por Empresas vai para a conta do balancete com o mesmo código reduzido (13º: 102 provisão, 103 INSS, 104 FGTS; férias: 99, 100, 101). Grade mês a mês como o painel de provisões da NHD: total do relatório (Sdo. Atual) × saldo contábil das três contas.'],
+      ['PT2', 'Movimento do mês: saldo anterior, provisão + baixas e saldo final de cada conta, relatório × balancete, para mostrar se a diferença já vinha do mês anterior. Cada conta vai ao Book com o próprio Sdo. Atual.']] },
   folha: { passo: 'Emitir no Pessoal W, em PDF: <b>Resumo Folha - Mês</b>, <b>Resumo Folha - Adiantamentos</b>, <b>Folha 13º</b> (quando houver) e <b>Resumo Folha - Férias</b> (quando houver).',
     regras: [['FO1', 'Despesas pelo débito do mês: salários e ordenados = proventos de salário (sem pró-labore, férias e abono); pró-labore = evento de pró-labore; INSS s/ pró-labore = 20% da base; INSS empresa = parte empresa da GPS − INSS do pró-labore + RAT + terceiros; FGTS = guia (remuneração s/ 13º).'],
       ['FO2', 'Salários a pagar = −(líquido da folha − líquido do pró-labore); FGTS a recolher = −(guia da folha + guia do 13º); pró-labore a pagar e 13º a pagar pelos créditos do mês.'],
