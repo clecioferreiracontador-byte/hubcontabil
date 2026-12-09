@@ -19,6 +19,10 @@ var ANX_MAX=8*1024*1024,ANX_QTD=6;
 var CLIPE='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.1-8.1a3.4 3.4 0 0 1 4.8 4.8l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 var DOC='<svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 1.8h5.2L12.5 5v9.2H4z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 1.8V5.2h3.4" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
 function tamTxt(n){n=+n||0;return n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';}
+// quem escreveu: nome do cadastro de acessos (sem nome, o começo do e-mail); "Você" quando é quem está logado
+function eu(m){return !!(m&&m.email&&window.HubAuth&&String(HubAuth.email||'').toLowerCase()===String(m.email).toLowerCase());}
+function nomeDe(m){var n=String(m.nome||'').replace(/\s*\(.*\)\s*$/,'').trim()||String(m.email||'').split('@')[0];var p=n.split(/\s+/);return p.length>2?p[0]+' '+p[p.length-1]:n;}
+function quem(m){return eu(m)?'Você':nomeDe(m);}
 function ehImg(t){return /^image\/(png|jpe?g|gif|webp|bmp)$/i.test(t||'');}
 function adm(){return !!window.IS_ADMIN;}
 function hora(iso){if(!iso)return '';var d=new Date(iso),h=new Date();var mesmoDia=d.toDateString()===h.toDateString();
@@ -68,12 +72,17 @@ function topo(titulo,sub,voltar,extra){
     '<button type="button" class="fc-ic" onclick="FaleConosco.fechar()" aria-label="Fechar">✕</button></div>';
 }
 function bolhas(lista,ladoMeu){
-  var h='',dia='';
+  var h='',dia='',ant='';
   lista.forEach(function(m){
     var d=m.enviadaEm?new Date(m.enviadaEm).toLocaleDateString('pt-BR'):'';
-    if(d&&d!==dia){dia=d;h+='<div class="fc-dia">'+(d===new Date().toLocaleDateString('pt-BR')?'Hoje':d)+'</div>';}
+    if(d&&d!==dia){dia=d;ant='';h+='<div class="fc-dia">'+(d===new Date().toLocaleDateString('pt-BR')?'Hoje':d)+'</div>';}
     var meu=m.de===ladoMeu;
-    h+='<div class="fc-b '+(meu?'eu':'ele')+(m.chamado?' ch':'')+'" data-id="'+esc(m.id)+'">'+(!meu&&m.de==='audicon'?'<i>Audicon'+(m.nome?' · '+esc(m.nome.split(' ')[0]):'')+'</i>':'')+
+    // rótulo: respostas da Audicon sempre com o nome de quem respondeu (para o admin, "Você" quando foi ele);
+    // para o admin, também o nome do cliente; a própria mensagem do cliente fica sem rótulo
+    var k=m.de+'|'+String(m.email||'').toLowerCase(),rot='';
+    if(k!==ant||m.chamado){rot=m.de==='audicon'?(eu(m)?'Você · '+esc(nomeDe(m)):esc(nomeDe(m)))+(/audicon/i.test(nomeDe(m))?'':' <em>Audicon</em>'):(modoAdm?esc(nomeDe(m)):'');}
+    ant=k;
+    h+='<div class="fc-b '+(meu?'eu':'ele')+(m.chamado?' ch':'')+'" data-id="'+esc(m.id)+'">'+(rot?'<i class="fc-quem">'+rot+'</i>':'')+
       chamadoHtml(m)+anexosHtml(m)+(m.texto?'<div>'+esc(m.texto).replace(/\n/g,'<br>')+'</div>':'')+'<s>'+hora(m.enviadaEm)+(meu&&m.de==='cliente'&&!modoAdm?(m.lida?' · lida':''):'')+'</s></div>';
   });
   return h;
@@ -83,8 +92,8 @@ function chamadoHtml(m){
   if(!m.chamado)return '';
   var st=ST_CH[m.chamado]?m.chamado:'pendente';
   var bts=modoAdm?'<span class="fc-chb">'+Object.keys(ST_CH).filter(function(k){return k!==st;}).map(function(k){
-    return '<button type="button" onclick="FaleConosco.status(\''+esc(m.id)+'\',\''+k+'\')">'+(k==='resolvido'?'Marcar resolvido':k==='andamento'?'Em andamento':(st==='resolvido'?'Reabrir':'Voltar a pendente'))+'</button>';}).join('')+'</span>':'';
-  return '<div class="fc-ch"><span class="fc-st st-'+st+'">'+TICKET+'Chamado · '+ST_CH[st]+'</span>'+(m.chamadoEm&&st!=='pendente'?'<s>'+hora(m.chamadoEm)+'</s>':'')+bts+'</div>';
+    return '<button type="button"'+(k==='resolvido'?' class="ok"':'')+' onclick="FaleConosco.status(\''+esc(m.id)+'\',\''+k+'\')">'+(k==='resolvido'?'Marcar resolvido':k==='andamento'?'Em andamento':(st==='resolvido'?'Reabrir':'Voltar a pendente'))+'</button>';}).join('')+'</span>':'';
+  return '<div class="fc-ch"><span class="fc-st st-'+st+'">'+TICKET+'Chamado · '+ST_CH[st]+'</span>'+(m.chamadoEm&&st!=='pendente'?'<s>'+(m.chamadoPor?'por '+esc(eu({email:m.chamadoPorEmail})?'você':m.chamadoPor.split(/\s+/)[0])+' · ':'')+hora(m.chamadoEm)+'</s>':'')+bts+'</div>';
 }
 function botaoChamados(conv){
   var n=abertos(conv).length;
@@ -98,7 +107,7 @@ function listaChamados(){
     var st=ST_CH[m.chamado]?m.chamado:'pendente',txt=m.texto||(m.anexos&&m.anexos.length?'Anexo: '+m.anexos.map(function(a){return a.nome;}).join(', '):'');
     return '<div class="fc-chi"><button type="button" class="fc-chl" onclick="FaleConosco.irChamado(\''+esc(m.id)+'\')">'+
       '<span class="fc-st st-'+st+'">'+ST_CH[st]+'</span><b>'+esc(txt.slice(0,110))+'</b>'+
-      '<span>'+(modoAdm?esc((m.nome||m.conversa)+(m.empresa?' · '+m.empresa:''))+' · ':'')+'aberto '+hora(m.enviadaEm)+(m.chamadoEm&&st!=='pendente'?' · '+ST_CH[st].toLowerCase()+' '+hora(m.chamadoEm):'')+'</span></button>'+
+      '<span>'+(modoAdm?esc((m.nome||m.conversa)+(m.empresa?' · '+m.empresa:''))+' · ':'')+'aberto '+hora(m.enviadaEm)+(m.chamadoEm&&st!=='pendente'?' · '+ST_CH[st].toLowerCase()+(m.chamadoPor?' por '+esc(eu({email:m.chamadoPorEmail})?'você':m.chamadoPor.split(/\s+/)[0]):'')+' '+hora(m.chamadoEm):'')+'</span></button>'+
       (modoAdm?chamadoHtml(m).replace('<div class="fc-ch">','<div class="fc-ch so-bt">'):'')+'</div>';
   }).join('');
 }
@@ -143,18 +152,19 @@ function desenhar(atualizacao){
       '<div class="fc-corpo fc-lista" id="fcCorpo">'+(L.length?L.map(function(c){
         return '<button type="button" class="fc-conv'+(c.n?' nova':'')+'" onclick="FaleConosco.abrirConversa(this.getAttribute(\'data-c\'))" data-c="'+esc(c.c)+'">'+
           '<span class="fc-av" aria-hidden="true">'+esc((c.nome||c.c).charAt(0).toUpperCase())+'</span><span class="fc-ci"><b>'+esc(c.nome||c.c)+'</b><span>'+esc(c.empresa?c.empresa+' · ':'')+esc(c.c)+'</span>'+
-          '<em>'+(c.ult.de==='audicon'?'Você: ':'')+esc((c.ult.texto||(c.ult.anexos&&c.ult.anexos.length?'Anexo: '+c.ult.anexos.map(function(a){return a.nome;}).join(', '):'')).slice(0,70))+'</em></span><span class="fc-cr"><s>'+hora(c.ult.enviadaEm)+'</s>'+(c.n?'<span class="fc-n">'+c.n+'</span>':'')+(abertos(c.c).length?'<span class="fc-st st-pendente" title="Chamados em aberto">'+abertos(c.c).length+' chamado'+(abertos(c.c).length>1?'s':'')+'</span>':'')+'</span></button>';}).join('')
+          '<em>'+(c.ult.de==='audicon'?esc(quem(c.ult))+': ':'')+esc((c.ult.texto||(c.ult.anexos&&c.ult.anexos.length?'Anexo: '+c.ult.anexos.map(function(a){return a.nome;}).join(', '):'')).slice(0,70))+'</em></span><span class="fc-cr"><s>'+hora(c.ult.enviadaEm)+'</s>'+(c.n?'<span class="fc-n">'+c.n+'</span>':'')+(abertos(c.c).length?'<span class="fc-st st-pendente" title="Chamados em aberto">'+abertos(c.c).length+' chamado'+(abertos(c.c).length>1?'s':'')+'</span>':'')+'</span></button>';}).join('')
         :'<div class="fc-aviso">Nenhuma conversa ainda. Quando um cliente escrever pelo “?”, a conversa aparece aqui.</div>')+'</div>';
     return;
   }
   var lista=modoAdm?MSGS.filter(function(m){return m.conversa===ABERTA;}):MSGS;
   var titulo,sub,extra='';
-  if(modoAdm){var cl=lista.filter(function(m){return m.de==='cliente';}).pop()||{};titulo=cl.nome||ABERTA;sub=(cl.empresa?cl.empresa+' · ':'')+ABERTA;
+  var resp=[];lista.filter(function(m){return m.de==='audicon';}).reverse().forEach(function(m){var n=quem(m);if(resp.indexOf(n)<0)resp.push(n);});
+  if(modoAdm){var cl=lista.filter(function(m){return m.de==='cliente';}).pop()||{};titulo=cl.nome||ABERTA;sub=(cl.empresa?cl.empresa+' · ':'')+ABERTA+(resp.length?' · atendido por '+resp.slice(0,3).join(', '):'');
     extra=botaoChamados(ABERTA)+'<button type="button" class="fc-ic" onclick="FaleConosco.apagar()" title="Apagar esta conversa" aria-label="Apagar esta conversa"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';}
-  else{titulo='Fale conosco';sub='Equipe Audicon · respondemos por aqui';extra=botaoChamados();
+  else{titulo='Fale conosco';sub=resp.length?'Atendimento: '+resp.slice(0,3).join(', ')+' · Audicon':'Equipe Audicon · respondemos por aqui';extra=botaoChamados();
     if(VER==='chamados'){p.innerHTML=topo('Meus chamados',abertos().length+' em aberto · '+chamados().length+' no total',false,extra)+'<div class="fc-corpo fc-lista" id="fcCorpo">'+listaChamados()+'</div>';return;}}
   var boas=modoAdm?'':'<div class="fc-b ele"><i>Audicon</i><div>Olá! Mande aqui a sua dúvida, sugestão ou algo que não está certo no Hub. A equipe da Audicon responde nesta conversa. Para uma demanda (ex.: atualizar uma tela), toque no ícone de chamado ao lado do clipe: ela fica pendente até ser resolvida.</div></div>';
-  p.innerHTML=topo(titulo,sub,modoAdm,extra)+'<div class="fc-corpo" id="fcCorpo">'+boas+bolhas(lista,modoAdm?'audicon':'cliente')+'</div>'+rodape(modoAdm?'Responder…':(CHAMADO?'Descreva a demanda…':'Escreva sua mensagem…'));
+  p.innerHTML=topo(titulo,sub,modoAdm,extra)+'<div class="fc-corpo" id="fcCorpo">'+boas+bolhas(lista,modoAdm?'audicon':'cliente')+'</div>'+rodape(modoAdm?'Responder como '+(nomeDe({nome:HubAuth.nome,email:HubAuth.email}))+'…':(CHAMADO?'Descreva a demanda…':'Escreva sua mensagem…'));
   var t=$('fcTexto');if(t){t.value=rascunho;altura(t);if(foco||!atualizacao)t.focus();}
   var c=$('fcCorpo');if(c&&(noFim||!atualizacao))c.scrollTop=c.scrollHeight;
   // marca como lidas as mensagens do outro lado que estão na tela
@@ -184,7 +194,7 @@ async function enviar(){
 }
 /* ---------- chamados ---------- */
 function atualizarToggle(){var b=$('fcCh'),i=$('fcChInfo'),t=$('fcTexto');if(b){b.classList.toggle('on',CHAMADO);b.setAttribute('aria-pressed',String(CHAMADO));}
-  if(i)i.hidden=!CHAMADO;if(t)t.placeholder=CHAMADO?'Descreva a demanda…':(modoAdm?'Responder…':'Escreva sua mensagem…');}
+  if(i)i.hidden=!CHAMADO;if(t)t.placeholder=CHAMADO?'Descreva a demanda…':(modoAdm?'Responder como '+nomeDe({nome:HubAuth.nome,email:HubAuth.email})+'…':'Escreva sua mensagem…');}
 function alternarChamado(){CHAMADO=!CHAMADO;atualizarToggle();var t=$('fcTexto');if(t)t.focus();}
 function verChamados(){VER=VER==='chamados'?'':'chamados';if(VER)ABERTA=modoAdm?null:ABERTA;desenhar(false);}
 function irChamado(id){var m=MSGS.filter(function(x){return x.id===id;})[0];if(!m)return;VER='';if(modoAdm)ABERTA=m.conversa;desenhar(false);

@@ -208,7 +208,7 @@ async function removerAcesso(email){
 const ehAdm = () => !!(ACESSO && ACESSO.papel === 'admin');
 function normMsg(id, x){ return { id, conversa: x.conversa || x.email || '', de: x.de || 'cliente', email: x.email || '', nome: x.nome || '', empresa: x.empresa || '',
   pagina: x.pagina || '', assunto: x.assunto || '', texto: x.texto || '', enviadaEm: x.enviadaEm || '', lida: !!x.lida,
-  anexos: Array.isArray(x.anexos) ? x.anexos : [], chamado: x.chamado || '', chamadoEm: x.chamadoEm || '' }; }
+  anexos: Array.isArray(x.anexos) ? x.anexos : [], chamado: x.chamado || '', chamadoEm: x.chamadoEm || '', chamadoPor: x.chamadoPor || '', chamadoPorEmail: x.chamadoPorEmail || '' }; }
 /* Anexos do bate-papo (prints, imagens, PDFs, planilhas): coleção "anexos", o arquivo em base64 (data URL) dividido em
    partes de até ANX_PARTE caracteres (documento do Firestore tem limite de 1 MB): "<id>", "<id>-1", "<id>-2"...
    Cada parte leva a conversa, para as regras deixarem o cliente ler só os anexos da conversa dele.
@@ -255,7 +255,7 @@ async function marcarLidas(ids){ for (const id of ids || []) await setDoc(doc(db
 async function statusChamado(id, st){
   if (!ehAdm()) throw new Error('só o administrador');
   if (['pendente', 'andamento', 'resolvido'].indexOf(st) < 0) throw new Error('status inválido');
-  await setDoc(doc(db, 'mensagens', id), { chamado: st, chamadoEm: new Date().toISOString(), chamadoPor: String(ACESSO.nome || emailDe(USER)).slice(0, 120) }, { merge: true });
+  await setDoc(doc(db, 'mensagens', id), { chamado: st, chamadoEm: new Date().toISOString(), chamadoPor: String(ACESSO.nome || emailDe(USER)).slice(0, 120), chamadoPorEmail: emailDe(USER) }, { merge: true });
 }
 async function apagarConversa(conversa){
   if (!ehAdm()) throw new Error('só o administrador');
@@ -334,7 +334,7 @@ if (DEMO){
       l.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), conversa: audicon ? m.conversa : emailDe(USER), de: audicon ? 'audicon' : 'cliente', email: emailDe(USER), nome: (ACESSO && ACESSO.nome) || '',
         empresa: m.empresa || '', pagina: m.pagina || '', texto, enviadaEm: new Date().toISOString(), lida: false, anexos, chamado: m.chamado ? 'pendente' : '' });
       dGrava('msgs', l); DEMO_OUV.forEach(f => f()); },
-    statusChamado: async (id, st) => { soAdmin(); dGrava('msgs', dLer('msgs', []).map(x => x.id === id ? Object.assign(x, { chamado: st, chamadoEm: new Date().toISOString() }) : x)); DEMO_OUV.forEach(f => f()); },
+    statusChamado: async (id, st) => { soAdmin(); dGrava('msgs', dLer('msgs', []).map(x => x.id === id ? Object.assign(x, { chamado: st, chamadoEm: new Date().toISOString(), chamadoPor: (ACESSO && ACESSO.nome) || '', chamadoPorEmail: emailDe(USER) }) : x)); DEMO_OUV.forEach(f => f()); },
     lerAnexo: async id => { if (!DEMO_ANX[id]) throw new Error('na demonstração o anexo fica só até recarregar a página'); return DEMO_ANX[id]; },
     marcarLidas: async ids => { dGrava('msgs', dLer('msgs', []).map(x => ids.indexOf(x.id) >= 0 ? Object.assign(x, { lida: true }) : x)); DEMO_OUV.forEach(f => f()); },
     apagarConversa: async c => { soAdmin(); dGrava('msgs', dLer('msgs', []).filter(x => x.conversa !== c)); DEMO_OUV.forEach(f => f()); },
