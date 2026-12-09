@@ -2798,7 +2798,7 @@ function registrarDreExtra(lista){
 // Nome da conta no padrão da DRE: iniciais maiúsculas, conectivos em minúsculas e
 // siglas curtas (PI/PP, GGF, MOD...) em maiúsculas.
 var ROT_MIN=['de','da','do','das','dos','e','em','a','o','as','os','para','por','com','sem','na','no','nas','nos'];
-var ROT_SIGLA=['pi','pp','ggf','mod','moi','icms','ipi','pis','cofins','iss','inss','fgts','irpj','csll','st','difal','epi','epis','ti','pat'];
+var ROT_SIGLA=['pi','pp','plr','vr','va','vt','ggf','mod','moi','icms','ipi','pis','cofins','iss','inss','fgts','irpj','csll','st','difal','epi','epis','ti','pat'];
 function rotuloConta(n,code){
   n=(n||code).toLowerCase().replace(/\s+/g,' ').trim();
   var i=0;
@@ -2849,6 +2849,54 @@ function incluirContasNovas(codeMap){
     });
   });
   return {novas:novas,comp:comp};
+}
+// Conta nova numa linha da DRE sem subdivisões (ex.: "Folha de Pagamento", que soma todo o grupo 3.2.01.1): a linha
+// se abre sozinha em todas as contas dela, com os meses anteriores preenchidos, para a conta nova aparecer separada.
+// "Nova" = conta de resultado com movimento no mês que não teve movimento em nenhum outro mês do ano no Book (HubDB
+// 'balancete:aaaa-mm'). Sem outro mês no Book (primeira importação) nada é aberto. Linhas já abertas continuam com
+// incluirContasNovas (a conta nova vira mais uma filha).
+async function abrirLinhasContaNova(mIdx,codeMap){
+  if(!window.HubDB)return [];
+  var folha=function(cm,c){return !Object.keys(cm).some(function(o){return o!==c&&o.indexOf(c+'.')===0;});};
+  var movDe=function(cm){var o={};Object.keys(cm).forEach(function(c){if(RES_CONTAS.test(c)&&(cm[c].d||cm[c].c)&&folha(cm,c))o[c]=cm[c];});return o;};
+  var meses={};
+  for(var i=0;i<12;i++){
+    if(i===mIdx)continue;
+    var b=null;try{b=await HubDB.getMeta('balancete:'+DRE_ANO+'-'+String(i+1).padStart(2,'0'));}catch(e){}
+    if(b&&b.contas)meses[i]=movDe(b.contas);
+  }
+  if(!Object.keys(meses).length)return [];
+  var atual=movDe(codeMap),conhecidas={};
+  Object.keys(meses).forEach(function(i){Object.keys(meses[i]).forEach(function(c){conhecidas[c]=1;});});
+  (DRE_EXTRA||[]).forEach(function(e){conhecidas[e.code]=1;});
+  var novas=Object.keys(atual).filter(function(c){return !conhecidas[c];});
+  if(!novas.length)return [];
+  meses[mIdx]=atual;
+  var termo=function(r,c){return (DRE_RECIPE[r].x.filter(function(t){return c.indexOf(t[0])===0&&t[1]>0;})[0]);};
+  var proxR=function(){var mx=999;(function w(ns){ns.forEach(function(n){if(n.r>mx)mx=n.r;if(n.c)w(n.c);});})(DTREE);Object.keys(DRE_RECIPE).forEach(function(k){if(+k>mx)mx=+k;});return mx+1;};
+  var abertas=[];
+  dreFolhasUsadas().forEach(function(r){
+    var no=acharNo(DTREE,r);
+    if(!no||(no.c&&no.c.length))return;
+    if(!novas.some(function(c){return dreSinalNaLinha(r,c)>0&&termo(r,c);}))return;
+    // todas as contas da linha em qualquer mês do ano
+    var contas={};
+    Object.keys(meses).forEach(function(i){Object.keys(meses[i]).forEach(function(c){if(dreSinalNaLinha(r,c)>0&&termo(r,c))contas[c]=meses[i][c].n||meses[i][c].desc||contas[c]||'';});});
+    var cs=Object.keys(contas).sort(function(a,b){return a.localeCompare(b,'pt',{numeric:true});});
+    if(!cs.length)return;
+    cs.forEach(function(c){
+      var e={r:proxR(),pai:r,code:c,op:termo(r,c)[2],l:rotuloConta(contas[c]||CONTA_NOMES[c],c),modo:'det'};
+      registrarDreExtra([e]);
+      var fi=acharNo(DTREE,e.r);if(!fi)return;
+      Object.keys(meses).forEach(function(i){var m=meses[i][c];if(m&&+i<fi.v.length){var cm={};cm[c]={d:+m.d||0,c:+m.c||0};fi.v[+i]=Math.round(leafVal(cm,[[c,1,e.op]])*100)/100;}});
+    });
+    abertas.push(no.l);
+  });
+  if(abertas.length){
+    try{buildDRE();buildAV();}catch(e){}
+    try{localStorage.setItem('nhdDashBase',JSON.stringify(buildBaseState()));}catch(e){}
+  }
+  return abertas;
 }
 // Meses importados antes da abertura do balanço (ou por movimento sem base no mês anterior) ficaram sem
 // os campos d_* das contas analíticas: recalcula a abertura pelo balancete do mês salvo no Book (HubDB).
@@ -2925,6 +2973,11 @@ function doImport(mIdx,codeMap,soMovimento){
   BOOK_FILA=BOOK_FILA.then(function(){return balanceteParaBook(mIdx,codeMap,soMovimento);});
   extendArrays(mIdx);
   var inc=incluirContasNovas(codeMap);
+  // depois do mês aplicado: linha sem subdivisões que recebeu conta nova se abre em contas
+  setTimeout(function(){abrirLinhasContaNova(mIdx,codeMap).then(function(ab){
+    if(!ab.length)return;var st=document.getElementById('impStatus');
+    if(st){st.appendChild(document.createElement('br'));st.appendChild(document.createTextNode('Conta nova na DRE: a(s) linha(s) '+ab.join(', ')+' passaram a mostrar as contas.'));}
+  });},0);
   var rowvals=computeDREFromBalancete(codeMap);
   applyDVals(rowvals,mIdx);
   applyDTREEVals(DTREE,rowvals,mIdx);
