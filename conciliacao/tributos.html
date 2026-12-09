@@ -344,7 +344,7 @@ table.pv tr.dif td{font-weight:600}
     <div id="formLanc"></div>
     <div class="bensTopo" id="bensTopo"><div class="filters">
       <label>Conta<select id="fConta" onchange="renderLanc()"></select></label>
-      <label>Período<select id="fPer" onchange="renderLanc()"><option value="">Todos</option><option value="mes">Só do mês da data-base</option><option value="ate">Até a data-base</option><option value="manual">Só lançados aqui</option><option value="razao">Só vindos do razão</option><option value="balancete">Só vindos do balancete</option></select></label>
+      <label>Período<select id="fPer" onchange="renderLanc()"><option value="">Todos</option><option value="mes">Só do mês da data-base</option><option value="ate">Até a data-base</option><option value="manual">Só lançados aqui</option><option value="razao">Só vindos do razão</option><option value="balancete">Só vindos do balancete</option><option value="trimestre">Só provisão do trimestre (balancete)</option></select></label>
       <label>Buscar<input type="text" id="fBusca" oninput="renderLanc()" placeholder="histórico, status"></label>
       <label class="ck" title="Provisão já paga/compensada e os pagamentos dela"><input type="checkbox" id="fOcultar" onchange="lsSet('aud-trib-ocultar',this.checked);renderLanc()"> ocultar os já quitados</label>
     </div></div>
@@ -447,7 +447,7 @@ if (EMP_TRIB === 'datacom'){
   const nomeE = (window.HubEmpresa && HubEmpresa.info && HubEmpresa.info.nome) || 'Nuvem Datacom';
   const t = (id, h) => { const el = $(id); if (el) el.innerHTML = h; };
   t('hdSub', esc(nomeE) + ' · Controle do IRPJ, CSLL, PIS e COFINS a recolher (aba “Tributos a Recolher” do Book): provisões e pagamentos por conta, com o saldo na data-base conferido com o balancete e o que está em aberto');
-  t('txImp', 'O histórico vem do <b>Book da Datacom</b>: ao importar o Book em <b>Área técnica › Importações</b>, a aba “Tributos a Recolher” (provisões e pagamentos de IRPJ, CSLL, PIS e COFINS) entra aqui sozinha e substitui o histórico anterior; também dá para importar o arquivo por aqui. Mês depois do último do Book: vem do <b>razão</b> importado no Book de conciliação ou é lançado aqui na etapa 3 (provisão e pagamento). Provisão entra negativa e pagamento/compensação positivo, como na planilha; o saldo de cada conta é a soma dos lançamentos até a data-base.');
+  t('txImp', 'O histórico vem do <b>Book da Datacom</b>: ao importar o Book em <b>Área técnica › Importações</b>, a aba “Tributos a Recolher” (provisões e pagamentos de IRPJ, CSLL, PIS e COFINS) entra aqui sozinha e substitui o histórico anterior; também dá para importar o arquivo por aqui. Mês depois do último do Book: vem do <b>razão</b> importado no Book de conciliação ou é lançado aqui na etapa 3 (provisão e pagamento). A <b>provisão de IRPJ e CSLL</b> do trimestre em andamento entra sozinha: o crédito do mês no balancete vira o lançamento do trimestre (ex.: novembro = complemento do 4º trimestre) e se atualiza quando o balancete muda. Provisão entra negativa e pagamento/compensação positivo, como na planilha; o saldo de cada conta é a soma dos lançamentos até a data-base.');
   t('btBook', 'Importar Book (aba Tributos a Recolher)');
   t('trR1', '<td>R1</td><td>Mapeamento igual ao Book da Datacom: cada bloco da aba “Tributos a Recolher” é uma conta (IRPJ 2.1.1.02.01.00001, CSLL 2.1.1.02.01.00002, PIS 2.1.1.02.01.00003 e COFINS 2.1.1.02.01.00004). As outras contas da aba (IRRF, retidos, DCTFWeb, ISS) ficam nos painéis delas. A apuração do PIS/COFINS do mês continua na aba PIS/COFINS; aqui fica o saldo em aberto de cada guia.</td>');
   const rec = $('recImport'); if (rec) rec.setAttribute('data-recolher', 'Importação (Book, aba Tributos a Recolher) e cópia dos dados');
@@ -684,7 +684,9 @@ function movMes(ct, m){
 const guiaDe = (conta, m) => { const g = ((dados.guias || {})[conta] || {})[m]; return typeof g === 'number' ? g : NaN; };
 function confrontos(ct, m){
   const mv = movMes(ct, m), ant = movMes(ct, mesAntM(m)), g = guiaDe(ct.conta, m);
-  return { mv, ant, guia: g, dGuia: isNaN(g) ? NaN : r2(mv.prov - g), dPg: (mv.pg || ant.prov) ? r2(mv.pg - ant.prov) : NaN };
+  // IRPJ/CSLL trimestral (Datacom): dentro do mesmo trimestre a provisão do mês anterior ainda não vence
+  const mesmoTrim = EMP_TRIB === 'datacom' && CONTAS_TRIM.includes(ct.conta) && mesAntM(m).slice(0, 4) === m.slice(0, 4) && trimDe(mesAntM(m)) === trimDe(m);
+  return { mv, ant, guia: g, dGuia: isNaN(g) ? NaN : r2(mv.prov - g), dPg: (mesmoTrim && !mv.pg) ? NaN : (mv.pg || ant.prov) ? r2(mv.pg - ant.prov) : NaN };
 }
 const chkTd = (d, vazio) => isNaN(d) ? `<td class="muted small">${vazio}</td>` : `<td class="${ok(d) ? 'dok' : 'dbad'}">${ok(d) ? '✓ OK' : fmt(d)}</td>`;
 function setGuia(conta, m, txt){
@@ -748,11 +750,57 @@ function aplicarPendentes(){
   try { localStorage.removeItem('aud-trib-pend'); } catch(e){}
   if (feitos.length){ salvar(); msg('Provisão lançada pela aba PIS/COFINS: ' + feitos.map(esc).join(' · ') + '.', 'ok'); }
 }
+// ===================== provisão trimestral de IRPJ/CSLL pelo balancete (Datacom, Lucro Real trimestral) =====================
+// Nos meses depois do último mês do Book (e sem razão do mês), os créditos de IRPJ e CSLL a recolher no balancete são a
+// provisão do mês do trimestre em andamento (ex.: novembro = complemento do 4º trimestre): entram sozinhos no controle
+// (origem 'trimestre'). Mudou o balancete do mês, o valor é atualizado; o razão do mês ou um Book novo substituem; se já
+// houver crédito lançado à mão no mês, não entra (não duplica). Débitos (pagamentos) continuam pelo razão ou à mão.
+const CONTAS_TRIM = ['2.1.1.02.01.00001', '2.1.1.02.01.00002'];
+const trimDe = m => Math.floor((+m.slice(5, 7) - 1) / 3) + 1;
+async function sincronizarProvTrim(){
+  if (EMP_TRIB !== 'datacom' || !window.HubDB) return;
+  let ks = []; try { ks = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)).sort(); } catch(e){ return; }
+  const feitos = []; let mudou = false;
+  for (const m of ks){
+    let b = null; try { b = await HubDB.getMeta('balancete:' + m); } catch(e){}
+    const C = b && b.contas; if (!C) continue;
+    const ini = m + '-01', fim = fimMes(m);
+    for (const conta of CONTAS_TRIM){
+      const ct = contaDe(conta), x = C[conta]; if (!ct) continue;
+      const velhos = ct.itens.filter(i => i.origem === 'trimestre' && i.data >= ini && i.data <= fim);
+      const coberto = ct.itens.some(i => i.origem === 'planilha' && i.data >= ini)                       // mês que o Book já traz
+        || ct.itens.some(i => i.data >= ini && i.data <= fim && (i.origem === 'razao' || (i.origem === 'manual' && i.valor < 0)));
+      const c = x ? r2(+x.c || 0) : 0;
+      if (coberto || c < 0.005){
+        if (velhos.length){ ct.itens = ct.itens.filter(i => !velhos.includes(i)); mudou = true; }
+        continue;
+      }
+      if (velhos.length === 1 && Math.abs(velhos[0].valor + c) < 0.005) continue;
+      const imp = /CSLL/i.test(ct.nome) || conta.endsWith('2') ? 'CSLL' : 'IRPJ', q = trimDe(m);
+      const novo = { id: uid(), data: fim, desc: 'PROVISÃO ' + imp + ' ' + q + 'º TRIMESTRE/' + m.slice(0, 4) + ' · ' + mesLbl(m).toUpperCase() + ' (CRÉDITO DO BALANCETE)',
+        valor: -c, status: '', origem: 'trimestre' };
+      if (velhos[0]){ if (velhos[0].status) novo.status = velhos[0].status; if (typeof velhos[0].conc === 'boolean') novo.conc = velhos[0].conc; }
+      ct.itens = ct.itens.filter(i => !velhos.includes(i)).concat(novo).sort((a, b2) => a.data.localeCompare(b2.data));
+      mudou = true; feitos.push(imp + ' ' + q + 'º trim. · ' + mesLbl(m) + ' ' + fmt(c));
+    }
+  }
+  if (mudou) salvar();
+  if (feitos.length) msg('Provisão do trimestre atualizada pelo balancete (créditos de IRPJ/CSLL a recolher do mês): ' + feitos.map(esc).join(' · ') + '.', 'ok');
+}
+// provisões de IRPJ/CSLL em aberto somadas por trimestre (ex.: "4º trim./2026: 83.341,91 (Out 58.729,64 + Nov 24.612,27)")
+function abertoTrim(abertas){
+  const g = {};
+  abertas.forEach(i => { const m = i.data.slice(0, 7), k = m.slice(0, 4) + '-' + trimDe(m); (g[k] = g[k] || []).push(i); });
+  return Object.keys(g).sort().reverse().map(k => { const L = g[k].slice().sort((a, b) => a.data.localeCompare(b.data)), t = r2(-L.reduce((a, i) => a + i.valor, 0));
+    return '<b>' + k.slice(5) + 'º trim./' + k.slice(0, 4) + ': ' + fmt(t) + '</b>' + (L.length > 1 ? ' <span class="muted">(' + L.map(i => MES[+i.data.slice(5, 7) - 1] + ' ' + fmt(-i.valor)).join(' + ') + ')</span>' : '')
+      + L.filter(i => i.status).map(i => ' <span class="muted">(' + esc(i.status) + ')</span>').join(''); }).join(' · ');
+}
 async function render(){
   await sincronizarBookHub();
   aplicarPendentes();
   await sincronizarRazao();
   await sincronizarBalancete();
+  await sincronizarProvTrim();
   await carregarMeses(); await carregarBal(mesAtual);
   if (incluirContasNovas()){ await sincronizarRazao(); }
   const fim = fimMes(mesAtual), ini = mesAtual + '-01', cb = c => balMes && balMes.contas ? balMes.contas[c] : null;
@@ -769,7 +817,7 @@ async function render(){
     // em aberto: provisões ainda sem pagamento, contando do fim para trás até cobrir o saldo
     let falta = -s; const abertas = [];
     ct.itens.filter(i => i.data <= fim && i.valor < 0).slice().reverse().forEach(i => { if (falta > 0.005){ abertas.push(i); falta -= -i.valor; } });
-    const aberto = abertas.length ? abertas.slice(0, 6).map(i => esc(i.desc) + ' ' + fmt(-i.valor) + (i.status ? ' <span class="muted">(' + esc(i.status) + ')</span>' : '')).join(' · ') + (abertas.length > 6 ? ' · e mais ' + (abertas.length - 6) : '') : '';
+    const aberto = (EMP_TRIB === 'datacom' && CONTAS_TRIM.includes(ct.conta) && abertas.length) ? abertoTrim(abertas) : abertas.length ? abertas.slice(0, 6).map(i => esc(i.desc) + ' ' + fmt(-i.valor) + (i.status ? ' <span class="muted">(' + esc(i.status) + ')</span>' : '')).join(' · ') + (abertas.length > 6 ? ' · e mais ' + (abertas.length - 6) : '') : '';
     const st = !tem ? '<span class="pill cinza">Sem controle</span>' : isNaN(dif) ? '<span class="pill warn">Sem balancete</span>' : ok(dif) ? '<span class="pill ok">Conciliada</span>' : '<span class="pill bad">Divergente</span>';
     return `<tr><td><a href="#" onclick="verConta('${ct.conta}');return false">${esc(ct.conta)}</a></td><td class="wrap">${esc(ct.nome)}</td><td>${fmt(s)}</td><td>${fmt(cont)}</td>${difTd(dif)}<td>${st}</td>
       ${chkTd(confrontos(ct, mesAtual).dGuia, 'sem guia')}${chkTd(confrontos(ct, mesAtual).dPg, '—')}
@@ -885,7 +933,7 @@ function renderLanc(){
   const L = todos.filter(i => !(ocultar && i.q))
     .filter(i => (!fp || (fp === 'mes' ? i.data >= ini && i.data <= fim : fp === 'ate' ? i.data <= fim : i.origem === fp)) && (!fb || norm(i.desc + ' ' + i.status).indexOf(fb) >= 0));
   $('lancBody').innerHTML = L.map(i => `<tr class="${i.data > fim ? 'depois' : ''}${i.q ? ' baixado' : ''}${typeof i.conc === 'boolean' ? ' manual' : ''}">
-    <td class="ck"><input type="checkbox" ${i.q ? 'checked' : ''} title="${typeof i.conc === 'boolean' ? 'Marcado à mão' : i.q ? 'Quitado (automático)' : 'Em aberto'}" onchange="marcarQuitado('${esc(ct.conta)}','${i.id}',this.checked)"></td><td>${br(i.data)}</td><td class="wrap">${esc(i.desc)}${i.origem === 'manual' ? ' <span class="pill info">lançado aqui</span>' : i.origem === 'razao' ? ' <span class="pill cinza">razão</span>' : i.origem === 'balancete' ? ' <span class="pill cinza">balancete</span>' : i.origem === 'apuracao' ? ' <span class="pill info">apuração PIS/COFINS</span>' : ''}</td>
+    <td class="ck"><input type="checkbox" ${i.q ? 'checked' : ''} title="${typeof i.conc === 'boolean' ? 'Marcado à mão' : i.q ? 'Quitado (automático)' : 'Em aberto'}" onchange="marcarQuitado('${esc(ct.conta)}','${i.id}',this.checked)"></td><td>${br(i.data)}</td><td class="wrap">${esc(i.desc)}${i.origem === 'manual' ? ' <span class="pill info">lançado aqui</span>' : i.origem === 'razao' ? ' <span class="pill cinza">razão</span>' : i.origem === 'balancete' ? ' <span class="pill cinza">balancete</span>' : i.origem === 'apuracao' ? ' <span class="pill info">apuração PIS/COFINS</span>' : i.origem === 'trimestre' ? ' <span class="pill info">provisão do trimestre · balancete</span>' : ''}</td>
     <td class="${i.valor < 0 ? 'dbad' : 'dok'}">${fmt(i.valor)}</td><td>${fmt(i.acc)}</td><td class="wrap">${esc(i.status)}</td>
     <td style="white-space:nowrap"><button type="button" onclick="editarLanc('${esc(ct.conta)}','${i.id}')">Editar</button> <button type="button" class="danger" onclick="excluirLanc('${esc(ct.conta)}','${i.id}')">Excluir</button></td></tr>`).join('')
     || '<tr><td colspan="7" class="muted">Nenhum lançamento com esses filtros.</td></tr>';
