@@ -66,6 +66,7 @@ No Hub são quatro abas (`ctl-diferido`, `ctl-patrimonial`, `ctl-provisoes`, `ct
 | #SEC:EXPORTACAO | Excel | `exportar` |
 
 ## conciliacao/imobilizado.html (Patrimonial — NHD e Datacom)
+- Classes conciliadas juntas (`junto`/mesma conta): `G[g].det` guarda cada classe; a conferência e a depreciação a lançar mostram uma linha `tr.subcl` por classe abaixo do grupo.
 Controle patrimonial mantido no painel (`dados[aaaa-mm].bens`, `cfg.classes`), por empresa (chaves `aud-imob-*` com o prefixo da empresa; Firebase doc `patrimonial`). O Book é importado uma vez (`importarImob`): `lerControle` lê a aba "Controle Patrimonial" (NHD) ou "Patrimonial" (Datacom); na Datacom o bem cuja depreciação acumulada não é a fórmula (pela coluna Tempo de Uso) fica com `daFixa` (constante, como a planilha). Reduzidos: aba Book (NHD), aba Balancete (Datacom: Conta Contábil | Red.) ou `reduzidosDoHub()`. Classes com a mesma conta de custo ganham `junto` na importação (conciliadas juntas). Meses seguintes: `criarMesesAuto` com os balancetes do Book do Hub; bens novos em 3 · Bens (`novoBem`/`gravarBem`). `deprEm`: antes da data da planilha, bem já totalmente depreciado usa a fórmula desde a aquisição. `ehContaImob`: máscara 1.2.05/1.2.10 da NHD ou analíticas dos grupos das contas das classes. `ajustarPadroes` e crédito de PIS/COFINS só na NHD.
 
 ## conciliacao/reinf.html (EFD-Reinf × distribuição de lucros, por trimestre)

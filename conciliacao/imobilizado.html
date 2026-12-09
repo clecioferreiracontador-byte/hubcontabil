@@ -241,6 +241,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 <script src="recolher.js?v=3"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-imob-v1,aud-imob-cfg-v1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
+<style>tr.subcl td{font-size:.86em;color:var(--aud-muted,#6b7280);border-top:0}</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -798,8 +799,8 @@ async function render(){
   try { const dm = {}; Object.keys(dados).forEach(m => { dm[m] = {}; resumo(dados[m], m).forEach(k => { dm[m][k.classe] = k.daMes; }); }); lsSet('aud-imob-depmes', dm); } catch(e){}
   // classes conciliadas juntas viram uma linha só: soma das classes × soma das contas
   const G = {};
-  RES.forEach(k => { const g = grupoDe(k.classe), x = G[g] = G[g] || { classes: [], custo: 0, da: 0, daMes: 0 };
-    if (k.classe === g) x.classes.unshift(k.classe); else x.classes.push(k.classe);
+  RES.forEach(k => { const g = grupoDe(k.classe), x = G[g] = G[g] || { classes: [], det: [], custo: 0, da: 0, daMes: 0 };
+    if (k.classe === g){ x.classes.unshift(k.classe); x.det.unshift(k); } else { x.classes.push(k.classe); x.det.push(k); }
     x.custo = r2(x.custo + k.custo); x.da = r2(x.da + k.da); x.daMes = r2(x.daMes + k.daMes); });
   const soma = (L, f) => { const v = L.map(cb).filter(Boolean); return v.length ? r2(v.reduce((a, x) => a + f(x), 0)) : NaN; };
   const LANC = [];
@@ -818,7 +819,7 @@ async function render(){
     // crédito de PIS/COFINS lançado contra as contas de custo do grupo
     const credG = r2(CC.reduce((a, c) => a + (CI.porConta[c] || 0), 0)); CC.forEach(c => credUsado.add(c));
     const custoEsp = r2(k.custo - credG);
-    if (Math.abs(k.daMes) >= 0.005 || (!isNaN(mesB) && Math.abs(mesB) >= 0.005)) LANC.push({ nome: k.classes.join(' + '), conta: CD.join(' + '), ctl: r2(k.daMes), feito: mesB });
+    if (Math.abs(k.daMes) >= 0.005 || (!isNaN(mesB) && Math.abs(mesB) >= 0.005)) LANC.push({ nome: k.classes.join(' + '), conta: CD.join(' + '), ctl: r2(k.daMes), feito: mesB, det: k.det.length > 1 ? k.det.filter(d => Math.abs(d.daMes) >= 0.005) : [] });
     T.cC += k.custo; T.dC += k.da; T.mC += k.daMes;
     if (!k.custo && !k.da && !custoB && !daB) return '';
     const dC = isNaN(custoB) ? NaN : r2(custoB - custoEsp), dD = isNaN(daB) ? NaN : r2(daB - k.da), dM = isNaN(mesB) ? NaN : r2(mesB - k.daMes);
@@ -838,13 +839,16 @@ async function render(){
     const contas = L => L.length ? L.map(esc).join('<br>+ ') : '';
     const notaFix = fixas.length ? '<div class="muted small">' + fixas.map(o => esc(o.c) + ' ' + fmt(-o.x.sf) + ' pelo saldo próprio').join('<br>') + '</div>' : '';
     return `<tr><td><b>${esc(nome)}</b>${k.classes.length > 1 ? '<div class="muted small">conciliadas juntas</div>' : ''}</td><td>${contas(CC) || '<span class="muted">sem conta</span>'}</td><td>${fmt(k.custo)}${credG ? `<div class="muted small" title="Crédito de PIS/COFINS sobre a aquisição do imobilizado (apuração PIS/COFINS desde ${mesLbl(cfg.credDesde || CRED_DESDE)}), lançado contra a conta de custo">(−) créd. PIS/COFINS ${fmt(credG)}<br>= ${fmt(custoEsp)}</div>` : ''}</td><td>${fmt(custoB)}</td>${difTd(dC)}
-      <td>${contas(CD) || '<span class="muted">—</span>'}${notaFix}</td><td>${fmt(k.da)}</td><td>${fmt(daB)}</td>${difTd(dD)}<td>${fmt(k.daMes)}</td><td>${fmt(mesB)}</td>${difTd(dM)}</tr>`;
+      <td>${contas(CD) || '<span class="muted">—</span>'}${notaFix}</td><td>${fmt(k.da)}</td><td>${fmt(daB)}</td>${difTd(dD)}<td>${fmt(k.daMes)}</td><td>${fmt(mesB)}</td>${difTd(dM)}</tr>`
+      // classes conciliadas juntas (mesma conta, ex.: Máquinas e equipamentos, arrendamentos e implantação): cada uma em linha própria
+      + (k.det.length > 1 ? k.det.filter(d => d.custo || d.da || d.daMes).map(d => `<tr class="subcl"><td style="padding-left:22px">↳ ${esc(d.classe)}</td><td></td><td>${fmt(d.custo)}</td><td></td><td></td><td></td><td>${fmt(d.da)}</td><td></td><td></td><td>${fmt(d.daMes)}</td><td></td><td></td></tr>`).join('') : '');
   }).join('');
   $('confBody').innerHTML = html;
   const tl = LANC.reduce((a, x) => ({ ctl: a.ctl + x.ctl, feito: a.feito + (isNaN(x.feito) ? 0 : x.feito) }), { ctl: 0, feito: 0 });
   $('lancarTit').textContent = '· ' + mesLbl(mesAtual) + (balMes ? '' : ' · sem balancete deste mês: falta lançar = depreciação do controle');
   $('lancarBody').innerHTML = LANC.map(x => { const falta = r2(x.ctl - (isNaN(x.feito) ? 0 : x.feito));
-    return `<tr><td><b>${esc(x.nome)}</b></td><td>${esc(x.conta) || '<span class="muted">sem conta</span>'}</td><td>${fmt(x.ctl)}</td><td>${balMes ? fmt(isNaN(x.feito) ? 0 : x.feito) : '—'}</td><td class="${Math.abs(falta) < 1 ? 'dok' : 'dbad'}">${Math.abs(falta) < 1 ? '✓ lançada' : fmt(falta)}</td></tr>`; }).join('')
+    return `<tr><td><b>${esc(x.nome)}</b></td><td>${esc(x.conta) || '<span class="muted">sem conta</span>'}</td><td>${fmt(x.ctl)}</td><td>${balMes ? fmt(isNaN(x.feito) ? 0 : x.feito) : '—'}</td><td class="${Math.abs(falta) < 1 ? 'dok' : 'dbad'}">${Math.abs(falta) < 1 ? '✓ lançada' : fmt(falta)}</td></tr>`
+      + x.det.map(d => `<tr class="subcl"><td style="padding-left:22px">↳ ${esc(d.classe)}</td><td></td><td>${fmt(d.daMes)}</td><td></td><td></td></tr>`).join(''); }).join('')
     || '<tr><td colspan="5" class="muted">Sem depreciação no mês.</td></tr>';
   const faltaT = r2(tl.ctl - tl.feito);
   $('lancarFoot').innerHTML = `<tr><td colspan="2">TOTAL</td><td>${fmt(r2(tl.ctl))}</td><td>${balMes ? fmt(r2(tl.feito)) : '—'}</td><td>${Math.abs(faltaT) < 1 ? '✓' : fmt(faltaT)}</td></tr>`;
