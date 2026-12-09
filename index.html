@@ -5531,9 +5531,15 @@ html[data-theme="light"] .fc-chi .fc-chb button:hover,html[data-theme="light"] .
 html[data-theme="light"] .fc-chl,html[data-theme="light"] .fc-chl b{color:#1E2A38}
 html[data-theme="light"] .fc-chl>span:last-child{color:#46525F}
 html[data-theme="light"] .fc-b .fc-quem{color:#1F5F96}
-.fc-chb button.ok{border-color:#1E8E4E;color:#1E8E4E}
-html[data-theme="light"] .fc-chb button.ok{border-color:#1E8E4E;color:#137A41}
-.fc-b.eu .fc-chb button.ok{color:#fff;border-color:rgba(255,255,255,.6)}
+/* botões de status do chamado: fundo cheio com a cor do status de destino (legível nos dois temas) */
+#falePainel .fc-chb button.b-andamento,#falePainel .fc-chb button.b-resolvido,#falePainel .fc-chb button.b-pendente{color:#fff;font-weight:700;font-size:11.5px;padding:4px 10px;border-radius:6px;opacity:1}
+#falePainel .fc-chb button.b-andamento{background:#1F5F96;border:1px solid #1F5F96}
+#falePainel .fc-chb button.b-andamento:hover{background:#174A75;border-color:#174A75}
+#falePainel .fc-chb button.b-resolvido{background:#1E8E4E;border:1px solid #1E8E4E}
+#falePainel .fc-chb button.b-resolvido:hover{background:#166B3B;border-color:#166B3B}
+#falePainel .fc-chb button.b-pendente{background:#B9650E;border:1px solid #B9650E}
+#falePainel .fc-chb button.b-pendente:hover{background:#94500B;border-color:#94500B}
+.fc-b.eu .fc-chb button{box-shadow:0 0 0 1px rgba(255,255,255,.45)}
 .fc-b .fc-quem{display:block;font-style:normal;font-size:11px;font-weight:700;color:#8CC4EC}.fc-b .fc-quem em{font-style:normal;font-weight:600;opacity:.75;margin-left:2px}
 html .fc-b.eu .fc-quem,html[data-theme="light"] .fc-b.eu .fc-quem{color:rgba(255,255,255,.85);align-self:flex-end}
 html[data-theme="light"] .fc-chinfo{background:#FDF1E3;border-color:#F1C79A}
@@ -5571,7 +5577,7 @@ html[data-theme="light"] .emp-seg button.on{background:rgba(26,58,107,.08)}
 <script src="dre-painel.js?v=2"></script>
 <script src="comparar-anos.js?v=2"></script>
 <script src="icv.js?v=1"></script>
-<script src="fale.js?v=5"></script>
+<script src="fale.js?v=6"></script>
 <script>
 /* os logos do topo em vetor (Audicon e, na Landix, o do cliente) são nítidos em qualquer tela (nítido em qualquer tela); para o Excel, que não aceita SVG, gera um PNG em alta */
 ['.tb-aud-logo','.tb-logo'].forEach(function(q){

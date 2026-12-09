@@ -92,7 +92,7 @@ function chamadoHtml(m){
   if(!m.chamado)return '';
   var st=ST_CH[m.chamado]?m.chamado:'pendente';
   var bts=modoAdm?'<span class="fc-chb">'+Object.keys(ST_CH).filter(function(k){return k!==st;}).map(function(k){
-    return '<button type="button"'+(k==='resolvido'?' class="ok"':'')+' onclick="FaleConosco.status(\''+esc(m.id)+'\',\''+k+'\')">'+(k==='resolvido'?'Marcar resolvido':k==='andamento'?'Em andamento':(st==='resolvido'?'Reabrir':'Voltar a pendente'))+'</button>';}).join('')+'</span>':'';
+    return '<button type="button" class="b-'+k+(k==='resolvido'?' ok':'')+'" onclick="FaleConosco.status(\''+esc(m.id)+'\',\''+k+'\')">'+(k==='resolvido'?'Marcar resolvido':k==='andamento'?'Em andamento':(st==='resolvido'?'Reabrir':'Voltar a pendente'))+'</button>';}).join('')+'</span>':'';
   return '<div class="fc-ch"><span class="fc-st st-'+st+'">'+TICKET+'Chamado · '+ST_CH[st]+'</span>'+(m.chamadoEm&&st!=='pendente'?'<s>'+(m.chamadoPor?'por '+esc(eu({email:m.chamadoPorEmail})?'você':m.chamadoPor.split(/\s+/)[0])+' · ':'')+hora(m.chamadoEm)+'</s>':'')+bts+'</div>';
 }
 function botaoChamados(conv){
