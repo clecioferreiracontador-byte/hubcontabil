@@ -207,7 +207,29 @@ async function removerAcesso(email){
    conversa dele; o admin vê todas e responde. As regras do Firestore conferem isso no servidor. */
 const ehAdm = () => !!(ACESSO && ACESSO.papel === 'admin');
 function normMsg(id, x){ return { id, conversa: x.conversa || x.email || '', de: x.de || 'cliente', email: x.email || '', nome: x.nome || '', empresa: x.empresa || '',
-  pagina: x.pagina || '', assunto: x.assunto || '', texto: x.texto || '', enviadaEm: x.enviadaEm || '', lida: !!x.lida }; }
+  pagina: x.pagina || '', assunto: x.assunto || '', texto: x.texto || '', enviadaEm: x.enviadaEm || '', lida: !!x.lida,
+  anexos: Array.isArray(x.anexos) ? x.anexos : [], chamado: x.chamado || '', chamadoEm: x.chamadoEm || '' }; }
+/* Anexos do bate-papo (prints, imagens, PDFs, planilhas): coleção "anexos", o arquivo em base64 (data URL) dividido em
+   partes de até ANX_PARTE caracteres (documento do Firestore tem limite de 1 MB): "<id>", "<id>-1", "<id>-2"...
+   Cada parte leva a conversa, para as regras deixarem o cliente ler só os anexos da conversa dele.
+   Na mensagem fica só a lista {id, nome, tipo, tam, partes, mini} (mini = miniatura pequena das imagens). */
+const ANX_PARTE = 700000, ANX_MAX = 8 * 1024 * 1024, ANX_QTD = 6;
+const novoId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+async function gravarAnexo(conversa, a){
+  const dados = String(a.dados || ''), id = novoId(), n = Math.max(1, Math.ceil(dados.length / ANX_PARTE));
+  if (!dados || +a.tam > ANX_MAX) throw new Error('arquivo “' + (a.nome || '') + '” maior que 8 MB');
+  for (let i = 0; i < n; i++)
+    await setDoc(doc(db, 'anexos', i ? id + '-' + i : id), { conversa, email: emailDe(USER), nome: String(a.nome || 'arquivo').slice(0, 150), tipo: String(a.tipo || '').slice(0, 100),
+      tam: +a.tam || 0, parte: i, partes: n, dados: dados.slice(i * ANX_PARTE, (i + 1) * ANX_PARTE), em: serverTimestamp() });
+  return { id, nome: String(a.nome || 'arquivo').slice(0, 150), tipo: String(a.tipo || '').slice(0, 100), tam: +a.tam || 0, partes: n, mini: String(a.mini || '').slice(0, 60000) };
+}
+/* devolve o data URL do anexo (junta as partes) */
+async function lerAnexo(id, partes){
+  if (!USER || !ACESSO) throw new Error('entre no Hub para abrir o anexo');
+  let s = '';
+  for (let i = 0; i < (+partes || 1); i++){ const d = await getDoc(doc(db, 'anexos', i ? id + '-' + i : id)); if (!d.exists()) throw new Error('anexo não encontrado'); s += d.data().dados || ''; }
+  return s;
+}
 /* comoAdmin: true = caixa de todas as conversas (admin); false = só a conversa de quem está logado */
 function ouvirMensagens(comoAdmin, cb){
   if (!USER || !ACESSO) return () => {};
@@ -216,19 +238,30 @@ function ouvirMensagens(comoAdmin, cb){
 }
 async function enviarMensagem(m){
   if (!USER || !ACESSO) throw new Error('entre no Hub para enviar a mensagem');
-  const texto = String((m && m.texto) || '').trim().slice(0, 4000);
-  if (!texto) throw new Error('escreva a mensagem');
+  const texto = String((m && m.texto) || '').trim().slice(0, 4000), lista = (Array.isArray(m && m.anexos) ? m.anexos : []).slice(0, ANX_QTD);
+  if (!texto && !lista.length) throw new Error('escreva a mensagem');
   const audicon = !!(m.comoAdmin && ehAdm()), conversa = audicon ? String(m.conversa || '').toLowerCase() : emailDe(USER);
   if (!conversa) throw new Error('conversa não informada');
-  const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  await setDoc(doc(db, 'mensagens', id), { conversa, de: audicon ? 'audicon' : 'cliente', email: emailDe(USER), nome: String(ACESSO.nome || '').slice(0, 120),
-    empresa: String(m.empresa || '').slice(0, 120), pagina: String(m.pagina || '').slice(0, 60), texto, enviadaEm: new Date().toISOString(), em: serverTimestamp(), lida: false });
+  const anexos = [];
+  for (const a of lista){ if (m.progresso) m.progresso(anexos.length + 1, lista.length, a.nome); anexos.push(await gravarAnexo(conversa, a)); }
+  const id = novoId(), msg = { conversa, de: audicon ? 'audicon' : 'cliente', email: emailDe(USER), nome: String(ACESSO.nome || '').slice(0, 120),
+    empresa: String(m.empresa || '').slice(0, 120), pagina: String(m.pagina || '').slice(0, 60), texto, enviadaEm: new Date().toISOString(), em: serverTimestamp(), lida: false };
+  if (anexos.length) msg.anexos = anexos;
+  if (m.chamado) msg.chamado = 'pendente';   // chamado: nasce pendente; só o admin muda o status
+  await setDoc(doc(db, 'mensagens', id), msg);
 }
 async function marcarLidas(ids){ for (const id of ids || []) await setDoc(doc(db, 'mensagens', id), { lida: true }, { merge: true }); }
+/* status do chamado (admin): pendente | andamento | resolvido */
+async function statusChamado(id, st){
+  if (!ehAdm()) throw new Error('só o administrador');
+  if (['pendente', 'andamento', 'resolvido'].indexOf(st) < 0) throw new Error('status inválido');
+  await setDoc(doc(db, 'mensagens', id), { chamado: st, chamadoEm: new Date().toISOString(), chamadoPor: String(ACESSO.nome || emailDe(USER)).slice(0, 120) }, { merge: true });
+}
 async function apagarConversa(conversa){
   if (!ehAdm()) throw new Error('só o administrador');
   const s = await getDocs(query(collection(db, 'mensagens'), where('conversa', '==', conversa)));
   for (const d of s.docs) await deleteDoc(d.ref);
+  try { const a = await getDocs(query(collection(db, 'anexos'), where('conversa', '==', conversa))); for (const d of a.docs) await deleteDoc(d.ref); } catch (e) {}
 }
 async function sair(){
   LS_DADOS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
@@ -239,7 +272,7 @@ async function sair(){
   location.reload();
 }
 window.HubAuth = { lerDoc, gravarDoc, listarAcessos, salvarAcesso, removerAcesso, sair, gravarBook, lerBooks, gravarRazaoMes, lerRazaoMes,
-  cadastrarEmpresa, listarEmpresasCad, lerConfigEmpresa, lerCadastroEmp, gravarCadastroEmp, enviarMensagem, ouvirMensagens, marcarLidas, apagarConversa,
+  cadastrarEmpresa, listarEmpresasCad, lerConfigEmpresa, lerCadastroEmp, gravarCadastroEmp, enviarMensagem, ouvirMensagens, marcarLidas, apagarConversa, lerAnexo, statusChamado,
   get podeBook(){ return podeBook(); },
   get telas(){ return telasDe(ACESSO); }, telasDe,
   get empresa(){ return EMP; }, get empresas(){ return empresasDe(ACESSO); }, empresasDe, get todasEmpresas(){ return todasEmp(); },
@@ -261,7 +294,7 @@ const DEMO_ACESSOS = [
 ];
 const dLer = (k, d) => { try { const v = localStorage.getItem('demoHub:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const dGrava = (k, v) => { try { localStorage.setItem('demoHub:' + k, JSON.stringify(v)); } catch (e) {} };
-const DEMO_OUV = [];   // quem está ouvindo as mensagens na demonstração
+const DEMO_OUV = [], DEMO_ANX = {};   // quem está ouvindo as mensagens na demonstração; anexos da demonstração (memória)
 if (DEMO){
   const soAdmin = () => { if (!ACESSO || ACESSO.papel !== 'admin') throw new Error('só o administrador publica'); };
   const indisponivel = async () => { throw new Error('não disponível na demonstração'); };
@@ -293,11 +326,16 @@ if (DEMO){
       const f = () => { const l = dLer('msgs', []), eu = emailDe(USER); cb(comoAdmin && ehAdm() ? l : l.filter(x => x.conversa === eu)); };
       DEMO_OUV.push(f); f(); return () => { const i = DEMO_OUV.indexOf(f); if (i >= 0) DEMO_OUV.splice(i, 1); };
     },
-    enviarMensagem: async m => { const texto = String((m && m.texto) || '').trim(); if (!texto) throw new Error('escreva a mensagem');
+    /* anexos na demonstração: só na memória desta aba (somem ao recarregar) */
+    enviarMensagem: async m => { const texto = String((m && m.texto) || '').trim(), lista = Array.isArray(m && m.anexos) ? m.anexos.slice(0, 6) : [];
+      if (!texto && !lista.length) throw new Error('escreva a mensagem');
       const audicon = !!(m.comoAdmin && ehAdm()), l = dLer('msgs', []);
+      const anexos = lista.map(a => { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); DEMO_ANX[id] = a.dados; return { id, nome: a.nome, tipo: a.tipo, tam: a.tam, partes: 1, mini: a.mini || '' }; });
       l.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), conversa: audicon ? m.conversa : emailDe(USER), de: audicon ? 'audicon' : 'cliente', email: emailDe(USER), nome: (ACESSO && ACESSO.nome) || '',
-        empresa: m.empresa || '', pagina: m.pagina || '', texto, enviadaEm: new Date().toISOString(), lida: false });
+        empresa: m.empresa || '', pagina: m.pagina || '', texto, enviadaEm: new Date().toISOString(), lida: false, anexos, chamado: m.chamado ? 'pendente' : '' });
       dGrava('msgs', l); DEMO_OUV.forEach(f => f()); },
+    statusChamado: async (id, st) => { soAdmin(); dGrava('msgs', dLer('msgs', []).map(x => x.id === id ? Object.assign(x, { chamado: st, chamadoEm: new Date().toISOString() }) : x)); DEMO_OUV.forEach(f => f()); },
+    lerAnexo: async id => { if (!DEMO_ANX[id]) throw new Error('na demonstração o anexo fica só até recarregar a página'); return DEMO_ANX[id]; },
     marcarLidas: async ids => { dGrava('msgs', dLer('msgs', []).map(x => ids.indexOf(x.id) >= 0 ? Object.assign(x, { lida: true }) : x)); DEMO_OUV.forEach(f => f()); },
     apagarConversa: async c => { soAdmin(); dGrava('msgs', dLer('msgs', []).filter(x => x.conversa !== c)); DEMO_OUV.forEach(f => f()); },
     sair: async () => {

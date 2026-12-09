@@ -56,6 +56,7 @@ service cloud.firestore {
 
     // Fale conosco (bate-papo): o cliente lê e escreve só na conversa dele (conversa = o e-mail dele)
     // e só marca como lidas as respostas da Audicon; o admin lê todas, responde e apaga.
+    // Chamado: a mensagem pode nascer com chamado = "pendente"; só o admin muda (andamento / resolvido).
     match /mensagens/{id} {
       allow read: if admin() || (liberado() && resource.data.conversa == request.auth.token.email.lower());
       allow create: if liberado()
@@ -63,12 +64,26 @@ service cloud.firestore {
         && request.resource.data.texto is string
         && request.resource.data.texto.size() <= 4000
         && request.resource.data.lida == false
+        && (!('anexos' in request.resource.data) || (request.resource.data.anexos is list && request.resource.data.anexos.size() <= 6))
+        && (!('chamado' in request.resource.data) || request.resource.data.chamado == 'pendente')
         && ((request.resource.data.de == 'cliente' && request.resource.data.conversa == request.auth.token.email.lower())
             || (request.resource.data.de == 'audicon' && admin()));
       allow update: if admin() || (liberado()
         && resource.data.conversa == request.auth.token.email.lower()
         && resource.data.de == 'audicon'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lida']));
+      allow delete: if admin();
+    }
+
+    // Anexos do bate-papo (prints, imagens, arquivos): o arquivo em partes de até 700 mil caracteres (base64).
+    // Mesma regra da conversa: o cliente grava e lê só os da conversa dele; o admin lê todos, grava em qualquer conversa e apaga.
+    match /anexos/{id} {
+      allow read: if admin() || (liberado() && resource.data.conversa == request.auth.token.email.lower());
+      allow create: if liberado()
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() <= 700000
+        && (request.resource.data.conversa == request.auth.token.email.lower() || admin());
       allow delete: if admin();
     }
 
