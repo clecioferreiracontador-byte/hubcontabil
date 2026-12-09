@@ -1399,6 +1399,11 @@ function renderPisCofins(){
       return Math.abs(x.ok.ctb) < 0.005 ? '<span class="dbad">falta lançar</span>' : '<span class="dbad">' + (falta > 0 ? 'falta ' + f(falta) : 'lançado a mais ' + f(-falta)) + '</span>'; }
     const dif = r2(x.v - x.feito); return Math.abs(dif) <= TOL ? '<span class="dok">já lançado</span>' : Math.abs(x.feito) < 0.005 ? '<span class="dbad">falta lançar</span>' : '<span class="dbad">diferença ' + f(dif) + '</span>';
   };
+  { const P = provisoesApur(X), st = P.map(provNoControle), todos = P.length && st.every(s => s === 'lancado' || s === 'pendente');
+    h += '<h3>Provisão no controle de Tributos a pagar</h3><div class="muted small" style="margin-bottom:6px">Lança a apuração de ' + mesLbl(mes) + ' como provisão (data ' + br(fimMes(mes)) + ') nas contas de PIS e COFINS a recolher da tela Tributos a pagar, com os mesmos históricos do Book.</div>' +
+      '<div class="tscroll"><table><thead><tr><th class="left">Conta</th><th class="left">Histórico</th><th>Valor</th><th class="left">No controle</th></tr></thead><tbody>' +
+      P.map((p, i) => '<tr><td class="left">' + esc(p.conta) + '</td><td class="left">' + esc(p.desc) + '</td><td>' + fmt(p.valor) + '</td><td class="left">' + (st[i] === 'lancado' ? '<span class="dok">lançada</span>' : st[i] === 'pendente' ? 'enviada, entra ao abrir Tributos a pagar' : st[i] === 'outro' ? '<span class="dbad">há provisão do mês com outro valor</span>' : '<span class="muted">não lançada</span>') + '</td></tr>').join('') + '</tbody></table></div>' +
+      '<div class="toolbar" style="margin:6px 0 14px"><button type="button" class="primary" ' + (todos || !P.length ? 'disabled' : '') + ' onclick="lancarProvTrib()">Lançar provisão em Tributos a pagar</button></div>'; }
   h += '<h3>Lançamentos do mês</h3><div class="muted small" style="margin-bottom:6px">Provisão do PIS/COFINS no resultado, nas receitas financeiras e no passivo, e a compensação das retenções. A situação compara com o balancete de ' + mesLbl(mes) + '.</div>' +
     '<div class="tscroll"><table><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th><th class="left">Situação</th></tr></thead><tbody>' +
     X.lanc.map(x => '<tr><td class="left">' + nomeC(x.d) + '</td><td class="left">' + nomeC(x.c) + '</td><td>' + f(x.v) + '</td><td class="left">' + esc(x.h) + '</td><td class="left">' + sit(x) + '</td></tr>').join('') + '</tbody></table></div>';
@@ -1420,6 +1425,35 @@ function renderPisCofins(){
 }
 // destinatários e pasta guardados na configuração da Datacom (sem dados no código)
 function emailCfg(){ const e = D.cfg.emailFiscal || {}; return { para: e.para || '', cc: e.cc || '', pasta: e.pasta || 'W:\\CLIENTES FISCAL\\' + mes.slice(0, 4) + '\\NUVEM DATACOM LOCACAO LTDA\\PLANILHAS DE APURAÇÃO' }; }
+// Provisão da apuração do mês no controle de Tributos a pagar: as linhas vão para uma fila ("aud-trib-pend") que a tela
+// Tributos a pagar aplica ao abrir (depois de carregar a base do Firebase, para não sobrescrever a versão mais nova).
+// Mesmos históricos do Book: "VR PIS APURADO NO MÊS" (cumulativo, líquido das retenções) e "... - RECEITA FINANCEIRA".
+function provisoesApur(X){
+  const A = X.A, fim = fimMes(mes);
+  return [[PISC.pisRec, 'VR PIS APURADO NO MÊS', A.pisRecolher], [PISC.pisRec, 'VR PIS APURADO NO MÊS - RECEITA FINANCEIRA', A.pisNc],
+    [PISC.cofRec, 'VR COFINS APURADO NO MÊS', A.cofRecolher], [PISC.cofRec, 'VR COFINS APURADO NO MÊS - RECEITA FINANCEIRA', A.cofNc]]
+    .filter(([, , v]) => v >= 0.005).map(([conta, desc, v]) => ({ conta, data: fim, desc, valor: -r2(v) }));
+}
+function provNoControle(p){
+  const pend = (lsGet('aud-trib-pend', { itens: [] }).itens || []).some(i => i.conta === p.conta && i.data === p.data && i.desc === p.desc && Math.abs(i.valor - p.valor) < 0.005);
+  if (pend) return 'pendente';
+  const ct = CTL_TRIB && CTL_TRIB.contas.find(c => c.conta === p.conta), ini = mes + '-01';
+  const L = ct && ct.itens ? ct.itens.filter(i => i.data >= ini && i.data <= p.data && i.valor < 0) : [];
+  if (L.some(i => Math.abs(i.valor - p.valor) < 0.005)) return 'lancado';
+  return L.length ? 'outro' : '';
+}
+function lancarProvTrib(){
+  const X = R && R.piscofins; if (!X || !X.A){ msg('Sem apuração de PIS/COFINS neste mês.', 'err'); return; }
+  const P = provisoesApur(X); if (!P.length){ msg('A apuração do mês está zerada: nada a provisionar.', 'warn'); return; }
+  const ja = P.filter(p => provNoControle(p) === 'lancado' || provNoControle(p) === 'pendente');
+  if (ja.length === P.length){ msg('A provisão de ' + mesLbl(mes) + ' já está no controle de Tributos a pagar.', 'ok'); return; }
+  if (P.some(p => provNoControle(p) === 'outro') && !confirm('O controle de Tributos a pagar já tem provisão de ' + mesLbl(mes) + ' com outro valor nessas contas. Lançar a apuração assim mesmo? (a anterior continua lá; confira na etapa 3 da tela Tributos a pagar)')) return;
+  const q = lsGet('aud-trib-pend', { itens: [] }); q.itens = (q.itens || []).filter(i => !(i.data === fimMes(mes) && P.some(p => p.conta === i.conta && p.desc === i.desc)));
+  P.filter(p => provNoControle(p) !== 'lancado').forEach(p => q.itens.push(Object.assign({ em: new Date().toISOString(), ref: mes }, p)));
+  lsSet('aud-trib-pend', q);
+  msg('Provisão de ' + mesLbl(mes) + ' enviada ao controle de Tributos a pagar: ' + P.map(p => esc(p.desc) + ' ' + fmt(-p.valor)).join(' · ') + '. Ela entra quando a tela Tributos a pagar for aberta (como lançamento da apuração; o razão do mês, quando entrar, substitui).', 'ok');
+  render();
+}
 function salvarEmail(){ D.cfg.emailFiscal = { para: $('emPara').value.trim(), cc: $('emCc').value.trim(), pasta: $('emPasta').value.trim() }; salvar(); const p = $('emPrev'); if (p && R.piscofins) p.textContent = textoEmail(R.piscofins); }
 const brl = v => 'R$' + fmt(v);
 function assuntoEmail(){ return 'Planilha de Apuração PIS/COFINS mês ' + mes.slice(5) + '/' + mes.slice(0, 4) + ' | Datacom Locação'; }

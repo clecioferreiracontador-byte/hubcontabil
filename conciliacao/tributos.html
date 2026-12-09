@@ -733,8 +733,24 @@ async function sincronizarBookHub(){
   dados.bookHub = assin; dados.bookAte = tb.ate || '';
   if (feitos.length){ salvar(); msg('Histórico atualizado pelo Book importado no Hub' + (tb.arquivo ? ' (“' + esc(tb.arquivo) + '”' + (tb.ate ? ', até ' + br(tb.ate) : '') + ')' : '') + ', aba Tributos a Recolher: ' + feitos.map(esc).join(' · ') + '.', 'ok'); }
 }
+// provisões enviadas pela aba PIS/COFINS da Datacom (fila "aud-trib-pend"): entram como lançamento da apuração
+// (origem 'apuracao': o razão do mês ou um Book novo substituem); a mesma provisão não entra duas vezes
+function aplicarPendentes(){
+  const q = lsGet('aud-trib-pend', null); if (!q || !Array.isArray(q.itens) || !q.itens.length) return;
+  const feitos = [];
+  q.itens.forEach(p => {
+    const ct = contaDe(p.conta); if (!ct) return;
+    ct.itens = ct.itens.filter(i => !(i.origem === 'apuracao' && i.data === p.data && i.desc === p.desc));
+    if (ct.itens.some(i => i.data === p.data && Math.abs(i.valor - p.valor) < 0.005)) return;
+    ct.itens.push({ id: uid(), data: p.data, desc: p.desc, valor: r2(p.valor), status: '', origem: 'apuracao' });
+    ct.itens.sort((a, b) => a.data.localeCompare(b.data)); feitos.push(ct.conta + ' ' + p.desc + ' ' + fmt(-p.valor));
+  });
+  try { localStorage.removeItem('aud-trib-pend'); } catch(e){}
+  if (feitos.length){ salvar(); msg('Provisão lançada pela aba PIS/COFINS: ' + feitos.map(esc).join(' · ') + '.', 'ok'); }
+}
 async function render(){
   await sincronizarBookHub();
+  aplicarPendentes();
   await sincronizarRazao();
   await sincronizarBalancete();
   await carregarMeses(); await carregarBal(mesAtual);
@@ -869,7 +885,7 @@ function renderLanc(){
   const L = todos.filter(i => !(ocultar && i.q))
     .filter(i => (!fp || (fp === 'mes' ? i.data >= ini && i.data <= fim : fp === 'ate' ? i.data <= fim : i.origem === fp)) && (!fb || norm(i.desc + ' ' + i.status).indexOf(fb) >= 0));
   $('lancBody').innerHTML = L.map(i => `<tr class="${i.data > fim ? 'depois' : ''}${i.q ? ' baixado' : ''}${typeof i.conc === 'boolean' ? ' manual' : ''}">
-    <td class="ck"><input type="checkbox" ${i.q ? 'checked' : ''} title="${typeof i.conc === 'boolean' ? 'Marcado à mão' : i.q ? 'Quitado (automático)' : 'Em aberto'}" onchange="marcarQuitado('${esc(ct.conta)}','${i.id}',this.checked)"></td><td>${br(i.data)}</td><td class="wrap">${esc(i.desc)}${i.origem === 'manual' ? ' <span class="pill info">lançado aqui</span>' : i.origem === 'razao' ? ' <span class="pill cinza">razão</span>' : i.origem === 'balancete' ? ' <span class="pill cinza">balancete</span>' : ''}</td>
+    <td class="ck"><input type="checkbox" ${i.q ? 'checked' : ''} title="${typeof i.conc === 'boolean' ? 'Marcado à mão' : i.q ? 'Quitado (automático)' : 'Em aberto'}" onchange="marcarQuitado('${esc(ct.conta)}','${i.id}',this.checked)"></td><td>${br(i.data)}</td><td class="wrap">${esc(i.desc)}${i.origem === 'manual' ? ' <span class="pill info">lançado aqui</span>' : i.origem === 'razao' ? ' <span class="pill cinza">razão</span>' : i.origem === 'balancete' ? ' <span class="pill cinza">balancete</span>' : i.origem === 'apuracao' ? ' <span class="pill info">apuração PIS/COFINS</span>' : ''}</td>
     <td class="${i.valor < 0 ? 'dbad' : 'dok'}">${fmt(i.valor)}</td><td>${fmt(i.acc)}</td><td class="wrap">${esc(i.status)}</td>
     <td style="white-space:nowrap"><button type="button" onclick="editarLanc('${esc(ct.conta)}','${i.id}')">Editar</button> <button type="button" class="danger" onclick="excluirLanc('${esc(ct.conta)}','${i.id}')">Excluir</button></td></tr>`).join('')
     || '<tr><td colspan="7" class="muted">Nenhum lançamento com esses filtros.</td></tr>';
