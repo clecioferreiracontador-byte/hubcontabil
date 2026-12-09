@@ -2054,11 +2054,12 @@ async function importarRazaoHub(files){
   var msgs=[],algumDim=false;
   for(var q=0;q<files.length;q++){
     var f=files[q];
-    st.innerHTML=msgs.join('<br>')+(msgs.length?'<br>':'')+'Lendo o razão “'+relEsc(f.name)+'”… um mês inteiro (150 mil+ lançamentos) leva cerca de 1 minuto. Não feche esta tela.';st.style.color='var(--gray)';
+    st.innerHTML=msgs.join('<br>')+(msgs.length?'<br>':'')+'Lendo o razão “'+relEsc(f.name)+'”… um mês inteiro (150 a 600 mil lançamentos) leva de 1 a 2 minutos. Não feche esta tela.';st.style.color='var(--gray)';
     await new Promise(function(r){setTimeout(r,50);});
     try{
-      var wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:true});
-      var x=HubRazaoLeitor.ler(wb);
+      // dense: menos memória e ~30% mais rápido no razão grande do Protheus (500 mil+ lançamentos, 50 MB)
+      var wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:true,dense:true});
+      var x=HubRazaoLeitor.ler(wb);wb=null;
       if(!x.linhas.length)throw new Error('não encontrei lançamentos (esperado o relatório “Lançamentos Contábeis” do Protheus ou o razão do Sankhya, Relatorio_RAZAO_PRINC)');
       var primeiro=x.linhas.map(function(l){return l.mes;}).sort()[0],sa={};sa[primeiro]=x.saTot;
       var r=await HubDB.gravarRazao(x.linhas,sa,x.desc,f.name);
@@ -3126,6 +3127,34 @@ async function publishBaseToGitHub(){
 // Subvenção de ICMS (conta 3.3.01.1004) na DRE: sai de "Outras receitas" e entra
 // como redutora das Deduções. Bases importadas antes disso são ajustadas aqui com
 // a subvenção guardada em D.subv; o lucro antes do IR não muda.
+// NHD: "Impostos, devoluções e créditos" (201, grupo 3.1.01.2) aberta nas contas do grupo. Bases salvas antes disso
+// ganham as linhas filhas; os meses passados são preenchidos pelo balancete do mesmo mês no Book (HubDB) e os
+// próximos balancetes importados já trazem o valor de cada conta. Conta nova do grupo entra sozinha como linha.
+var DED_CONTAS=[[210,'3.1.01.2001','IPI s/ Vendas'],[211,'3.1.01.2002','ICMS s/ Vendas'],[212,'3.1.01.2003','PIS s/ Vendas'],[213,'3.1.01.2004','COFINS s/ Vendas'],
+  [214,'3.1.01.2005','ISS s/ Serviços'],[215,'3.1.01.2006','Devoluções e Abatimentos de Vendas'],[216,'3.1.01.2007','Estorno ICMS'],[217,'3.1.01.2008','ICMS ST s/ Vendas'],
+  [218,'3.1.01.2009','ICMS DIFAL s/ Vendas'],[219,'3.1.01.2010','Subvenção ICMS']];
+DED_CONTAS.forEach(function(d){DRE_RECIPE[d[0]]={t:'L',x:[[d[1],1,'DC']]};});
+function migrarDedContas(){
+  if(CFG)return;
+  var n=acharNo(DTREE,201);
+  if(!n||(n.c&&n.c.some(function(x){return x.r===210;})))return;
+  n.t='rst';
+  n.c=DED_CONTAS.map(function(d){return {r:d[0],l:d[2],t:'rs',v:n.v.map(function(){return 0;})};}).concat(n.c||[]);
+  preencherDedContas(n);
+}
+async function preencherDedContas(n){
+  if(!window.HubDB)return;
+  var mudou=false;
+  for(var i=0;i<n.v.length;i++){
+    var bal=null;try{bal=await HubDB.getMeta('balancete:'+DRE_ANO+'-'+String(i+1).padStart(2,'0'));}catch(e){}
+    if(!bal||!bal.contas)continue;
+    var C=bal.contas,cods=Object.keys(C);
+    var folha=function(c){return !cods.some(function(o){return o!==c&&o.indexOf(c+'.')===0;});};
+    var val=function(p){return cods.filter(function(c){return (c===p||c.indexOf(p+'.')===0||c.indexOf(p)===0)&&folha(c);}).reduce(function(t,c){return t+(+C[c].d||0)-(+C[c].c||0);},0);};
+    n.c.forEach(function(f){var d=DED_CONTAS.filter(function(x){return x[0]===f.r;})[0];if(d){f.v[i]=Math.round(val(d[1])*100)/100;mudou=true;}});
+  }
+  if(mudou&&typeof buildDRE==='function'){try{buildDRE();buildAV();}catch(e){}}
+}
 function migrarSubvDed(){
   if(CFG)return;
   var no7=acharNo(DTREE,7);
@@ -3182,7 +3211,7 @@ function applyBaseState(state){
   var refazer=dreRefazer(state);
   if(!refazer){
     DTREE=state.DTREE;
-    migrarSubvDed();
+    migrarSubvDed();migrarDedContas();
     registrarDreExtra(state.dreExtra);
     migrarDeprFabrica();
   }
@@ -3222,7 +3251,7 @@ function loadSavedBase(){
     var refazer=dreRefazer(state);
     if(!refazer){
       DTREE=state.DTREE;
-      migrarSubvDed();
+      migrarSubvDed();migrarDedContas();
       registrarDreExtra(state.dreExtra);
       migrarDeprFabrica();
     }
@@ -5395,7 +5424,7 @@ initSkpiState();
 initSbSecoes();
 try{if(localStorage.getItem('hubSbMini')==='1')sbMini(true);}catch(e){}
 loadLalurParams();
-migrarSubvDed();migrarDeprFabrica();rebuildMonthSelectors();updateOV();buildDRE();buildAV();buildInd();
+migrarSubvDed();migrarDedContas();migrarDeprFabrica();rebuildMonthSelectors();updateOV();buildDRE();buildAV();buildInd();
 refreshFullBtn();
 // os dados só chegam depois do login (Firebase); antes disso o painel fica travado e zerado
 window.HubAuthPronto.then(async function(){
