@@ -17,7 +17,7 @@ window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="conciliacao/hub-db.js?v=6"></script>
 <script src="conciliacao/razao-leitor.js?v=2"></script>
-<script src="lalur-trimestral.js?v=6"></script>
+<script src="lalur-trimestral.js?v=7"></script>
 <style>
 :root{--navy:#0D1B2E;--n2:#1A3A6B;--n3:#0F2035;--n4:#162840;--gold:#C9A84C;--g2:#E8C96A;--white:#EDEAE4;--gray:#6E7E8E;--gray2:#A0B0BE;--green:#27AE60;--green2:#2ECC71;--red:#C0392B;--red2:#E74C3C;--amber:#E67E22;--blue:#2980B9;--blue2:#3498DB;--bdr:rgba(201,168,76,.15);--r:10px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -494,6 +494,10 @@ html[data-theme="light"] #lalurTableWrap tr.lt-conf td[data-c="dif"]{color:#FFFF
 #lalurTableWrap th.lt-ruim{color:#FFFFFF!important;background:#B42318!important}
 #lalurTableWrap th.lt-ruim .lal-orig{color:#FFE4E0!important}
 /* LALUR trimestral: botão "Onde pegar" e o card com o passo a passo (ícone em traço, sem cor própria) */
+/* LALUR trimestral: grupos de adições e exclusões recolhíveis */
+#lalurTableWrap tr.lt-tg>td:first-child{cursor:pointer;user-select:none}
+#lalurTableWrap tr.lt-tg:hover>td:first-child{text-decoration:underline;text-underline-offset:3px}
+#lalurTableWrap .lt-seta{width:12px;height:12px;margin-right:6px;vertical-align:-1px;flex:0 0 auto}
 #lalurTableWrap .lt-aj-bt{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 7px;border-radius:10px;border:1px solid rgba(201,168,76,.55);background:transparent;color:var(--g2);font:600 11px Calibri,"Segoe UI",Arial,sans-serif;cursor:pointer;vertical-align:1px;white-space:nowrap}
 #lalurTableWrap .lt-aj-bt svg{width:12px;height:12px}
 #lalurTableWrap .lt-aj-bt:hover,#lalurTableWrap .lt-aj-bt.on{background:rgba(201,168,76,.18)}

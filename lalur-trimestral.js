@@ -141,6 +141,10 @@ function computeLalurTrim(){
   return out;
 }
 
+// grupos recolhidos na tabela (adic, adicNT, adicT, excl, exclNT, exclT): clicar no grupo recolhe/abre as linhas dele;
+// fica guardado neste navegador
+var LT_RECOLHE = (function(){ try { return JSON.parse(localStorage.getItem('aud-lalur-recolhe') || '{}') || {}; } catch(e){ return {}; } })();
+function ltRecolher(k){ LT_RECOLHE[k] = !LT_RECOLHE[k]; try { localStorage.setItem('aud-lalur-recolhe', JSON.stringify(LT_RECOLHE)); } catch(e){} buildLalurTrim(); }
 function ltAbrir(q){ LT_ABERTOS[q] = !LT_ABERTOS[q]; buildLalurTrim(); }
 function ltAbrirTodos(sim){ [0, 1, 2, 3].forEach(function(q){ LT_ABERTOS[q] = sim; }); buildLalurTrim(); }
 function ltNum(v){ return v === undefined || v === null ? '<td class="dre-blank">—</td>' : '<td' + (v < -0.004 ? ' class="vn"' : '') + '>' + ltF(v) + '</td>'; }
@@ -196,8 +200,10 @@ function buildLalurTrim(){
   [0, 1, 2, 3].forEach(function(q){ if (LT_ABERTOS[q]) for (var m = 3 * q; m < 3 * q + 3; m++) cols.push({ m: m, q: q }); cols.push({ m: 'T', q: q }); });
   var colC = function(col){ return col.m === 'T' ? (ultQ[col.q] !== null ? calc[ultQ[col.q]] : null) : calc[col.m]; };
   var val = function(col, f){ var c = colC(col); return c ? f(c, col) : undefined; };
-  var row = function(lbl, tip, cls, f, pad, dif){
-    var h = '<tr class="' + cls + '"><td style="padding-left:' + (pad || 12) + 'px">' + (tip ? '<span class="dlbl" data-tip="' + ltEsc(tip) + '">' + lbl + '</span>' : lbl) + '</td>';
+  var row = function(lbl, tip, cls, f, pad, dif, tg){
+    // tg: chave do grupo recolhível (seta antes do nome; clicar na célula recolhe/abre)
+    var seta = tg ? '<svg class="lt-seta" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (LT_RECOLHE[tg] ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4') + '"/></svg>' : '';
+    var h = '<tr class="' + cls + (tg ? ' lt-tg' : '') + '"><td style="padding-left:' + (pad || 12) + 'px"' + (tg ? ' onclick="ltRecolher(\'' + tg + '\')" title="' + (LT_RECOLHE[tg] ? 'Abrir' : 'Recolher') + ' as linhas" aria-expanded="' + (LT_RECOLHE[tg] ? 'false' : 'true') + '"' : '') + '>' + seta + (tip ? '<span class="dlbl" data-tip="' + ltEsc(tip) + '">' + lbl + '</span>' : lbl) + '</td>';
     cols.forEach(function(col){ var v = val(col, f), td = ltNum(v);
       // diferença da conferência: verde quando zera, vermelha quando sobra valor
       if (dif && v !== undefined) td = td.replace('<td', '<td data-c="' + (Math.abs(v) < 0.01 ? 'ok' : 'dif') + '"');
@@ -239,16 +245,20 @@ function buildLalurTrim(){
   h += row('Resultado acumulado trimestre (antes IRPJ/CSLL)', 'Do 1º mês do trimestre até a coluna; recomeça a cada trimestre' + semProv + '. É a base da apuração.', 'rst', function(c){ return c.res; });
   h += row('Resultado do mês (antes IRPJ/CSLL)', 'Só o mês da coluna; no trimestre, a soma dos meses dele' + semProv + '.', 'rs', function(c, col){ return col.m === 'T' ? c.res : c.resMes; });
   h += row('Resultado acumulado ano (antes IRPJ/CSLL)', 'De janeiro até a coluna' + semProv + '. Só informativo: no Lucro Real trimestral cada trimestre é apurado sozinho.', 'rs', function(c){ return c.resAno; });
-  h += row('( + ) Adições', 'Não temporárias + temporárias.', 'rt', function(c){ return c.adic; });
-  h += row('Não temporárias', '', 'rst', function(c){ return c.adicNT; }, 18);
-  L.adicNT.forEach(function(l){ h += rowLin(l); });
-  h += row('Temporárias (CPC 06 · arrendamentos)', 'Despesas do arrendamento reconhecidas pelo CPC 06 que não são dedutíveis: depreciação do direito de uso e juros do passivo de arrendamento.', 'rst', function(c){ return c.adicT; }, 18);
-  L.adicT.forEach(function(l){ h += rowLin(l); });
-  h += row('( − ) Exclusões', 'Não temporárias + temporárias.', 'rt', function(c){ return c.excl; });
-  h += row('Não temporárias', '', 'rst', function(c){ return c.exclNT; }, 18);
-  L.exclNT.forEach(function(l){ h += rowLin(l); });
-  h += row('Temporárias', '', 'rst', function(c){ return c.exclT; }, 18);
-  L.exclT.forEach(function(l){ h += rowLin(l); });
+  h += row('( + ) Adições', 'Não temporárias + temporárias.', 'rt', function(c){ return c.adic; }, 0, false, 'adic');
+  if (!LT_RECOLHE.adic){
+    h += row('Não temporárias', '', 'rst', function(c){ return c.adicNT; }, 18, false, 'adicNT');
+    if (!LT_RECOLHE.adicNT) L.adicNT.forEach(function(l){ h += rowLin(l); });
+    h += row('Temporárias (CPC 06 · arrendamentos)', 'Despesas do arrendamento reconhecidas pelo CPC 06 que não são dedutíveis: depreciação do direito de uso e juros do passivo de arrendamento.', 'rst', function(c){ return c.adicT; }, 18, false, 'adicT');
+    if (!LT_RECOLHE.adicT) L.adicT.forEach(function(l){ h += rowLin(l); });
+  }
+  h += row('( − ) Exclusões', 'Não temporárias + temporárias.', 'rt', function(c){ return c.excl; }, 0, false, 'excl');
+  if (!LT_RECOLHE.excl){
+    h += row('Não temporárias', '', 'rst', function(c){ return c.exclNT; }, 18, false, 'exclNT');
+    if (!LT_RECOLHE.exclNT) L.exclNT.forEach(function(l){ h += rowLin(l); });
+    h += row('Temporárias', '', 'rst', function(c){ return c.exclT; }, 18, false, 'exclT');
+    if (!LT_RECOLHE.exclT) L.exclT.forEach(function(l){ h += rowLin(l); });
+  }
   // apuração do IRPJ
   h += '<tr class="rt"><td colspan="' + (cols.length + 1) + '" style="padding-left:12px">Apuração · IRPJ</td></tr>';
   h += row('Base antes da compensação', 'Resultado + adições − exclusões.', 'rst', function(c){ return c.base; });
