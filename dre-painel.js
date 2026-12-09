@@ -74,16 +74,22 @@ function periodo(per){P.per=per;P.lin=null;render();}
 /* ---------- valores ---------- */
 function mesesDo(it,per){return per==='all'?M12.filter(function(i){return temV(it.v,i);}):[per];}
 function soma(v,meses){return meses.reduce(function(s,i){return s+(temV(v,i)?v[i]:0);},0);}
-// contas analíticas e o valor de cada uma no período: movimento do balancete (BALHIST._mov) ou, sem ele, o razão
-function contasDoItem(it,meses,info){
-  var out={},desc={};
+// contas analíticas e o valor de cada uma no período, na mesma base da DRE: movimento do balancete guardado no mês
+// (BALHIST._mov); sem ele, o balancete do mesmo mês no Book (HubDB 'balancete:aaaa-mm', só contas analíticas); por
+// último o razão. Mês sem nenhuma das três fontes fica em it._semFonte (a soma das contas não fecha com a linha).
+function contasDoItem(it,meses,info,bals){
+  var out={},desc={},sem=[];
   meses.forEach(function(i){
-    var mv=BALHIST[i]&&BALHIST[i]._mov,ag=info&&info.agg&&info.agg[mesKey(i)];
-    var src=mv?Object.keys(mv).map(function(c){return [c,mv[c][0],mv[c][1]];}):ag?Object.keys(ag).map(function(c){return [c,ag[c].d,ag[c].c];}):[];
+    var mv=BALHIST[i]&&BALHIST[i]._mov,bk=bals&&bals[i],ag=info&&info.agg&&info.agg[mesKey(i)],src=[];
+    if(mv)src=Object.keys(mv).map(function(c){return [c,mv[c][0],mv[c][1]];});
+    else if(bk){var ks=Object.keys(bk);src=ks.filter(function(c){return !ks.some(function(o){return o!==c&&o.indexOf(c+'.')===0;});}).map(function(c){if(bk[c].desc&&!desc[c])desc[c]=bk[c].desc;return [c,+bk[c].d||0,+bk[c].c||0];});}
+    else if(ag)src=Object.keys(ag).map(function(c){return [c,ag[c].d,ag[c].c];});
+    else sem.push(i);
     src.forEach(function(x){var v=efeito(it.cods,x[0],x[1],x[2]);if(v!==null)out[x[0]]=(out[x[0]]||0)+v;});
   });
+  it._semFonte=sem;
   return Object.keys(out).filter(function(c){return Math.abs(out[c])>=0.005;}).sort(function(a,b){return a.localeCompare(b,'pt',{numeric:true});})
-    .map(function(c){return {c:c,v:rd(out[c]),n:CONTA_NOMES[c]||(info&&info.desc&&info.desc[c])||''};});
+    .map(function(c){return {c:c,v:rd(out[c]),n:CONTA_NOMES[c]||(info&&info.desc&&info.desc[c])||desc[c]||''};});
 }
 
 /* ---------- desenho ---------- */
@@ -119,14 +125,23 @@ function render(){
 async function carregar(meses){
   var it=P.it,eu=P;
   var info=null;try{info=window.HubDB?await HubDB.getMeta('razao'):null;}catch(e){}
+  // balancete de cada mês no Book: base das contas quando o mês não guarda o movimento por conta (NHD)
+  var bals={};
+  if(window.HubDB)for(var bi=0;bi<meses.length;bi++){var mi=meses[bi];if(BALHIST[mi]&&BALHIST[mi]._mov)continue;
+    try{var bb=await HubDB.getMeta('balancete:'+mesKey(mi));if(bb&&bb.contas)bals[mi]=bb.contas;}catch(e){}}
   if(P!==eu)return;
   // composição sem linhas-filhas: as contas analíticas
   if(!it.kids.length){
-    var cs=contasDoItem(it,meses,info),val=soma(it.v,meses),tot=cs.reduce(function(s,x){return s+x.v;},0),h='';
+    var cs=contasDoItem(it,meses,info,bals),val=soma(it.v,meses),tot=cs.reduce(function(s,x){return s+x.v;},0),h='';
     if(cs.length){
       h=cs.map(function(x){return '<div class="dp-lin"><a href="#" onclick="DrePainel.conta(\''+x.c+'\');return false" title="Filtrar os lançamentos desta conta">'+esc(x.c+(x.n?' · '+x.n:''))+'</a><b class="'+(x.v<0?'neg':'')+'">'+f2(x.v)+'</b></div>';}).join('');
       h+='<div class="dp-lin dp-tot"><span>Total das contas</span><b class="'+(tot<0?'neg':'')+'">'+f2(tot)+'</b></div>';
-      h+=Math.abs(tot-val)<0.5?'<div class="dp-ok">✓ A soma das contas fecha com o valor da linha.</div>':'<div class="dp-av">As contas somam '+f2(tot)+'; a linha mostra '+f2(val)+' (diferença de '+f2(val-tot)+').</div>';
+      h+=Math.abs(tot-val)<0.5?'<div class="dp-ok">✓ A soma das contas fecha com o valor da linha.</div>':'<div class="dp-av">As contas somam '+f2(tot)+'; a linha mostra '+f2(val)+' (diferença de '+f2(val-tot)+').'+
+        (it._semFonte&&it._semFonte.length?' Sem o balancete no Book nem o razão de '+it._semFonte.map(function(i){return M[i]+'/'+DRE_ANO;}).join(', ')+': importe o balancete desses meses em Importações.':' Confira se o balancete do Book é o mesmo que gerou a DRE (reimporte o balancete do mês).')+'</div>';
+      // lançamentos: só os meses com razão neste navegador abrem ao clicar na conta
+      var semRaz=meses.filter(function(i){return !(info&&info.agg&&info.agg[mesKey(i)]);});
+      if(semRaz.length)h+='<div class="dp-av">Razão não importado neste navegador para '+semRaz.map(function(i){return M[i]+'/'+DRE_ANO;}).join(', ')+
+        ': os valores acima vêm do balancete, mas os lançamentos desses meses não abrem. Importe o razão deles em Área técnica › Importações › Razão.</div>';
     }else h='<div class="dp-nota">'+(it.cods.length?'Contas da linha: '+it.cods.map(function(c){return esc(c.code)+'*';}).join(', ')+'. Sem o movimento por conta deste período (importe o razão para ver conta a conta).':'Linha calculada a partir de outras linhas.')+'</div>';
     $('dpComp').innerHTML=h;
   }
