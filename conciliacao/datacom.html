@@ -1476,23 +1476,54 @@ function abrirEmailFiscal(){
 }
 function copiarEmailFiscal(){ const X = R.piscofins; if (!X) return; const t = assuntoEmail() + '\n\n' + textoEmail(X);
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => msg('Texto do e-mail copiado.', 'ok'), () => msg('Não consegui copiar: selecione o texto abaixo e copie.', 'warn')); }
-// planilha no formato da "Apuração PIS e COFINS" do fiscal: resumo com fórmulas, notas de serviço, cancelamentos e recibos
-function planilhaApuracao(){
-  const X = R.piscofins, A = X.A, ws = {}, NUM = '#,##0.00';
-  const put = (ref, v) => { if (v === undefined || v === null || v === '') return;
-    ws[ref] = typeof v === 'object' ? Object.assign({ t: 'n', z: NUM }, v) : typeof v === 'number' ? { t: 'n', v, z: NUM } : { t: 's', v: String(v) }; };
-  const NF0 = 38, nNf = Math.max(X.notas.length, 1), NF1 = NF0 + nNf - 1;
-  const CA_T = NF1 + 5, CA_H = CA_T + 2, CA_TOT = CA_T + 3, CA_CAB = CA_T + 4, CA0 = CA_T + 5, cans = X.ca ? X.ca.linhas : [], CA1 = CA0 + Math.max(cans.length, 1) - 1;
-  const RC_T = CA1 + 4, RC_H = RC_T + 1, RC_TOT = RC_T + 2, RC_CAB = RC_T + 3, RC0 = RC_T + 4, recs = X.rc ? X.rc.linhas : [], RC1 = RC0 + Math.max(recs.length, 1) - 1;
+// planilha no layout da "Apuração PIS e COFINS" do fiscal (W:\CLIENTES FISCAL\...\PLANILHAS DE APURAÇÃO): mesmas posições, fórmulas, fontes, cores, bordas e larguras
+// APU_EST: estilos copiados da aba do mês da planilha base (topo = linhas 1-37; nota = linha de nota; can*/rec* = blocos de cancelamentos e recibos, linhas relativas)
+const APU_EST = {"topo":{"B2":0,"C2":1,"D2":2,"G2":3,"B3":4,"C3":5,"D3":2,"G3":3,"B4":4,"C4":6,"D4":2,"E4":7,"G4":8,"B5":9,"C5":10,"D5":11,"E5":12,"F5":12,"B6":13,"C6":14,"D6":11,"E6":7,"G6":8,"H6":3,"B7":8,"C7":8,"D7":11,"E7":7,"F7":7,"G7":8,"H7":3,"B8":15,"C8":16,"D8":11,"E8":7,"F8":7,"G8":8,"H8":3,"B9":9,"C9":9,"D9":11,"E9":7,"F9":7,"G9":8,"H9":3,"B10":17,"C10":17,"D10":11,"E10":7,"F10":7,"G10":8,"H10":3,"B11":9,"C11":9,"D11":11,"E11":7,"F11":7,"G11":8,"H11":3,"B12":9,"C12":9,"D12":11,"E12":7,"F12":7,"G12":8,"H12":3,"B13":18,"C13":18,"D13":11,"E13":7,"F13":7,"G13":8,"H13":3,"E15":19,"G15":3,"J15":20,"K15":21,"B16":22,"C16":23,"D16":24,"E16":19,"G16":3,"J16":25,"K16":26,"B17":27,"C17":28,"D17":24,"E17":19,"G17":3,"J17":25,"K17":26,"B18":29,"C18":30,"E18":31,"G18":8,"J18":25,"K18":26,"C19":32,"D19":33,"G19":34,"B21":22,"C21":23,"D21":35,"E21":22,"F21":23,"G21":36,"B22":27,"C22":28,"D22":24,"E22":37,"F22":28,"G22":38,"B23":29,"C23":30,"D23":35,"E23":29,"F23":30,"G23":36,"B24":39,"C24":8,"D24":40,"E24":39,"F24":8,"G24":36,"B25":22,"C25":23,"D25":35,"E25":22,"F25":23,"G25":36,"B26":29,"C26":30,"D26":35,"E26":29,"F26":30,"G26":36,"B27":39,"C27":8,"D27":40,"E27":39,"F27":8,"G27":36,"B28":29,"C28":30,"D28":33,"E28":29,"F28":30,"G28":38,"C30":41,"E31":32,"G31":42,"B32":43,"E32":44,"G32":42,"H32":42,"I32":42,"J32":42,"B33":39,"C33":45,"D33":46,"G33":42,"H33":42,"I33":42,"J33":42,"B34":47,"C34":48,"D34":49,"E34":50,"F34":50,"G34":50,"H34":50,"I34":50,"J34":50,"K34":50,"L34":50,"M34":51,"N34":52,"B35":53,"C35":54,"D35":55,"E35":56,"F35":56,"G35":56,"H35":56,"I35":56,"J35":56,"K35":56,"L35":56,"M35":57,"N35":58,"B36":59,"C36":60,"D36":61,"E36":62,"F36":62,"G36":62,"H36":62,"I36":62,"J36":62,"K36":62,"L36":62,"M36":62,"N36":63,"O36":64},"nota":{"A0":65,"B0":66,"C0":66,"D0":66,"E0":67,"F0":67,"G0":67,"H0":67,"I0":67,"J0":67,"K0":67,"L0":67,"M0":66,"N0":66,"O0":68},"canCab":{"B0":69,"D0":70,"G0":42,"H0":42,"I0":42,"J0":42,"B1":69,"C1":69,"D1":70,"G1":42,"H1":42,"I1":42,"J1":42,"B2":71,"C2":69,"D2":70,"G2":42,"H2":42,"I2":42,"J2":42,"B3":69,"C3":69,"D3":70,"G3":42,"H3":42,"I3":42,"J3":42,"B4":47,"C4":48,"D4":49,"E4":50,"F4":50,"G4":50,"H4":50,"I4":50,"J4":50,"K4":50,"L4":51,"M4":52,"B5":53,"C5":54,"D5":55,"E5":56,"F5":56,"G5":56,"H5":56,"I5":56,"J5":56,"K5":56,"L5":57,"M5":58,"B6":59,"C6":60,"D6":61,"E6":62,"F6":62,"G6":62,"H6":62,"I6":62,"J6":62,"K6":62,"L6":62,"M6":63},"canLin":{"B0":66,"C0":66,"D0":72,"E0":67,"F0":66,"G0":73,"H0":73,"I0":73,"J0":73,"K0":73,"L0":66,"M0":74},"recCab":{"B0":69,"C0":69,"D0":70,"G0":42,"H0":42,"I0":42,"J0":42,"B1":69,"C1":69,"D1":70,"G1":42,"H1":42,"I1":42,"J1":42,"B3":71,"E3":75,"F3":75,"G3":75,"H3":75,"I3":76,"J3":76,"B4":47,"C4":48,"D4":49,"E4":50,"F4":50,"G4":50,"H4":50,"I4":50,"J4":50,"K4":50,"L4":51,"M4":52,"B5":53,"C5":54,"D5":55,"E5":56,"F5":56,"G5":56,"H5":56,"I5":56,"J5":56,"K5":56,"L5":57,"M5":58,"B6":59,"C6":60,"D6":61,"E6":62,"F6":62,"G6":62,"H6":62,"I6":62,"J6":62,"K6":62,"L6":62,"M6":63,"N6":64},"recLin":{"A0":65,"B0":66,"C0":66,"D0":72,"E0":67,"F0":66,"G0":73,"H0":73,"I0":73,"J0":73,"K0":73,"L0":66,"M0":74},"styles":[{"bg":"FFFFFF","bd":"mtmt","nf":"#,##0.00"},{"bd":"tmmt","nf":"#,##0.00"},{"al":"left","nf":"_-\"R$\"\\ \\ \\ \\ \\ \\ #,##0.00_-;\\-\"R$\"\\ \\ \\ \\ \\ \\ #,##0.00_-;_-\"R$\"\\ \\ \\ \\ \\ \\ \"-\"??_-;_-@_-"},{"bg":"FFFFFF","nf":"#,##0.00"},{"bg":"FFFFFF","bd":"mttt","nf":"#,##0.00"},{"bd":"tmtt","nf":"#,##0.00"},{"bd":"tm--","nf":"#,##0.00"},{"sz":9.0,"bg":"FFFFFF","al":"left"},{"b":1,"bg":"FFFFFF","nf":"#,##0.00"},{"bg":"FFFFFF","bd":"mt-t","nf":"#,##0.00"},{"bg":"FFFFFF","bd":"tmtm","nf":"#,##0.00"},{"b":1,"fc":"BFBFBF","al":"left","nf":"0.00%"},{"bg":"FFFFFF","al":"left"},{"b":1,"bg":"FFFFFF","bd":"m--m","nf":"#,##0.00"},{"b":1,"bg":"B8D4F0","bd":"mm-m","nf":"#,##0.00"},{"b":1,"bg":"FFFFFF","bd":"mtmm","nf":"#,##0.00"},{"b":1,"bg":"FFFFFF","bd":"tmmm","nf":"#,##0.00"},{"bg":"D9F2D0","bd":"mt-t","nf":"#,##0.00"},{"bg":"FBE3D6","bd":"mt-t","nf":"#,##0.00"},{"bg":"FFFFFF","al":"center","nf":"#,##0.00"},{"b":1,"bd":"tttt","al":"right"},{"b":1,"bd":"tttt","al":"center"},{"sz":12.0,"b":1,"bg":"FFFFFF","bd":"mtmt","nf":"0.00"},{"bg":"FFFFFF","bd":"tmmt","nf":"#,##0.00"},{"sz":8.0,"al":"left","nf":"_-\\ #,##0.00_-;\\-\\ #,##0.00_-;_-\\ \"-\"??_-;_-@_-"},{"bd":"tttt","al":"right"},{"bd":"tttt","al":"center"},{"sz":8.0,"bg":"FFFFFF","bd":"mtt-","nf":"0.00"},{"bg":"FFFFFF","bd":"tmt-","nf":"#,##0.00"},{"b":1,"bg":"B8D4F0","bd":"mtmm","nf":"0.00"},{"b":1,"bg":"B8D4F0","bd":"tmmm","nf":"#,##0.00"},{"b":1,"bg":"FFFFFF","al":"center","nf":"#,##0.00"},{"nf":"#,##0.00"},{"al":"right","nf":"_-\"R$\"\\ * #,##0.00_-;\\-\"R$\"\\ * #,##0.00_-;_-\"R$\"\\ * \"-\"??_-;_-@_-"},{"bg":"FFFFFF","nf":"0.00"},{"al":"left","nf":"00\\.000\\.000\\/0000\\-00"},{"al":"left"},{"bg":"FFFFFF","bd":"mtt-","nf":"0.00"},{"al":"left","nf":"#,##0.00"},{"b":1,"bg":"FFFFFF","nf":"0.00"},{"bg":"FFFFFF","al":"left","nf":"00\\.000\\.000\\/0000\\-00"},{"nf":"\"R$\"\\ #,##0.00"},{},{"sz":8.0,"b":1,"bg":"FFFFFF","al":"center","nf":"#,##0.00"},{"sz":8.0,"b":1,"nf":"#,##0.00"},{"sz":7.0,"b":1,"bg":"FFFFFF","nf":"0.00"},{"sz":12.0,"b":1,"bg":"FFFFFF","nf":"00\\.000\\.000\\/0000\\-00"},{"b":1,"bg":"B8D4F0","bd":"mtmt","al":"center","nf":"#,##0.00"},{"bd":"--m-"},{"bd":"-tm-"},{"b":1,"bg":"B8D4F0","bd":"ttmt","al":"center","nf":"#,##0.00"},{"sz":20.0,"b":1,"bg":"B8D4F0","bd":"tmmm","al":"center","nf":"mmm-yy"},{"bd":"-mm-"},{"bd":"m--t"},{"bd":"---t"},{"bd":"-t-t"},{"b":1,"bg":"B8D4F0","bd":"tttm","al":"center","nf":"#,##0.00"},{"bd":"t--m"},{"bd":"-m-m"},{"b":1,"bg":"C0C0C0","bd":"mtmt","al":"center"},{"b":1,"bg":"C0C0C0","bd":"ttmt","al":"left"},{"b":1,"bg":"C0C0C0","bd":"ttmt","al":"center","nf":"00\\.000\\.000\\/0000\\-00"},{"b":1,"bg":"C0C0C0","bd":"ttmt","al":"center"},{"b":1,"bg":"C0C0C0","bd":"tmmt","al":"center"},{"b":1,"fc":"808080","al":"center"},{"al":"center"},{"bd":"tttt"},{"bd":"tttt","nf":"#,##0.00"},{"fc":"808080","al":"center","nf":"_-* #,##0.00_-;\\-* #,##0.00_-;_-* \"-\"??_-;_-@_-"},{"sz":8.0,"bg":"FFFFFF","al":"center"},{"sz":8.0,"bg":"FFFFFF","nf":"00\\.000\\.000\\/0000\\-00"},{"b":1},{"bd":"tttt","al":"center","nf":"mm-dd-yy"},{"bd":"tttt","nf":"_-* #,##0.00_-;\\-* #,##0.00_-;_-* \"-\"??_-;_-@_-"},{"bd":"tmtt"},{"sz":12.0,"b":1,"al":"center","nf":"0.00"},{"sz":14.0,"b":1,"nf":"#,##0.00_ ;[Red]\\-#,##0.00\\ "}],"h":{"2":13.5,"6":13.5,"7":13.5,"8":13.5,"9":13.5,"16":13.5,"17":15.75,"18":13.5,"19":13.5,"21":13.5,"22":15.75,"23":13.5,"24":13.5,"25":13.5,"26":16.5,"27":13.5,"28":13.5,"29":13.5,"34":16.5,"36":13.5}};
+async function planilhaApuracao(){
+  await carregarScript('vendor/exceljs/exceljs.min.js', 'ExcelJS');
+  const X = R.piscofins, A = X.A, E = APU_EST, MES_N = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const wb = new ExcelJS.Workbook(); wb.calcProperties.fullCalcOnLoad = true;
+  const ws = wb.addWorksheet(MES_N[+mes.slice(5) - 1] + ' ' + mes.slice(0, 4), { views: [{ showGridLines: false }],
+    pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.25, right: 0.25, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3 } } });
+  [2.29, 22.29, 48.14, 21.86, 26.86, 21.29, 15.57, 16.71, 15.71, 19.57, 30, 16.29, 31.57, 13.43, 9.14].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  const BD = { m: 'medium', t: 'thin' }, DATA_BD = { bd: 'tttt', al: 'center', nf: 'mm-dd-yy' };
+  const estilo = (ref, id) => { const s = typeof id === 'object' ? id : E.styles[id], c = ws.getCell(ref);
+    c.font = { name: 'Arial', size: s.sz || 10, bold: !!s.b, color: s.fc ? { argb: 'FF' + s.fc } : undefined };
+    if (s.bg) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + s.bg } };
+    if (s.bd){ const b = {}; ['left', 'right', 'top', 'bottom'].forEach((k, i) => { if (BD[s.bd[i]]) b[k] = { style: BD[s.bd[i]] }; }); c.border = b; }
+    if (s.al) c.alignment = { horizontal: s.al, vertical: 'middle' };
+    if (s.nf) c.numFmt = s.nf; };
+  // aplica um bloco de estilos (chaves "B3" relativas) a partir da linha r0
+  const bloco = (mapa, r0) => Object.keys(mapa).forEach(k => { const m = k.match(/^([A-Z])(\d+)$/); estilo(m[1] + (r0 + +m[2]), mapa[k]); });
+  const put = (ref, v) => { if (v === undefined || v === null || v === '') return; const c = ws.getCell(ref);
+    if (!c.font || c.font.name !== 'Arial') c.font = { name: 'Arial', size: 10 };
+    c.value = (v && typeof v === 'object' && v.f) ? { formula: v.f, result: v.v } : v; };
+  const data = iso => iso ? new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))) : '';
+  const num = v => (+v || v);
+  const cans = X.ca ? X.ca.linhas : [], recs = X.rc ? X.rc.linhas : [], temOutras = !!A.fin.outras;
+  // posições: notas a partir da linha 38 (mín. 22 linhas, como na base), cancelamentos (mín. 13) e recibos (+10 linhas livres)
+  const NF0 = 38, NF1 = NF0 + Math.max(X.notas.length, 22) - 1;
+  const CB = NF1 + 1, CA_T = CB + 2, CA_H = CB + 4, CA_TOT = CB + 5, CA_CAB = CB + 6, CA0 = CB + 7, CA1 = CA0 + Math.max(cans.length, 13) - 1;
+  const RB = CA1 + 1, RC_T = RB + 3, RC_H = RB + 4, RC_TOT = RB + 5, RC_CAB = RB + 6, RC0 = RB + 7, RC1 = RC0 + recs.length + 10 - 1;
+  // estilos
+  bloco(E.topo, 1);
+  for (let r = NF0; r <= NF1; r++) bloco(E.nota, r);
+  bloco(E.canCab, CB); for (let r = CA0; r <= CA1; r++){ bloco(E.canLin, r); estilo('D' + r, DATA_BD); }
+  bloco(E.recCab, RB); for (let r = RC0; r <= RC1; r++){ bloco(E.recLin, r); estilo('D' + r, DATA_BD); }
+  Object.keys(E.h).forEach(r => { ws.getRow(+r).height = E.h[r]; });
+  ['B33:D33', 'B35:D36', 'M35:N36', 'E5:F5', 'E7:F7', 'E16:F16', 'E17:F17', 'E18:F18', 'E19:F19',
+   'B' + CB + ':C' + CB, 'B' + CA_H + ':D' + CA_TOT, 'L' + CA_H + ':M' + CA_TOT, 'B' + RC_H + ':D' + RC_TOT, 'L' + RC_H + ':M' + RC_TOT].forEach(m => ws.mergeCells(m));
+  // resumo
   put('B3', 'Recibos'); put('C3', { f: 'E' + RC_TOT, v: A.recibos }); put('D3', { f: 'C3-E' + RC_TOT, v: 0 });
   put('B4', 'Cancelamento de Recibos'); put('C4', { f: 'E' + CA_TOT, v: -A.cancel }); put('D4', { f: 'C4-E' + CA_TOT, v: 0 });
   put('B5', 'Udigital'); put('C5', { f: 'E36', v: A.udig }); put('D5', { f: 'C5-E36', v: 0 });
   put('B6', 'Exportação'); put('C6', 0);
   put('B7', 'TOTAL'); put('C7', { f: 'SUM(C3:C6)', v: r2(A.recibos - A.cancel + A.udig) });
-  put('B9', 'Receita Financeira'); put('C9', { f: 'SUM(C10:C15)', v: A.totFin });
-  put('B10', 'Juros Recebidos'); put('C10', A.fin.juros); put('B11', 'Atualização Selic'); put('C11', A.fin.selic); put('B12', 'Receita de Patrocinio'); put('C12', A.fin.patrocinio);
-  put('B13', 'Descontos Obtidos'); put('C13', A.fin.descontos); put('B14', 'Rend. Aplicações'); put('C14', A.fin.rendimentos);
-  if (A.fin.outras){ put('B15', 'Outras receitas financeiras'); put('C15', A.fin.outras); }
+  const finAte = temOutras ? 'C15' : 'C14', finNc = temOutras ? 'C10+C11+C13+C14+C15' : 'C10+C11+C13+C14';
+  put('B9', 'Receita Financeira'); put('C9', { f: 'SUM(C10:' + finAte + ')', v: A.totFin });
+  put('B10', 'Juros Recebidos'); put('C10', A.fin.juros || 0); put('B11', 'Atualização Selic'); put('C11', A.fin.selic || 0); put('B12', 'Receita de Patrocinio'); put('C12', A.fin.patrocinio || 0);
+  put('B13', 'Descontos Obtidos'); put('C13', A.fin.descontos || 0); put('B14', 'Rend. Aplicações'); put('C14', A.fin.rendimentos || 0);
+  if (temOutras){ estilo('B15', 4); estilo('C15', 5); put('B15', 'Outras receitas financeiras'); put('C15', A.fin.outras); }
   put('J16', 'Tipo'); put('K16', 'Tributa');
   put('B17', 'ISS>>>>>>'); put('C17', { f: 'C5*0.02', v: A.iss }); put('D17', { f: 'K36-C17', v: r2(A.issNotas - A.iss) }); put('J17', 'Udigital:'); put('K17', 'Iss / Pis / Cofins / Cprb / Irpj / Csll');
   put('B18', 'ISS Retido>'); put('C18', { f: 'H36', v: A.issRet }); put('D18', { f: 'H36-C18', v: 0 }); put('J18', 'Recibos:'); put('K18', 'Pis / Cofins / Cprb / Irpj / Csll');
@@ -1500,7 +1531,7 @@ function planilhaApuracao(){
   put('B22', 'PIS'); put('C22', { f: '(($C$5+$C$4+$C$3)*0.0065)', v: A.pisCum }); put('E22', 'COFINS'); put('F22', { f: '(($C$5+$C$3+$C$4)*3%)', v: A.cofCum });
   put('B23', 'Retenções'); put('C23', { f: 'I36', v: A.retPis }); put('D23', { f: 'C23-I36', v: 0 }); put('E23', 'Retenções'); put('F23', { f: 'J36', v: A.retCof });
   put('B24', 'Recolher '); put('C24', { f: '$C$22-$C$23', v: A.pisRecolher }); put('E24', 'Recolher '); put('F24', { f: 'F22-F23', v: A.cofRecolher });
-  put('B26', 'PIS Não Cumulativo'); put('C26', { f: '((C10+C11+C13+C14+C15)*0.65%)+(C12*1.65%)', v: A.pisNc }); put('E26', 'COFINS Não Cumulativo'); put('F26', { f: '((C10+C11+C13+C14+C15)*4%)+(C12*7.6%)', v: A.cofNc });
+  put('B26', 'PIS Não Cumulativo'); put('C26', { f: '((' + finNc + ')*0.65%)+(C12*1.65%)', v: A.pisNc }); put('E26', 'COFINS Não Cumulativo'); put('F26', { f: '((' + finNc + ')*4%)+(C12*7.6%)', v: A.cofNc });
   put('B27', 'Recolher '); put('C27', { f: 'C26', v: A.pisNc }); put('E27', 'Recolher '); put('F27', { f: 'F26', v: A.cofNc });
   put('B29', 'TOTAL'); put('C29', { f: 'C24+C27', v: A.pisTotal }); put('E29', 'TOTAL'); put('F29', { f: 'F24+F27', v: A.cofTotal });
   put('B31', 'Devolução de venda'); put('C31', 0);
@@ -1510,25 +1541,36 @@ function planilhaApuracao(){
   cabNf.forEach((t, i) => put('EFGHIJKL'[i] + '35', t));
   const campos = [o => o.bruto, o => o.liq, o => o.ir, o => o.issRet || 0, o => o.pisRet || 0, o => o.cofRet || 0, o => o.iss || 0, o => o.csllRet || 0];
   campos.forEach((fn, i) => { const col = 'EFGHIJKL'[i]; put(col + '36', { f: 'SUM(' + col + NF0 + ':' + col + NF1 + ')', v: soma(X.notas, fn) }); });
-  ['Nro Nota', 'Razão Social Parceiro', 'CNPJ.CPF Parceiro'].forEach((t, i) => put('BCD'[i] + '37', t)); cabNf.forEach((t, i) => put('EFGHIJKL'[i] + '37', t)); put('M37', 'Nro Único'); put('N37', 'Observações');
-  X.notas.forEach((o, k) => { const r = NF0 + k; put('B' + r, +o.nota || o.nota); put('C' + r, o.parc); put('D' + r, o.cnpj); campos.forEach((fn, i) => put('EFGHIJKL'[i] + r, fn(o))); put('M' + r, o.nun ? +o.nun || o.nun : ''); });
-  // cancelamentos
+  ['Nro Nota', 'Razão Social Parceiro', 'CNPJ.CPF Parceiro'].forEach((t, i) => put('BCD'[i] + '37', t)); cabNf.forEach((t, i) => put('EFGHIJKL'[i] + '37', t));
+  put('M37', 'Nro Único'); put('N37', 'Observações'); put('O37', 'IRRF < R$ 10?');
+  for (let r = NF0; r <= NF1; r++){ const o = X.notas[r - NF0];
+    if (o){ put('B' + r, num(o.nota)); put('C' + r, o.parc); put('D' + r, o.cnpj); campos.forEach((fn, i) => put('EFGHIJKL'[i] + r, r2(fn(o)))); put('M' + r, o.nun ? num(o.nun) : ''); }
+    put('O' + r, { f: 'IF(E' + r + '="","",IF(N' + r + '="SIMPLES NACIONAL","SN",IF(N' + r + '="CANCELADA","Cancelada",IF(N' + r + '="PESSOA FÍSICA","Pessoa Física",IF(N' + r + '="EXPORTAÇÃO","Exportação",IF(ROUND(E' + r + '*1.5%<10,2),"< R$ 10,00",ROUND(E' + r + '*1.5%-G' + r + ',2)))))))' }); }
+  // cancelamentos (valores positivos; o total entra negativo, como na base)
   put('B' + CA_T, 'CANCELAMENTO FATURAMENTO DE LOCAÇÃO :'); put('B' + CA_H, 'TOTAIS DOS RECIBOS CANCELADOS DO MÊS'); put('E' + CA_H, 'Valor ');
-  put('E' + CA_TOT, { f: 'SUM(E' + CA0 + ':E' + CA1 + ')', v: -A.cancel });
-  ['Nro Nota', 'Razão Social Parceiro', 'Data', 'Valor ', 'Nro Único'].forEach((t, i) => put('BCDEF'[i] + CA_CAB, t)); put('M' + CA_CAB, 'Observações');
-  cans.forEach((x, k) => { const r = CA0 + k; put('B' + r, +x.nota || x.nota); put('C' + r, x.parc); put('D' + r, br(x.data)); put('E' + r, -x.vnota); put('F' + r, x.nun ? +x.nun || x.nun : ''); });
+  put('E' + CA_TOT, { f: '-SUM(E' + CA0 + ':E' + CA1 + ')', v: -A.cancel });
+  ['Nro Nota', 'Razão Social Parceiro', 'Data', 'Valor ', 'Nro Único'].forEach((t, i) => put('BCDEF'[i] + CA_CAB, t)); put('L' + CA_CAB, 'Nro Único'); put('M' + CA_CAB, 'Observações');
+  cans.forEach((x, k) => { const r = CA0 + k; put('B' + r, num(x.nota)); put('C' + r, x.parc); put('D' + r, data(x.data)); put('E' + r, r2(x.vnota)); put('F' + r, x.nun ? num(x.nun) : ''); });
   // recibos
   put('B' + RC_T, 'DETALHAMENTO FATURAMENTO DE LOCAÇÃO :'); put('B' + RC_H, 'TOTAIS DOS RECIBOS DO MÊS'); put('E' + RC_H, 'Valor ');
   put('E' + RC_TOT, { f: 'SUM(E' + RC0 + ':E' + RC1 + ')', v: A.recibos });
-  ['Nro Nota', 'Razão Social Parceiro', 'Data', 'Valor ', 'Nro Único'].forEach((t, i) => put('BCDEF'[i] + RC_CAB, t)); put('M' + RC_CAB, 'Observações');
-  recs.forEach((x, k) => { const r = RC0 + k; put('B' + r, +x.nota || x.nota); put('C' + r, x.parc); put('D' + r, br(x.data)); put('E' + r, x.vnota); put('F' + r, x.nun ? +x.nun || x.nun : ''); });
-  ws['!ref'] = 'A1:N' + RC1;
-  ws['!cols'] = [{ wch: 2 }, { wch: 34 }, { wch: 40 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 36 }, { wch: 12 }, { wch: 12 }, { wch: 16 }];
-  const MES_N = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, MES_N[+mes.slice(5) - 1] + ' ' + mes.slice(0, 4));
+  ['Nro Nota', 'Razão Social Parceiro', 'Data', 'Valor ', 'Nro Único'].forEach((t, i) => put('BCDEF'[i] + RC_CAB, t)); put('L' + RC_CAB, 'Nro Único'); put('M' + RC_CAB, 'Observações'); put('N' + RC_CAB, 'IRRF < R$ 10?');
+  recs.forEach((x, k) => { const r = RC0 + k; put('B' + r, num(x.nota)); put('C' + r, x.parc); put('D' + r, data(x.data)); put('E' + r, r2(x.vnota)); put('F' + r, x.nun ? num(x.nun) : ''); });
+  ws.pageSetup.printArea = 'A1:M' + RC1;
   return wb;
 }
-function baixarApuracao(){ if (!R.piscofins) return; XLSX.writeFile(planilhaApuracao(), 'Apuração PIS e COFINS - Datacom - ' + mes.slice(5) + '.' + mes.slice(0, 4) + '.xlsx'); }
+function carregarScript(src, global){
+  return new Promise((ok, erro) => { if (window[global]) return ok();
+    const sc = document.createElement('script'); sc.src = src; sc.onload = () => ok(); sc.onerror = () => erro(new Error('não consegui carregar ' + src)); document.head.appendChild(sc); });
+}
+async function baixarApuracao(){
+  if (!R.piscofins) return;
+  try {
+    const wb = await planilhaApuracao(), buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = 'Apuração PIS e COFINS - Datacom - ' + mes.slice(5) + '.' + mes.slice(0, 4) + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch(e){ msg('Não consegui gerar a planilha: ' + e.message, 'warn'); }
+}
 const RENDER = { bancos: renderBancos, receber: renderReceber, pagar: renderPagar, consorcios: renderConsorcios, emprestimos: renderEmprestimos, faturamento: renderFaturamento, pdd: renderPdd, viagem: renderViagem,
   provisoes: renderProvisoes, folha: renderFolha, piscofins: renderPisCofins };
 function renderStatusRel(){

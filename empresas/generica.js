@@ -120,7 +120,34 @@
     var op = {}; CATS.forEach(function(k){ op[k[0]] = k[3]; });
     var termos = function(cat){ return porCat[cat].map(function(g){ return [g.c, 1, op[cat]]; }); };
     var filhos = function(cat){ return porCat[cat].map(function(g){ return no(prox++, rotulo(g.d, g.c), 'rs', L([[g.c, 1, op[cat]]])); }); };
-    var DTREE = [
+    var DE = DRE_EMP(sv), DTREE, EXTRA = [], digs = {};
+    if (DE){
+      // DRE própria da empresa: mesmas linhas-chave, contas e subgrupos definidos à mão (DRE_EMP)
+      var mk = function(sp, op){ var ch = (sp[2] || []).map(function(x){ return mk(x, op); });
+        return no(prox++, sp[0], ch.length ? 'rst' : 'rs', L(sp[1].map(function(c){ return [c, 1, op]; })), ch); };
+      var lin = function(r, l, t, cat){ var x = DE.linhas[cat], op = DE.op[cat];
+        return no(r, l, t, L(x[0].map(function(c){ return [c, 1, op]; })), (x[1] || []).map(function(sp){ return mk(sp, op); })); };
+      DTREE = [
+        lin(6, 'RECEITA BRUTA', 'rt', 'rb'), lin(7, '( - ) Deduções', 'rst', 'ded'),
+        no(14, 'RECEITA LÍQUIDA', 'rt', C([6, 1], [7, -1])),
+        lin(15, '( - ) Custos', 'rst', 'custo'),
+        no(60, '≈ MARGEM BRUTA', 'rst', C([14, 1], [15, -1])),
+        no(61, 'DESPESAS TOTAIS', 'rt', C([62, 1], [69, 1])),
+        lin(62, 'Desp. Comerciais', 'rst', 'dcom'),
+        (function(){ var n = lin(69, 'Desp. Operacionais', 'rst', 'dop'); var d = DE.linhas.depr, op = DE.op.depr;
+          n.c = (n.c || []).concat([no(59, 'Depreciações e Amortizações', d[1] && d[1].length ? 'rst' : 'rs', L(d[0].map(function(c){ return [c, 1, op]; })), (d[1] || []).map(function(sp){ return mk(sp, op); }))]); return n; })(),
+        no(78, 'RESULTADO OPERACIONAL', 'rt', C([60, 1], [61, -1])),
+        lin(79, 'OUTRAS RECEITAS E DESPESAS', 'rst', 'out'),
+        no(82, 'RESULTADO FINANCEIRO', 'rst', C([84, 1], [83, 1]), [lin(83, 'Receita Financeira', 'rs', 'rfin'), lin(84, 'Despesa Financeira', 'rs', 'dfin')]),
+        no(85, 'RES. ANTES IRPJ E CSLL', 'rt', C([78, 1], [79, -1], [82, -1])),
+        no(86, 'PROVISÃO IRPJ E CSLL', 'rst', C([87, 1], [88, 1]), [lin(87, 'IRPJ', 'rs', 'ir'), lin(88, 'CSLL', 'rs', 'cs')]),
+        no(89, 'LUCRO LÍQUIDO', 'rt', C([85, 1], [86, -1])),
+        no(90, 'EBITDA', 'rt', C([78, 1], [59, 1]))
+      ];
+      [83, 84, 87, 88].forEach(function(r){ var n = DTREE.reduce(function(a, x){ return a || (x.r === r ? x : (x.c || []).filter(function(y){ return y.r === r; })[0]); }, null); if (n && n.c) n.t = 'rst'; });
+      EXTRA = DE.extra.slice(); digs['3'] = 1;
+    } else {
+    DTREE = [
       no(6, 'RECEITA BRUTA', 'rt', L(termos('rb')), filhos('rb')),
       no(7, '( - ) Deduções', 'rst', L(termos('ded')), filhos('ded')),
       no(14, 'RECEITA LÍQUIDA', 'rt', C([6, 1], [7, -1])),
@@ -143,13 +170,13 @@
       no(89, 'LUCRO LÍQUIDO', 'rt', C([85, 1], [86, -1])),
       no(90, 'EBITDA', 'rt', C([78, 1], [59, 1]))
     ];
-    REC[58] = L();   // depreciação dentro dos custos (não separada)
     // conta nova fora de todas as linhas: entra no grupo do plano mais próximo (o mais longo primeiro)
     var pai = {}; CATS.forEach(function(k){ pai[k[0]] = k[2]; });
-    var EXTRA = [], digs = {};
     (sv.dre || []).forEach(function(g){ if (g && g.k){ EXTRA.push([g.c, pai[g.k]]); digs[g.c.charAt(0)] = 1; } });
     EXTRA.sort(function(a, b){ return b[0].length - a[0].length; });
     Object.keys(digs).forEach(function(d){ EXTRA.push([d, 79]); });
+    }
+    REC[58] = L();   // depreciação dentro dos custos (não separada)
     // balanço
     var BR = {}; LINHAS.forEach(function(l){ BR[l[0]] = [[], l[3]]; });
     (sv.linhas || []).forEach(function(l){ if (l && l.k && BR[l.k]) BR[l.k][0].push(l.c); });
@@ -171,7 +198,7 @@
       DTREE: DTREE, DRE_RECIPE: REC,
       DRE_ORDER: [14, 60, 61, 78, 82, 85, 86, 89, 90],
       ROW2DKEY: { 6: 'rb', 7: 'ded', 14: 'rl', 15: 'custos', 58: 'df', 59: 'da', 60: 'mb', 61: 'dt', 62: 'dc', 69: 'dop', 78: 'ro', 82: 'rf', 84: 'dfn', 83: 'rcf', 79: 'out', 85: 'ai', 87: 'ir', 88: 'cs', 89: 'll', 90: 'eb' },
-      DRE_EXTRA_PAI: EXTRA,
+      DRE_EXTRA_PAI: EXTRA, dreVer: DE ? DE.ver : undefined,   // dreVer: muda quando a DRE própria muda (refaz a DRE dos meses guardados)
       BAL_RECIPE: BR, BAL_GRUPOS: BG, BAL_DET: {},
       ROT: {}, DESCS: {}, guardarMov: true
     };
@@ -195,6 +222,79 @@
       retIR: [['1.1.3.01.01.00006', 'IRRF retido na fonte'], ['1.1.3.01.01.00005', 'IRRF s/ aplicação financeira']],
       retCS: [['1.1.3.01.01.00002', 'CSLL a recuperar']],
       provIR: '3.4.1.01.01.00001', provCS: '3.4.1.01.02.00001', recIR: '2.1.1.02.01.00001', recCS: '2.1.1.02.01.00002'
+    };
+  }
+  /* DRE própria de uma empresa do cadastro (mesmas linhas-chave da DRE do Hub; só as contas mudam).
+     linhas[cat] = [prefixos que somam a linha, subgrupos/contas]; subgrupo = [rótulo, contas/prefixos, filhos].
+     A linha soma pelos prefixos do grupo: conta nova do grupo entra no total e aparece sozinha como linha nova.
+     Nuvem Datacom (empresa de serviços: locação de infraestrutura e serviços de TI), plano de contas do Sankhya. */
+  function DRE_EMP(sv){
+    if (!/datacom/i.test((sv.id || '') + ' ' + (sv.titulo || ''))) return null;
+    var c = function(sufixo, rotulo){ return [rotulo, [sufixo]]; };
+    var ADM = '3.2.1.01.', CUS = '3.1.2.01.01.';
+    return {
+      ver: 'dtc-1',
+      op: { rb: 'CD', ded: 'DC', custo: 'DC', dcom: 'DC', dop: 'DC', depr: 'DC', out: 'DC', rfin: 'DC', dfin: 'DC', ir: 'DC', cs: 'DC' },
+      linhas: {
+        rb: [['3.1.1.01'], [
+          ['Locação de Infraestrutura', ['3.1.1.01.02']],
+          ['Serviços', ['3.1.1.01.01'], [
+            c('3.1.1.01.01.00007', 'Mensalidade iPaaS'), c('3.1.1.01.01.00008', 'Integração / Setup'),
+            c('3.1.1.01.01.00009', 'Locação'), c('3.1.1.01.01.00010', 'Horas DBA Center')]]]],
+        ded: [['3.1.1.02'], [
+          ['Locação Cancelada', ['3.1.1.02.01']], c('3.1.1.02.02.00002', 'PIS s/ Faturamento'),
+          c('3.1.1.02.02.00001', 'COFINS s/ Faturamento'), c('3.1.1.02.02.00003', 'ISS')]],
+        custo: [['3.1.2'], [
+          ['Serviços de Terceiros', [CUS + '00023', CUS + '00028', CUS + '00012'], [
+            c(CUS + '00023', 'Serviços de Terceiros'), c(CUS + '00028', 'Serviços PJ (CD)'), c(CUS + '00012', 'Horas de Desenvolvimento')]],
+          ['Infraestrutura e Hospedagem', [CUS + '00016', CUS + '00015', CUS + '00017', CUS + '00027', CUS + '00011', CUS + '00026'], [
+            c(CUS + '00016', 'Hospedagem'), c(CUS + '00015', 'Internet Link - Acesso do Cliente'), c(CUS + '00017', 'Servidor'),
+            c(CUS + '00027', 'Aluguel de Firewall'), c(CUS + '00011', 'Manutenção de Equipamentos'), c(CUS + '00026', 'Equipamentos de Pequeno Valor')]],
+          ['Softwares e Licenças', [CUS + '00021', CUS + '00020', CUS + '00018', CUS + '00019'], [
+            c(CUS + '00021', 'Software'), c(CUS + '00020', 'Licenças de Uso'), c(CUS + '00018', 'E-mail'), c(CUS + '00019', 'Assinatura Digital')]],
+          ['Comissões e Prospecção', [CUS + '00013', CUS + '00022'], [
+            c(CUS + '00013', 'Comissão Vendedores'), c(CUS + '00022', 'Custo Prospecção de Clientes')]]]],
+        dcom: [[], []],
+        dop: [['3.2.1'], [
+          ['Folha de Pagamento', ['01.00001', '01.00002', '01.00003', '01.00004', '01.00005', '01.00007', '01.00008', '01.00009', '01.00010', '01.00011', '01.00012', '01.00013', '01.00033'].map(function(x){ return ADM + x; }), [
+            c(ADM + '01.00001', 'Salários e Ordenados'), c(ADM + '01.00004', 'Pró-Labore'), c(ADM + '01.00033', 'Jovem Aprendiz'),
+            c(ADM + '01.00008', 'Férias e Abonos'), c(ADM + '01.00011', '13º Salário'), c(ADM + '01.00007', 'Aviso Prévio e Indenizações'),
+            c(ADM + '01.00003', 'INSS'), c(ADM + '01.00005', 'INSS s/ Pró-Labore'), c(ADM + '01.00010', 'INSS s/ Férias e Abono'), c(ADM + '01.00013', 'INSS s/ 13º Salário'),
+            c(ADM + '01.00002', 'FGTS'), c(ADM + '01.00009', 'FGTS s/ Férias e Abono'), c(ADM + '01.00012', 'FGTS s/ 13º Salário')]],
+          ['Benefícios Func.', ['01.00015', '01.00016', '01.00017', '01.00022', '01.00025', '01.00027', '01.00029', '01.00031', '01.00032', '06.00007'].map(function(x){ return ADM + x; }), [
+            c(ADM + '01.00017', 'Assistência Médica/Odont. e Farmacêutica'), c(ADM + '01.00016', 'Auxílio Alimentação'), c(ADM + '01.00022', 'Lanches e Refeições'),
+            c(ADM + '01.00015', 'Vale Transporte'), c(ADM + '01.00025', 'Seguro de Vida'), c(ADM + '01.00027', 'Exame Admissional'),
+            c(ADM + '01.00029', 'Cursos e Treinamentos'), c(ADM + '01.00032', 'Ponto Eletrônico'), c(ADM + '01.00031', 'Outros Benefícios'),
+            c(ADM + '06.00007', 'Confraternizações')]],
+          ['Marketing', [ADM + '06.00004', ADM + '06.00006', ADM + '03.00017', ADM + '03.00018', ADM + '03.00019'], [
+            c(ADM + '06.00006', 'Comunicação e Marketing'), c(ADM + '03.00018', 'Gerenciamento de Mídia Social'), c(ADM + '03.00017', 'Produção Material Publicitário'),
+            c(ADM + '06.00004', 'Feiras e Eventos'), c(ADM + '03.00019', 'Manutenção do Site')]],
+          ['Utilidades e Serviços', [ADM + '03.00003', ADM + '03.00013'], [
+            c(ADM + '03.00003', 'Internet e Telefonia'), c(ADM + '03.00013', 'Correios')]],
+          ['Ocupação', [ADM + '03.00001', ADM + '03.00002', ADM + '03.00006'], [
+            c(ADM + '03.00001', 'Aluguéis e Condomínios'), c(ADM + '03.00002', 'Conservação e Reparos'), c(ADM + '03.00006', 'Seguro')]],
+          ['Serviços de Terceiros', [ADM + '04'], [
+            c(ADM + '04.00002', 'Honorários Consultoria'), c(ADM + '04.00001', 'Honorários Jurídicos'),
+            c(ADM + '04.00011', 'Honorários Contábeis'), c(ADM + '04.00012', 'Custas Processuais')]],
+          ['Desp. Administrativas', [ADM + '02', ADM + '07', ADM + '09', ADM + '10', ADM + '01.00024', ADM + '01.00028'], [
+            c(ADM + '07.00007', 'Cartão de Crédito'), c(ADM + '02.00002', 'Despesa com Viagens'), c(ADM + '02.00003', 'Despesa com Veículos'),
+            c(ADM + '07.00002', 'Material de Escritório'), c(ADM + '10.00003', 'Perdas no Recebimento de Créditos'),
+            c(ADM + '09.00001', 'Brindes e Doações Indedutíveis'), c(ADM + '01.00028', 'Associações e Sindicatos'), c(ADM + '01.00024', 'Contribuições Sindicais')]],
+          ['Desp. Tributárias', ['3.2.1.02']]]],
+        depr: [[ADM + '08'], []],
+        out: [['3.3'], [c('3.3.1.01.02.00006', 'Receitas de Patrocínio')]],
+        rfin: [['3.2.2.01.01'], [
+          c('3.2.2.01.01.00003', 'Juros Recebidos'), c('3.2.2.01.01.00001', 'Rendimentos Aplicações'),
+          c('3.2.2.01.01.00004', '(-) PIS s/ Receitas Financeiras'), c('3.2.2.01.01.00005', '(-) COFINS s/ Receitas Financeiras')]],
+        dfin: [['3.2.2.01.02'], [
+          c('3.2.2.01.02.00011', 'Juros e Multa Moratórios'), c('3.2.2.01.02.00002', 'Juros Empréstimos e Financiamentos'),
+          c('3.2.2.01.02.00001', 'Juros Pagos'), c('3.2.2.01.02.00008', 'Tarifa Bancária'), c('3.2.2.01.02.00004', 'IOF')]],
+        ir: [['3.4.1.01.01'], []],
+        cs: [['3.4.1.01.02'], []]
+      },
+      // conta nova fora das linhas acima: vai para a linha do grupo mais próximo
+      extra: [['3.1.1.01', 6], ['3.1.1.02', 7], ['3.1.2', 15], ['3.2.1.01.08', 59], ['3.2.1', 69], ['3.2.2.01.01', 83], ['3.2.2', 84],
+              ['3.3', 79], ['3.4.1.01.02', 88], ['3.4', 87], ['3', 79]]
     };
   }
   // conciliações próprias de uma empresa do cadastro (Nuvem Datacom: relatórios do Sankhya, conciliacao/datacom.html)
