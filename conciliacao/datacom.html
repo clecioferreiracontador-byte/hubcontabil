@@ -997,9 +997,16 @@ function calcPisCofins(){
   const baseFin = r2(fin.juros + fin.selic + fin.descontos + fin.rendimentos + fin.outras), totFin = r2(baseFin + fin.patrocinio);
   const base = r2(recibos + udig - cancel);
   const pisCum = r2(base * PISC.pis), cofCum = r2(base * PISC.cof);
-  const retPis = soma(notas, o => o.pisRet || 0), retCof = soma(notas, o => o.cofRet || 0);
+  let retPis = soma(notas, o => o.pisRet || 0), retCof = soma(notas, o => o.cofRet || 0), retFonte = 'notas';
+  // 1363 sem as colunas de impostos lidas (importado numa versão anterior desta tela) ou sem 1363 no mês: as retenções
+  // vêm do balancete (débitos do mês no PIS/COFINS a recuperar, onde a retenção da nota é contabilizada)
+  const nfSemImp = !!(nf && nf.linhas.length && !nf.linhas.some(x => IMP_NF.some(([k]) => x[k])));
+  if ((nfSemImp || !nf) && BAL){
+    const dRet = c => BAL[c] ? r2(Math.abs(+BAL[c].d || 0)) : 0, bp = dRet(PISC.pisRet), bc = dRet(PISC.cofRet);
+    if (bp || bc){ retPis = bp; retCof = bc; retFonte = 'balancete'; }
+  }
   const pisNc = r2(baseFin * PISC.pisNc + fin.patrocinio * PISC.pisPat), cofNc = r2(baseFin * PISC.cofNc + fin.patrocinio * PISC.cofPat);
-  const A = { recibos, cancel, udig, exp: 0, base, fin, baseFin, totFin, contasFin, pisCum, cofCum, retPis, retCof, pisRecolher: r2(pisCum - retPis), cofRecolher: r2(cofCum - retCof), pisNc, cofNc,
+  const A = { recibos, cancel, udig, exp: 0, base, fin, baseFin, totFin, contasFin, pisCum, cofCum, retPis, retCof, retFonte, nfSemImp, pisRecolher: r2(pisCum - retPis), cofRecolher: r2(cofCum - retCof), pisNc, cofNc,
     iss: r2(udig * PISC.iss), issRet: soma(notas, o => o.issRet || 0), issNotas: soma(notas, o => o.iss || 0) };
   A.pisTotal = r2(A.pisRecolher + pisNc); A.cofTotal = r2(A.cofRecolher + cofNc);
   const mv = c => !BAL ? NaN : !BAL[c] ? 0 : r2(Math.abs(+BAL[c].d || 0) - Math.abs(+BAL[c].c || 0));   // débitos − créditos do mês
@@ -1012,8 +1019,8 @@ function calcPisCofins(){
     linha({ sec: 'piscofins', lado: -1, contas: PISC.cofFin, nome: '(-) COFINS s/ receitas financeiras · débitos − créditos do mês', esperado: cofNc, ctb: mv(PISC.cofFin), detalhe: 'Receitas financeiras ' + fmt(baseFin) + ' × 4%' + (fin.patrocinio ? ' + patrocínio ' + fmt(fin.patrocinio) + ' × 7,6%' : '') }),
     linha({ sec: 'piscofins', contas: PISC.pisRet, nome: 'PIS a recuperar (retido nas notas, compensado na apuração)', esperado: 0, detalhe: 'Retenções do mês ' + fmt(retPis) + ' compensadas no PIS a recolher: saldo zero' }),
     linha({ sec: 'piscofins', contas: PISC.cofRet, nome: 'COFINS a recuperar (retido nas notas, compensado na apuração)', esperado: 0, detalhe: 'Retenções do mês ' + fmt(retCof) + ' compensadas na COFINS a recolher: saldo zero' }),
-    linha({ sec: 'piscofins', contas: PISC.pisRec, nome: 'PIS a recolher', esperado: -A.pisTotal, detalhe: 'Apuração de ' + ref + ': cumulativo ' + fmt(A.pisRecolher) + ' + não cumulativo ' + fmt(pisNc) + ' (vence no mês seguinte)' }),
-    linha({ sec: 'piscofins', contas: PISC.cofRec, nome: 'COFINS a recolher', esperado: -A.cofTotal, detalhe: 'Apuração de ' + ref + ': cumulativo ' + fmt(A.cofRecolher) + ' + não cumulativo ' + fmt(cofNc) + ' (vence no mês seguinte)' })
+    linha({ sec: 'piscofins', semSup: true, contas: PISC.pisRec, nome: 'PIS a recolher', esperado: -A.pisTotal, detalhe: 'Apuração de ' + ref + ': cumulativo ' + fmt(A.pisRecolher) + ' + não cumulativo ' + fmt(pisNc) + ' (vence no mês seguinte)' }),
+    linha({ sec: 'piscofins', semSup: true, contas: PISC.cofRec, nome: 'COFINS a recolher', esperado: -A.cofTotal, detalhe: 'Apuração de ' + ref + ': cumulativo ' + fmt(A.cofRecolher) + ' + não cumulativo ' + fmt(cofNc) + ' (vence no mês seguinte)' })
   ];
   // lançamentos do mês e situação no balancete
   const H = t => (t + ' REF. ' + ref).toUpperCase();
@@ -1043,7 +1050,8 @@ function publicarSuportes(){
   Object.keys(SECOES).forEach(sc => {
     const fonte = SECOES[sc].fonte; if (!fonte || !R[sc]) return;
     R[sc].linhas.forEach(x => {
-      if (x.fora || x.st === 'semconta' || !x.contas.length || isNaN(x.esperado)) return;
+      // semSup: o saldo dessa conta vai ao Book por outro painel (PIS/COFINS a recolher: Tributos a pagar, com o que está em aberto)
+      if (x.fora || x.semSup || x.st === 'semconta' || !x.contas.length || isNaN(x.esperado)) return;
       // faturamento confere o MOVIMENTO do mês: o Book recebe o saldo final esperado (saldo atual corrigido pela
       // diferença; lado +1 = créditos, −1 = débitos). Grupo de contas (serviços): cada conta leva a diferença do grupo.
       if (x.lado && !isNaN(x.dif)){
@@ -1336,6 +1344,7 @@ function renderPisCofins(){
   const lin = (r, v, x) => '<tr><td class="left">' + r + '</td><td>' + (v === '' ? '' : f(v)) + '</td><td class="left muted small">' + (x || '') + '</td></tr>';
   let h = [X.rc, X.nf, X.ca].filter(Boolean).map(origemRel).join('') +
     kpis(X.linhas, kpi('PIS a recolher', f(A.pisTotal)) + kpi('COFINS a recolher', f(A.cofTotal)));
+  if (A.nfSemImp) h += '<div class="note">O 1363 de ' + mesLbl(mes) + ' foi importado numa versão anterior desta tela e os impostos das notas (PIS, COFINS, IR, CSLL e ISS retidos) não foram lidos' + (A.retFonte === 'balancete' ? ': as retenções abaixo vieram do balancete (débitos do mês no PIS/COFINS a recuperar)' : '') + '. Importe de novo o 1363 para conferir nota a nota.</div>';
   if (X.caNf) h += '<div class="note">O relatório importado como 1364 (cancelamentos) traz as mesmas notas do 1363 (NFEs de serviços): ficou fora da apuração. Importe o 1364 certo se houve cancelamento no mês.</div>';
   h += '<h3>Apuração de ' + mesLbl(mes) + '</h3><div class="tscroll"><table><thead><tr><th class="left">Item</th><th>Valor</th><th class="left">Origem</th></tr></thead><tbody>' +
     lin('Recibos', A.recibos, '1362 · Valor da Nota') + lin('Cancelamento de Recibos', -A.cancel, '1364 · Valor da Nota') + lin('Udigital (NFEs de serviços)', A.udig, '1363 · Valor Bruto, ' + X.notas.length + ' notas') + lin('Exportação', 0, 'não tributa PIS/COFINS') +
@@ -1346,7 +1355,7 @@ function renderPisCofins(){
     '</tbody></table></div>';
   h += '<div class="tscroll"><table><thead><tr><th class="left"></th><th>PIS</th><th>COFINS</th></tr></thead><tbody>' +
     '<tr><td class="left">Cumulativo (0,65% / 3%)</td><td>' + f(A.pisCum) + '</td><td>' + f(A.cofCum) + '</td></tr>' +
-    '<tr><td class="left">(−) Retenções nas notas</td><td>' + f(A.retPis) + '</td><td>' + f(A.retCof) + '</td></tr>' +
+    '<tr><td class="left">(−) Retenções nas notas' + (A.retFonte === 'balancete' ? ' <span class="muted small">(débitos do mês no PIS/COFINS a recuperar, balancete)</span>' : '') + '</td><td>' + f(A.retPis) + '</td><td>' + f(A.retCof) + '</td></tr>' +
     '<tr><td class="left"><b>Recolher cumulativo</b></td><td><b>' + f(A.pisRecolher) + '</b></td><td><b>' + f(A.cofRecolher) + '</b></td></tr>' +
     '<tr><td class="left"><b>Não cumulativo</b> (receitas financeiras 0,65% / 4%' + (A.fin.patrocinio ? '; patrocínio 1,65% / 7,6%' : '') + ')</td><td><b>' + f(A.pisNc) + '</b></td><td><b>' + f(A.cofNc) + '</b></td></tr>' +
     '</tbody><tfoot><tr><td class="left">Total a recolher</td><td>' + f(A.pisTotal) + '</td><td>' + f(A.cofTotal) + '</td></tr></tfoot></table></div>';

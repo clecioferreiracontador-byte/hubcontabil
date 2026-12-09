@@ -267,7 +267,7 @@ table.pv tr.dif td{font-weight:600}
 <header class="top"><div class="wrap">
   <div class="eyebrow">Audicon Contadores · Controladoria</div>
   <h1>Tributos a pagar — Controle x Contabilidade</h1>
-  <p>NHD Foods · Controle dos tributos a recolher (aba “Trib Pagar” do Book): provisões e pagamentos por conta, com o saldo na data-base conferido com o balancete</p>
+  <p id="hdSub">NHD Foods · Controle dos tributos a recolher (aba “Trib Pagar” do Book): provisões e pagamentos por conta, com o saldo na data-base conferido com o balancete</p>
 </div></header>
 <nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
   <span class="brand">Tributos a pagar</span>
@@ -285,8 +285,8 @@ table.pv tr.dif td{font-weight:600}
 <div class="box">
   <div class="upl" id="recImport" data-recolher="Importação (Book, aba Trib Pagar) e cópia dos dados">
     <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h8v13l-2-1.2-2 1.2-2-1.2-2 1.2zM6 5h4M6 8h4"/></svg>Controle de tributos a pagar</h3>
-    <div class="muted small">Importe o Book NHD (.xlsx, aba “Trib Pagar”) <b>ou</b> lance as provisões e os pagamentos aqui (etapa 3). Provisão entra negativa e pagamento/compensação positivo, como na planilha; o saldo de cada conta é a soma dos lançamentos até a data-base. Os saldos contábeis vêm do balancete importado no Book de conciliação.</div>
-    <div class="paste-actions"><button class="primary" type="button" onclick="document.getElementById('inTrib').click()">Importar Book (aba Trib Pagar)</button>
+    <div class="muted small" id="txImp">Importe o Book NHD (.xlsx, aba “Trib Pagar”) <b>ou</b> lance as provisões e os pagamentos aqui (etapa 3). Provisão entra negativa e pagamento/compensação positivo, como na planilha; o saldo de cada conta é a soma dos lançamentos até a data-base. Os saldos contábeis vêm do balancete importado no Book de conciliação.</div>
+    <div class="paste-actions"><button class="primary" type="button" onclick="document.getElementById('inTrib').click()" id="btBook">Importar Book (aba Trib Pagar)</button>
       <button type="button" onclick="exportJSON()">Exportar dados (JSON)</button> <button type="button" onclick="document.getElementById('inJson').click()">Importar dados (JSON)</button></div>
     <input type="file" id="inTrib" accept=".xlsx,.xlsm,.xls" onchange="importarBook(this.files[0]);this.value=''">
     <input type="file" id="inJson" accept="application/json" onchange="importJSON(this.files[0]);this.value=''">
@@ -311,7 +311,7 @@ table.pv tr.dif td{font-weight:600}
     <li>Os saldos do controle vão sozinhos para o <b>Book de conciliação</b> como suporte das contas.</li>
   </ol></div>
   <div class="box"><h2>Regras</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
-    <tr><td>R1</td><td>Mapeamento igual ao Book NHD: cada bloco da aba “Trib Pagar” é uma conta (CSLL 2.1.15.1008, IRPJ 2.1.15.1009, ICMS 2.1.15.2001 e ISS 2.1.15.3001). PIS e COFINS ficam no painel <b>PIS/COFINS</b>; a DCTFWeb (2.1.15.1011, com CSRF, IRRF e INSS retido) fica no painel <b>DCTFWeb</b>. O ICMS a recolher (2.1.15.2001), o ICMS ST a pagar (2.1.15.2004) e o ICMS DIFAL a recolher (2.1.15.2006) ficam no painel <b>ICMS</b>. Outras contas podem ser incluídas na etapa 5.</td></tr>
+    <tr id="trR1"><td>R1</td><td>Mapeamento igual ao Book NHD: cada bloco da aba “Trib Pagar” é uma conta (CSLL 2.1.15.1008, IRPJ 2.1.15.1009, ICMS 2.1.15.2001 e ISS 2.1.15.3001). PIS e COFINS ficam no painel <b>PIS/COFINS</b>; a DCTFWeb (2.1.15.1011, com CSRF, IRRF e INSS retido) fica no painel <b>DCTFWeb</b>. O ICMS a recolher (2.1.15.2001), o ICMS ST a pagar (2.1.15.2004) e o ICMS DIFAL a recolher (2.1.15.2006) ficam no painel <b>ICMS</b>. Outras contas podem ser incluídas na etapa 5.</td></tr>
     <tr><td>R2</td><td>Saldo do controle = soma dos lançamentos com data até a data-base (provisão negativa, pagamento positivo), igual à fórmula “Saldo findo dia” da planilha.</td></tr>
     <tr><td>R3</td><td>Diferença até R$ 0,01 é tratada como arredondamento.</td></tr>
     <tr><td>R4</td><td>Razão: em conta de passivo, <b>crédito = provisão</b> (entra negativo) e <b>débito = pagamento/compensação</b> (positivo). Os meses que vierem no razão substituem os lançamentos da planilha/razão daquele mês; o status e o check passam para o lançamento do razão de mesmo valor.</td></tr>
@@ -344,7 +344,7 @@ table.pv tr.dif td{font-weight:600}
     <div id="formLanc"></div>
     <div class="bensTopo" id="bensTopo"><div class="filters">
       <label>Conta<select id="fConta" onchange="renderLanc()"></select></label>
-      <label>Período<select id="fPer" onchange="renderLanc()"><option value="">Todos</option><option value="mes">Só do mês da data-base</option><option value="ate">Até a data-base</option><option value="manual">Só lançados aqui</option><option value="razao">Só vindos do razão</option></select></label>
+      <label>Período<select id="fPer" onchange="renderLanc()"><option value="">Todos</option><option value="mes">Só do mês da data-base</option><option value="ate">Até a data-base</option><option value="manual">Só lançados aqui</option><option value="razao">Só vindos do razão</option><option value="balancete">Só vindos do balancete</option></select></label>
       <label>Buscar<input type="text" id="fBusca" oninput="renderLanc()" placeholder="histórico, status"></label>
       <label class="ck" title="Provisão já paga/compensada e os pagamentos dela"><input type="checkbox" id="fOcultar" onchange="lsSet('aud-trib-ocultar',this.checked);renderLanc()"> ocultar os já quitados</label>
     </div></div>
@@ -418,9 +418,19 @@ const difTd = d => isNaN(d) ? '<td>—</td>' : `<td class="${ok(d) ? 'dok' : 'db
 // PIS (2.1.15.1002) e COFINS (2.1.15.1003) são conciliados no painel PIS/COFINS (apuração × guias × contabilidade)
 // DCTFWeb (2.1.15.1011) e as contas que alimentam ela (CSRF 2.1.15.1001, IRRF 2.1.15.1006, INSS retido 2.1.15.1007) são conciliadas no painel DCTFWeb (recibo × razão)
 // ICMS a recolher (2.1.15.2001), ICMS ST a pagar (2.1.15.2004) e ICMS DIFAL a recolher (2.1.15.2006) são conciliados no painel ICMS (SPED × guias × razão)
-const FORA_PIS_COFINS = ['2.1.15.1002', '2.1.15.1003', '2.1.15.1011', '2.1.15.1001', '2.1.15.1006', '2.1.15.1007', '2.1.15.2001', '2.1.15.2004', '2.1.15.2006'];
+// Empresa: NHD (Book aba "Trib Pagar", contas 2.1.15.xxxx) ou Nuvem Datacom (Book aba "Tributos a Recolher", contas 2.1.1.02.01.xxxxx).
+// Na Datacom ficam aqui IRPJ, CSLL, PIS e COFINS a recolher; as outras contas da aba (IRRF, DCTFWeb, ISS...) são de outros painéis.
+const EMP_TRIB = (function(){ const i = window.HubEmpresa && HubEmpresa.info; return /datacom/i.test(((i && i.id) || '') + ' ' + ((i && i.nome) || '')) ? 'datacom' : 'nhd'; })();
+const CFG_TRIB = {
+  nhd: { aba: /TRIB\s*PAGAR/, abaNome: 'Trib Pagar', codRe: /\d\.\d\.\d{2}\.\d{4}/, contaRe: /^2\.1\.15\.\d{4}$/, doBal: false,
+    fora: ['2.1.15.1002', '2.1.15.1003', '2.1.15.1011', '2.1.15.1001', '2.1.15.1006', '2.1.15.1007', '2.1.15.2001', '2.1.15.2004', '2.1.15.2006'],
+    padrao: [['2.1.15.1008', 'CSLL a recolher'], ['2.1.15.1009', 'IRPJ a recolher'], ['2.1.15.2001', 'ICMS a recolher'], ['2.1.15.3001', 'ISS retido a recolher']] },
+  datacom: { aba: /TRIBUTOS A RECOLHER/, abaNome: 'Tributos a Recolher', codRe: /\d\.\d\.\d\.\d{2}\.\d{2}\.\d{5}/, contaRe: /^2\.1\.1\.02\.01\.0000[1-4]$/, doBal: true, fora: [],
+    padrao: [['2.1.1.02.01.00001', 'IRPJ a recolher'], ['2.1.1.02.01.00002', 'CSLL a recolher'], ['2.1.1.02.01.00003', 'PIS a recolher'], ['2.1.1.02.01.00004', 'COFINS a recolher']] }
+}[EMP_TRIB];
+const FORA_PIS_COFINS = CFG_TRIB.fora;
 const PAINEL_FORA = c => ['2.1.15.1002', '2.1.15.1003'].includes(c) ? 'PIS/COFINS' : ['2.1.15.2001', '2.1.15.2004', '2.1.15.2006'].includes(c) ? 'ICMS' : 'DCTFWeb';
-const PADRAO = [['2.1.15.1008', 'CSLL a recolher'], ['2.1.15.1009', 'IRPJ a recolher'], ['2.1.15.2001', 'ICMS a recolher'], ['2.1.15.3001', 'ISS retido a recolher']];
+const PADRAO = CFG_TRIB.padrao;
 let dados = lsGet(LS, null);
 if (!dados || !Array.isArray(dados.contas)) dados = { contas: PADRAO.map(([conta, nome]) => ({ conta, nome, itens: [] })) };
 let mesAtual = '', balMes = null, mesesBal = [];
@@ -433,6 +443,15 @@ function semPisCofins(){ if (dados && Array.isArray(dados.contas)) dados.contas 
 })();
 semPisCofins();
 const contaDe = c => dados.contas.find(x => x.conta === c);
+if (EMP_TRIB === 'datacom'){
+  const nomeE = (window.HubEmpresa && HubEmpresa.info && HubEmpresa.info.nome) || 'Nuvem Datacom';
+  const t = (id, h) => { const el = $(id); if (el) el.innerHTML = h; };
+  t('hdSub', esc(nomeE) + ' · Controle do IRPJ, CSLL, PIS e COFINS a recolher (aba “Tributos a Recolher” do Book): provisões e pagamentos por conta, com o saldo na data-base conferido com o balancete e o que está em aberto');
+  t('txImp', 'Importe uma vez o Book da Datacom (.xlsx, aba “Tributos a Recolher”) para trazer o histórico em aberto. Nos meses seguintes os lançamentos vêm sozinhos: do <b>razão</b> do Book de conciliação, ou, sem razão, do <b>balancete</b> do mês (créditos = provisão, débitos = pagamento). Provisão entra negativa e pagamento/compensação positivo, como na planilha; o saldo de cada conta é a soma dos lançamentos até a data-base.');
+  t('btBook', 'Importar Book (aba Tributos a Recolher)');
+  t('trR1', '<td>R1</td><td>Mapeamento igual ao Book da Datacom: cada bloco da aba “Tributos a Recolher” é uma conta (IRPJ 2.1.1.02.01.00001, CSLL 2.1.1.02.01.00002, PIS 2.1.1.02.01.00003 e COFINS 2.1.1.02.01.00004). As outras contas da aba (IRRF, retidos, DCTFWeb, ISS) ficam nos painéis delas. A apuração do PIS/COFINS do mês continua na aba PIS/COFINS; aqui fica o saldo em aberto de cada guia.</td>');
+  const rec = $('recImport'); if (rec) rec.setAttribute('data-recolher', 'Importação (Book, aba Tributos a Recolher) e cópia dos dados');
+}
 
 // ===================== base no Firebase + atualização automática =====================
 // A base deste painel fica neste navegador E no Firebase (coleção "dados", documento tributos-a-pagar): ao abrir,
@@ -482,18 +501,21 @@ window.addEventListener('focus', vigiarBase);
 const saldoAte = (ct, ate) => r2(ct.itens.reduce((a, i) => a + (i.data <= ate ? i.valor : 0), 0));
 
 // ===================== importação do Book (aba "Trib Pagar") =====================
-function linhas(wb, sn){ return XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null }); }
+// sempre a partir da coluna A (aba salva com a coluna A vazia faz o SheetJS começar na B e desloca as colunas)
+function linhas(wb, sn){ const ws = wb.Sheets[sn], rg = XLSX.utils.decode_range(ws['!ref'] || 'A1'); rg.s.c = 0; rg.s.r = 0; return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, range: rg }); }
 function lerTribPagar(wb){
-  const sn = wb.SheetNames.find(s => /TRIB\s*PAGAR/.test(norm(s)));
-  if (!sn) throw new Error('não encontrei a aba “Trib Pagar”');
+  // aba pelo nome; se vier com outro nome (ex.: a aba salva à parte), a que tiver blocos "DATA | conta | VALOR"
+  const sn = wb.SheetNames.find(s => CFG_TRIB.aba.test(norm(s)))
+    || wb.SheetNames.find(s => linhas(wb, s).some(r => r && norm(r[1]) === 'DATA' && CFG_TRIB.codRe.test(String(r[2] ?? '')) && /VALOR/.test(norm(r[3]))));
+  if (!sn) throw new Error('não encontrei a aba “' + CFG_TRIB.abaNome + '”');
   const R = linhas(wb, sn), blocos = [];
   let atual = null;
   R.forEach(r => {
     if (!r) return;
     const b = norm(r[1]), c = String(r[2] ?? '').trim();
     if (b === 'DATA' && /VALOR/.test(norm(r[3]))){
-      const m = c.match(/(\d\.\d\.\d{2}\.\d{4})\s*-\s*\d*\s*-?\s*(.*)$/);
-      atual = { conta: m ? m[1] : '', nome: m ? m[2].trim() : c, itens: [] }; blocos.push(atual); return;
+      const m = c.match(CFG_TRIB.codRe), nome = m ? c.replace(m[0], '').replace(/^[\s\-–]*\d*[\s\-–]*/, '').replace(/[\s\-–]+$/, '').trim() : c;
+      atual = { conta: m ? m[0] : '', nome: nome || c, itens: [] }; blocos.push(atual); return;
     }
     if (!atual) return;
     if (/SALDO FINDO/.test(norm(c))){ atual = null; return; }
@@ -507,8 +529,8 @@ async function importarBook(f){
   if (!f) return;
   try {
     const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
-    const blocos = lerTribPagar(wb).filter(b => !FORA_PIS_COFINS.includes(b.conta));
-    if (!blocos.length) throw new Error('nenhum bloco de conta encontrado na aba “Trib Pagar”');
+    const blocos = lerTribPagar(wb).filter(b => !FORA_PIS_COFINS.includes(b.conta) && (EMP_TRIB === 'nhd' || PADRAO.some(p => p[0] === b.conta) || contaDe(b.conta)));
+    if (!blocos.length) throw new Error('nenhum bloco de conta encontrado na aba “' + CFG_TRIB.abaNome + '”');
     const manuais = blocos.reduce((a, b) => a + ((contaDe(b.conta) || { itens: [] }).itens.filter(i => i.origem === 'manual').length), 0);
     if (manuais && !confirm('Há ' + manuais + ' lançamento(s) feitos aqui nessas contas. Substituir pelos lançamentos da planilha?')) return;
     let n = 0;
@@ -521,7 +543,7 @@ async function importarBook(f){
     });
     salvar();
     const estranhas = blocos.reduce((a, b) => a.concat(b.itens.filter(i => i.data < '2020-01-01').map(i => b.conta + ' ' + br(i.data) + ' ' + i.desc)), []);
-    msg(`“${esc(f.name)}”: ${blocos.length} contas e ${n} lançamentos importados da aba Trib Pagar.`, 'ok');
+    msg(`“${esc(f.name)}”: ${blocos.length} contas e ${n} lançamentos importados da aba ${CFG_TRIB.abaNome}.`, 'ok');
     if (estranhas.length) msg('Datas que parecem erradas na planilha (entram no saldo porque são anteriores à data-base): ' + estranhas.map(esc).join(' · '), 'warn');
     await render();
   } catch(e){ msg('Erro ao importar “' + esc(f.name) + '”: ' + esc(e.message), 'err'); }
@@ -590,6 +612,44 @@ async function sincronizarRazao(){
     if (manuais.length) msg('Lançamentos feitos aqui à mão nesses meses foram mantidos — confira se não duplicam o razão: ' + manuais.map(esc).join(' · '), 'warn');
   }
 }
+// ===================== balancete como lançamentos (Datacom, sem razão) =====================
+// Nos meses depois do último mês com lançamentos da planilha/razão/aqui, cada conta recebe do balancete do mês
+// um lançamento de créditos (provisão, negativo) e um de débitos (pagamento/compensação, positivo). O razão do
+// mês, quando entrar, substitui esses dois (origem 'balancete' não é manual).
+async function sincronizarBalancete(){
+  if (!CFG_TRIB.doBal || !window.HubDB) return;
+  let ks = []; try { ks = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)).sort(); } catch(e){ return; }
+  if (!ks.length) return;
+  dados.balmov = dados.balmov || {};
+  const feitos = []; let mudou = false;
+  for (const m of ks){
+    let b = null; try { b = await HubDB.getMeta('balancete:' + m); } catch(e){}
+    const C = b && b.contas; if (!C) continue;
+    const ini = m + '-01', fim = fimMes(m);
+    for (const ct of dados.contas){
+      const x = C[ct.conta]; if (!x) continue;
+      const d = r2(+x.d || 0), c = r2(+x.c || 0), k = m + '|' + ct.conta, assin = d + '|' + c;
+      // conta sem histórico nenhum (Book ainda não importado): o saldo anterior do 1º balancete vira o lançamento de abertura
+      if (!ct.itens.length && Math.abs(+x.sa || 0) >= 0.005 && (mudou = true))
+        ct.itens.push({ id: uid(), data: fimMes(mesAntM(m)), desc: 'SALDO ANTERIOR (BALANCETE DE ' + mesLbl(m).toUpperCase() + ')', valor: r2(+x.sa), status: '', origem: 'saldo' });
+      // mês já coberto por lançamentos da planilha, do razão ou feitos aqui: o balancete não entra
+      const outros = ct.itens.filter(i => i.origem !== 'balancete');
+      const ult = outros.reduce((a, i) => i.data > a ? i.data : a, '');
+      if (ult >= ini){ if (ct.itens.some(i => i.origem === 'balancete' && i.data >= ini && i.data <= fim)){ ct.itens = ct.itens.filter(i => !(i.origem === 'balancete' && i.data >= ini && i.data <= fim)); delete dados.balmov[k]; feitos.push(ct.conta + ' ' + mesLbl(m) + ' (saiu: mês coberto por outros lançamentos)'); } continue; }
+      if (dados.balmov[k] === assin && ct.itens.some(i => i.origem === 'balancete' && i.data >= ini && i.data <= fim) === !!(d || c)) continue;
+      const velhos = ct.itens.filter(i => i.origem === 'balancete' && i.data >= ini && i.data <= fim);
+      const novos = [];
+      if (c) novos.push({ id: uid(), data: fim, desc: 'PROVISÃO DO MÊS · CRÉDITOS DA CONTA NO BALANCETE DE ' + mesLbl(m).toUpperCase(), valor: -c, status: '', origem: 'balancete' });
+      if (d) novos.push({ id: uid(), data: fim, desc: 'PAGAMENTOS / COMPENSAÇÕES DO MÊS · DÉBITOS DA CONTA NO BALANCETE DE ' + mesLbl(m).toUpperCase(), valor: d, status: '', origem: 'balancete' });
+      // o status e o check passam para o lançamento novo de mesmo sinal
+      novos.forEach(i => { const v = velhos.find(o => (o.valor < 0) === (i.valor < 0)); if (v){ if (v.status) i.status = v.status; if (typeof v.conc === 'boolean') i.conc = v.conc; } });
+      ct.itens = ct.itens.filter(i => !velhos.includes(i)).concat(novos).sort((a, b2) => a.data.localeCompare(b2.data));
+      dados.balmov[k] = assin; mudou = true; if (novos.length || velhos.length) feitos.push(ct.conta + ' ' + mesLbl(m));
+    }
+  }
+  if (feitos.length || mudou){ salvar(); } if (feitos.length){ msg('Lançamentos do mês vindos do balancete (créditos = provisão, débitos = pagamento): ' + feitos.map(esc).join(' · ') + '. Quando o razão do mês entrar, ele substitui estes.', 'ok'); }
+}
+
 // ===================== confronto mensal: provisão × guia e pagamento × provisão do mês anterior =====================
 const mesAntM = m => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 function movMes(ct, m){
@@ -625,6 +685,7 @@ function renderMensal(){
 // ===================== conferência =====================
 async function render(){
   await sincronizarRazao();
+  await sincronizarBalancete();
   await carregarMeses(); await carregarBal(mesAtual);
   if (incluirContasNovas()){ await sincronizarRazao(); }
   const fim = fimMes(mesAtual), ini = mesAtual + '-01', cb = c => balMes && balMes.contas ? balMes.contas[c] : null;
@@ -647,7 +708,7 @@ async function render(){
       <td>${fmt(prov)}</td><td>${b ? fmt(b.c) : '—'}</td><td>${fmt(pg)}</td><td>${b ? fmt(b.d) : '—'}</td><td class="small aberto">${aberto}</td></tr>`;
   }).join('');
   $('confFoot').innerHTML = `<tr><td colspan="2">TOTAL</td><td>${fmt(r2(T.ctl))}</td><td>${balMes ? fmt(r2(T.cont)) : '—'}</td>${balMes ? difTd(r2(T.cont - T.ctl)) : '<td>—</td>'}<td colspan="8"></td></tr>`;
-  const mapeadas = new Set(dados.contas.map(c => c.conta)), outras = balMes && balMes.contas ? Object.keys(balMes.contas).filter(c => /^2\.1\.15\.\d{4}$/.test(c) && !mapeadas.has(c) && !FORA_PIS_COFINS.includes(c) && Math.abs(balMes.contas[c].sf) >= 0.005) : [];
+  const mapeadas = new Set(dados.contas.map(c => c.conta)), outras = balMes && balMes.contas ? Object.keys(balMes.contas).filter(c => CFG_TRIB.contaRe.test(c) && !mapeadas.has(c) && !FORA_PIS_COFINS.includes(c) && Math.abs(balMes.contas[c].sf) >= 0.005) : [];
   $('outrasContas').innerHTML = outras.length ? `<div class="msg" style="margin-top:10px"><b>Outras contas de tributos com saldo</b> (conciliadas em outros painéis ou ainda sem controle aqui — inclua na etapa 4 se for o caso): ${outras.map(c => esc(c) + ' ' + esc(balMes.contas[c].desc) + ' (' + fmt(balMes.contas[c].sf) + ')').join(' · ')}</div>` : '';
   $('tituloConf').textContent = '· data-base ' + br(fim) + (balMes ? '' : ' · sem balancete deste mês no Book de conciliação');
   $('stTopo').textContent = dados.contas.reduce((a, c) => a + c.itens.length, 0) + ' lançamentos em ' + dados.contas.length + ' contas';
@@ -663,7 +724,7 @@ async function render(){
 function incluirContasNovas(){
   if (!balMes || !balMes.contas) return 0;
   const tem = new Set(dados.contas.map(c => c.conta)), ign = new Set(dados.ignoradas || []), B = balMes.contas;
-  const novas = Object.keys(B).filter(c => /^2\.1\.15\.\d{4}$/.test(c) && !tem.has(c) && !ign.has(c) && !FORA_PIS_COFINS.includes(c)
+  const novas = Object.keys(B).filter(c => CFG_TRIB.contaRe.test(c) && !tem.has(c) && !ign.has(c) && !FORA_PIS_COFINS.includes(c)
     && [B[c].sa, B[c].d, B[c].c, B[c].sf].some(v => Math.abs(+v || 0) >= 0.005));
   if (!novas.length) return 0;
   // saldo anterior do balancete vira o lançamento de abertura (no último dia do mês anterior)
@@ -756,7 +817,7 @@ function renderLanc(){
   const L = todos.filter(i => !(ocultar && i.q))
     .filter(i => (!fp || (fp === 'mes' ? i.data >= ini && i.data <= fim : fp === 'ate' ? i.data <= fim : i.origem === fp)) && (!fb || norm(i.desc + ' ' + i.status).indexOf(fb) >= 0));
   $('lancBody').innerHTML = L.map(i => `<tr class="${i.data > fim ? 'depois' : ''}${i.q ? ' baixado' : ''}${typeof i.conc === 'boolean' ? ' manual' : ''}">
-    <td class="ck"><input type="checkbox" ${i.q ? 'checked' : ''} title="${typeof i.conc === 'boolean' ? 'Marcado à mão' : i.q ? 'Quitado (automático)' : 'Em aberto'}" onchange="marcarQuitado('${esc(ct.conta)}','${i.id}',this.checked)"></td><td>${br(i.data)}</td><td class="wrap">${esc(i.desc)}${i.origem === 'manual' ? ' <span class="pill info">lançado aqui</span>' : i.origem === 'razao' ? ' <span class="pill cinza">razão</span>' : ''}</td>
+    <td class="ck"><input type="checkbox" ${i.q ? 'checked' : ''} title="${typeof i.conc === 'boolean' ? 'Marcado à mão' : i.q ? 'Quitado (automático)' : 'Em aberto'}" onchange="marcarQuitado('${esc(ct.conta)}','${i.id}',this.checked)"></td><td>${br(i.data)}</td><td class="wrap">${esc(i.desc)}${i.origem === 'manual' ? ' <span class="pill info">lançado aqui</span>' : i.origem === 'razao' ? ' <span class="pill cinza">razão</span>' : i.origem === 'balancete' ? ' <span class="pill cinza">balancete</span>' : ''}</td>
     <td class="${i.valor < 0 ? 'dbad' : 'dok'}">${fmt(i.valor)}</td><td>${fmt(i.acc)}</td><td class="wrap">${esc(i.status)}</td>
     <td style="white-space:nowrap"><button type="button" onclick="editarLanc('${esc(ct.conta)}','${i.id}')">Editar</button> <button type="button" class="danger" onclick="excluirLanc('${esc(ct.conta)}','${i.id}')">Excluir</button></td></tr>`).join('')
     || '<tr><td colspan="7" class="muted">Nenhum lançamento com esses filtros.</td></tr>';
@@ -771,7 +832,7 @@ function renderContas(){
     <td><button type="button" class="danger" onclick="tirarConta(${i})">Remover</button></td></tr>`).join('');
 }
 function setConta(i, k, v){ const c = dados.contas[i]; if (!c) return; v = v.trim(); if (!v) return; if (k === 'conta' && contaDe(v)){ alert('Essa conta já existe.'); renderContas(); return; } c[k] = v; salvar(); render(); }
-function novaConta(){ const c = (prompt('Conta contábil (ex.: 2.1.15.1010)') || '').trim(); if (!/^\d\.\d\.\d{2}\.\d{4}$/.test(c) || contaDe(c)) return;
+function novaConta(){ const c = (prompt('Conta contábil (ex.: ' + (EMP_TRIB === 'datacom' ? '2.1.1.02.03.00001' : '2.1.15.1010') + ')') || '').trim(); if (!/^\d(\.\d+)+$/.test(c) || contaDe(c)) return;
   if (FORA_PIS_COFINS.includes(c)){ alert('A conta ' + c + ' é conciliada em outro painel (' + PAINEL_FORA(c) + ').'); return; }
   const b = balMes && balMes.contas && balMes.contas[c]; const n = (prompt('Nome do tributo', b ? b.desc : '') || '').trim() || c;
   dados.ignoradas = (dados.ignoradas || []).filter(x => x !== c);
