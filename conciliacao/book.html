@@ -601,6 +601,14 @@ function msgContasNovas(nv){
 }
 // ===================== dados do mês =====================
 function suportes(){ return lsGet(LS_SUP, {}); }
+// NHD: parcelamento federal (CP, LP e juros a apropriar) é conciliado só no painel Parcelamentos federais. Suporte que o
+// painel Tributos a pagar mandou antes para essas contas (quando ainda as criava sozinho) sai, no atual e no histórico.
+(function(){
+  const PF = ['2.1.15.1012', '2.1.15.1013', '2.2.03.1002', '2.2.03.1004'];
+  const limpa = o => { let mud = false; PF.forEach(c => { if (o && o[c] && o[c].fonte === 'Tributos a pagar'){ delete o[c]; mud = true; } }); return mud; };
+  try { const s = JSON.parse(localStorage.getItem(LS_SUP) || '{}') || {}; if (limpa(s)) localStorage.setItem(LS_SUP, JSON.stringify(s)); } catch(e){}
+  try { const h = JSON.parse(localStorage.getItem('aud-hub-suportes-hist') || '{}') || {}; let mud = false; Object.keys(h).forEach(d => { if (limpa(h[d])) mud = true; }); if (mud) localStorage.setItem('aud-hub-suportes-hist', JSON.stringify(h)); } catch(e){}
+})();
 // suporte de um painel para a data-base do mês: o publicado agora ou o do histórico por mês (mes-hub.js), assim a
 // conta não volta a "pendente" só porque o painel foi aberto por último em outro mês
 function suporteDoMes(conta, m){ const d = fimMes(m); if (window.suporteHub) return suporteHub(conta, d); const s = suportes()[conta]; return s && s.data === d ? s : null; }
