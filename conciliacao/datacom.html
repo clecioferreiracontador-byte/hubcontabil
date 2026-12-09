@@ -678,6 +678,28 @@ const temValor = c => BAL && BAL[c] && [BAL[c].sf, BAL[c].sa, BAL[c].d, BAL[c].c
 
 /* #SEC:CALCULO */
 // o = { sec, contas, nome, esperado, itens, detalhe, obs, ctb? (contas de resultado), fora? }
+// Controle de Tributos a pagar (conciliacao/tributos.html, histórico da aba Tributos a Recolher do Book): o PIS/COFINS a
+// recolher no fim do mês = em aberto até o mês anterior + pagamentos/compensações do mês − apuração do mês.
+// Sem o controle neste navegador, usa o histórico do Book guardado na importação (HubDB "tribbook").
+let CTL_TRIB = null;
+const mesAntM = m => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+async function carregarCtlTrib(){
+  CTL_TRIB = null;
+  const d = lsGet('aud-trib-v1', null);
+  if (d && Array.isArray(d.contas) && d.contas.some(c => c.itens && c.itens.length)){ CTL_TRIB = { fonte: 'controle de Tributos a pagar', contas: d.contas }; return; }
+  try { const tb = window.HubDB ? await HubDB.getMeta('tribbook') : null; if (tb && Array.isArray(tb.blocos)) CTL_TRIB = { fonte: 'aba Tributos a Recolher do Book' + (tb.ate ? ' (até ' + br(tb.ate) + ')' : ''), contas: tb.blocos }; } catch(e){}
+}
+function abertoCtl(conta, m, ret){
+  const ct = CTL_TRIB && CTL_TRIB.contas.find(c => c.conta === conta); if (!ct || !ct.itens || !ct.itens.length) return null;
+  const ini = m + '-01', fim = fimMes(m);
+  const ant = r2(ct.itens.reduce((a, i) => a + (i.data < ini ? i.valor : 0), 0));
+  // pagamentos/compensações do mês no controle; a compensação da retenção das notas já está dentro da apuração (líquida)
+  let pg = 0, usouRet = false;
+  ct.itens.filter(i => i.data >= ini && i.data <= fim && i.valor > 0 && !i.nid).forEach(i => { if (!usouRet && ret && Math.abs(i.valor - ret) < 0.015){ usouRet = true; return; } pg = r2(pg + i.valor); });
+  const abertas = []; let falta = -ant;
+  ct.itens.filter(i => i.data < ini && i.valor < 0).slice().reverse().forEach(i => { if (falta > 0.005){ abertas.push(i); falta -= -i.valor; } });
+  return { ant, pg, fonte: CTL_TRIB.fonte, abertas: abertas.reverse() };
+}
 function linha(o){
   const contas = [].concat(o.contas || []);
   const ctb = o.ctb !== undefined ? o.ctb : (BAL && contas.length ? r2(contas.reduce((a, c) => a + sf(c), 0)) : NaN);
@@ -1012,6 +1034,14 @@ function calcPisCofins(){
   const mv = c => !BAL ? NaN : !BAL[c] ? 0 : r2(Math.abs(+BAL[c].d || 0) - Math.abs(+BAL[c].c || 0));   // débitos − créditos do mês
   const credM = c => !BAL ? NaN : !BAL[c] ? 0 : r2(Math.abs(+BAL[c].c || 0));
   const ref = mes.slice(5) + '/' + mes.slice(0, 4);
+  // a recolher: apuração do mês + o que está em aberto dos meses anteriores no controle (Book) − pagamentos do mês
+  const abCtl = {};
+  const linhaRec = (n, conta, total, det, ret) => {
+    const c = abertoCtl(conta, mes, ret); abCtl[n] = c;
+    if (!c) return linha({ sec: 'piscofins', semSup: true, contas: conta, nome: n + ' a recolher', esperado: -total, detalhe: det });
+    return linha({ sec: 'piscofins', semSup: true, contas: conta, nome: n + ' a recolher · apuração do mês + em aberto dos meses anteriores', esperado: r2(c.ant + c.pg - total),
+      detalhe: det + ' · em aberto até ' + br(fimMes(mesAntM(mes))) + ' ' + fmt(-c.ant) + (c.pg ? ' − pagamentos do mês ' + fmt(c.pg) : '') + ' (' + c.fonte + ')' });
+  };
   const L = [
     linha({ sec: 'piscofins', lado: -1, contas: PISC.pisFat, nome: '( - ) PIS s/ faturamento · débitos − créditos do mês', esperado: pisCum, ctb: mv(PISC.pisFat), detalhe: 'Base cumulativa ' + fmt(base) + ' × 0,65%' }),
     linha({ sec: 'piscofins', lado: -1, contas: PISC.cofFat, nome: '( - ) COFINS s/ faturamento · débitos − créditos do mês', esperado: cofCum, ctb: mv(PISC.cofFat), detalhe: 'Base cumulativa ' + fmt(base) + ' × 3%' }),
@@ -1019,8 +1049,8 @@ function calcPisCofins(){
     linha({ sec: 'piscofins', lado: -1, contas: PISC.cofFin, nome: '(-) COFINS s/ receitas financeiras · débitos − créditos do mês', esperado: cofNc, ctb: mv(PISC.cofFin), detalhe: 'Receitas financeiras ' + fmt(baseFin) + ' × 4%' + (fin.patrocinio ? ' + patrocínio ' + fmt(fin.patrocinio) + ' × 7,6%' : '') }),
     linha({ sec: 'piscofins', contas: PISC.pisRet, nome: 'PIS a recuperar (retido nas notas, compensado na apuração)', esperado: 0, detalhe: 'Retenções do mês ' + fmt(retPis) + ' compensadas no PIS a recolher: saldo zero' }),
     linha({ sec: 'piscofins', contas: PISC.cofRet, nome: 'COFINS a recuperar (retido nas notas, compensado na apuração)', esperado: 0, detalhe: 'Retenções do mês ' + fmt(retCof) + ' compensadas na COFINS a recolher: saldo zero' }),
-    linha({ sec: 'piscofins', semSup: true, contas: PISC.pisRec, nome: 'PIS a recolher', esperado: -A.pisTotal, detalhe: 'Apuração de ' + ref + ': cumulativo ' + fmt(A.pisRecolher) + ' + não cumulativo ' + fmt(pisNc) + ' (vence no mês seguinte)' }),
-    linha({ sec: 'piscofins', semSup: true, contas: PISC.cofRec, nome: 'COFINS a recolher', esperado: -A.cofTotal, detalhe: 'Apuração de ' + ref + ': cumulativo ' + fmt(A.cofRecolher) + ' + não cumulativo ' + fmt(cofNc) + ' (vence no mês seguinte)' })
+    linhaRec('PIS', PISC.pisRec, A.pisTotal, 'Apuração de ' + ref + ': cumulativo ' + fmt(A.pisRecolher) + ' + não cumulativo ' + fmt(pisNc) + ' (vence no mês seguinte)', retPis),
+    linhaRec('COFINS', PISC.cofRec, A.cofTotal, 'Apuração de ' + ref + ': cumulativo ' + fmt(A.cofRecolher) + ' + não cumulativo ' + fmt(cofNc) + ' (vence no mês seguinte)', retCof)
   ];
   // lançamentos do mês e situação no balancete
   const H = t => (t + ' REF. ' + ref).toUpperCase();
@@ -1034,7 +1064,7 @@ function calcPisCofins(){
   ].filter(x => x.v >= 0.005);
   // saldo anterior ainda no PIS/COFINS a recolher: pagamento do mês anterior não lançado
   const ant = c => BAL && BAL[c] ? r2(-(+BAL[c].sa || 0)) : 0;
-  return { linhas: L, A, notas, rc, nf, ca, caNf, lanc, ref, antPis: ant(PISC.pisRec), antCof: ant(PISC.cofRec), pagPis: BAL && BAL[PISC.pisRec] ? r2(Math.abs(+BAL[PISC.pisRec].d || 0) - (credM(PISC.pisRet) || 0)) : 0, pagCof: BAL && BAL[PISC.cofRec] ? r2(Math.abs(+BAL[PISC.cofRec].d || 0) - (credM(PISC.cofRet) || 0)) : 0 };   // débitos sem a compensação das retenções
+  return { linhas: L, A, abCtl, notas, rc, nf, ca, caNf, lanc, ref, antPis: ant(PISC.pisRec), antCof: ant(PISC.cofRec), pagPis: BAL && BAL[PISC.pisRec] ? r2(Math.abs(+BAL[PISC.pisRec].d || 0) - (credM(PISC.pisRet) || 0)) : 0, pagCof: BAL && BAL[PISC.cofRec] ? r2(Math.abs(+BAL[PISC.cofRec].d || 0) - (credM(PISC.cofRet) || 0)) : 0 };   // débitos sem a compensação das retenções
 }
 function calcular(){
   return { bancos: calcBancos(), receber: calcReceber(), pagar: calcPagar(), consorcios: calcConsorcios(), emprestimos: calcEmprestimos(), faturamento: calcFaturamento(), pdd: calcPdd(), viagem: calcViagem(),
@@ -1373,9 +1403,11 @@ function renderPisCofins(){
     '<div class="tscroll"><table><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th><th class="left">Situação</th></tr></thead><tbody>' +
     X.lanc.map(x => '<tr><td class="left">' + nomeC(x.d) + '</td><td class="left">' + nomeC(x.c) + '</td><td>' + f(x.v) + '</td><td class="left">' + esc(x.h) + '</td><td class="left">' + sit(x) + '</td></tr>').join('') + '</tbody></table></div>';
   // pagamento: o saldo anterior do a recolher é pago no mês (DARF do mês anterior)
-  const pend = [['PIS', PISC.pisRec, X.antPis, X.pagPis], ['COFINS', PISC.cofRec, X.antCof, X.pagCof]].filter(([, , a, p]) => a - p > TOL);
+  const abT = Object.keys(X.abCtl || {}).filter(n => X.abCtl[n] && X.abCtl[n].abertas.length);
+  if (abT.length) h += '<div class="note info"><b>Em aberto de meses anteriores</b>, somado ao esperado do a recolher · fonte: ' + esc(X.abCtl[abT[0]].fonte) + '<br>' + abT.map(n => n + ' ' + fmt(-X.abCtl[n].ant) + ' — ' + X.abCtl[n].abertas.map(i => esc(i.desc) + ' ' + br(i.data) + ' ' + fmt(-i.valor)).join(' · ')).join('<br>') + '</div>';
+  const pend = X.abCtl && (X.abCtl.PIS || X.abCtl.COFINS) ? [] : [['PIS', PISC.pisRec, X.antPis, X.pagPis], ['COFINS', PISC.cofRec, X.antCof, X.pagCof]].filter(([, , a, p]) => a - p > TOL);
   if (BAL && pend.length) h += '<div class="note">' + pend.map(([n, c, a, p]) => n + ' a recolher (' + esc(c) + '): saldo anterior ' + f(a) + (p > TOL ? ', pagamentos no mês ' + f(p) : ', sem pagamento no mês') + '. Se o DARF do mês anterior foi pago, falta lançar o pagamento (débito ' + esc(c) + ', crédito banco) de ' + f(r2(a - p)) + '.').join('<br>') + '</div>';
-  h += '<div class="note info">Pagamento: o DARF do mês é pago no mês seguinte (débito no PIS/COFINS a recolher, crédito no banco); o saldo de ' + mesLbl(mes) + ' deve ser só a apuração do mês.</div>';
+  h += '<div class="note info">Pagamento: o DARF do mês é pago no mês seguinte (débito no PIS/COFINS a recolher, crédito no banco); o saldo de ' + mesLbl(mes) + ' deve ser a apuração do mês mais o que ainda está em aberto dos meses anteriores (controle de Tributos a pagar, histórico do Book).</div>';
   // planilha e e-mail para o fiscal
   const E = emailCfg();
   h += '<h3>Planilha e e-mail para o fiscal</h3><div class="muted small" style="margin-bottom:8px">Gera a planilha no mesmo formato da “Apuração PIS e COFINS” do fiscal (com as fórmulas) e o e-mail com os valores do mês. O e-mail abre no seu programa de e-mail: anexe a planilha baixada.</div>' +
@@ -1483,6 +1515,7 @@ function trocarMes(m){ mes = m; if (window.publicarMesHub) publicarMesHub(m); at
 async function atualizar(){
   montarMeses();
   await carregarBal(mes);
+  await carregarCtlTrib();
   if (!SEC || SEC === 'provisoes') await carregarBalsProv();
   const emp = window.HubEmpresa && HubEmpresa.info ? HubEmpresa.info.nome : '';
   $('hdSub').textContent = (emp ? emp + ' · ' : '') + 'relatórios do Sankhya contra o balancete de ' + mesLbl(mes);

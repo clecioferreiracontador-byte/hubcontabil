@@ -425,7 +425,7 @@ const CFG_TRIB = {
   nhd: { aba: /TRIB\s*PAGAR/, abaNome: 'Trib Pagar', codRe: /\d\.\d\.\d{2}\.\d{4}/, contaRe: /^2\.1\.15\.\d{4}$/, doBal: false,
     fora: ['2.1.15.1002', '2.1.15.1003', '2.1.15.1011', '2.1.15.1001', '2.1.15.1006', '2.1.15.1007', '2.1.15.2001', '2.1.15.2004', '2.1.15.2006'],
     padrao: [['2.1.15.1008', 'CSLL a recolher'], ['2.1.15.1009', 'IRPJ a recolher'], ['2.1.15.2001', 'ICMS a recolher'], ['2.1.15.3001', 'ISS retido a recolher']] },
-  datacom: { aba: /TRIBUTOS A RECOLHER/, abaNome: 'Tributos a Recolher', codRe: /\d\.\d\.\d\.\d{2}\.\d{2}\.\d{5}/, contaRe: /^2\.1\.1\.02\.01\.0000[1-4]$/, doBal: true, fora: [],
+  datacom: { aba: /TRIBUTOS A RECOLHER/, abaNome: 'Tributos a Recolher', codRe: /\d\.\d\.\d\.\d{2}\.\d{2}\.\d{5}/, contaRe: /^2\.1\.1\.02\.01\.0000[1-4]$/, doBal: false, fora: [],
     padrao: [['2.1.1.02.01.00001', 'IRPJ a recolher'], ['2.1.1.02.01.00002', 'CSLL a recolher'], ['2.1.1.02.01.00003', 'PIS a recolher'], ['2.1.1.02.01.00004', 'COFINS a recolher']] }
 }[EMP_TRIB];
 const FORA_PIS_COFINS = CFG_TRIB.fora;
@@ -447,7 +447,7 @@ if (EMP_TRIB === 'datacom'){
   const nomeE = (window.HubEmpresa && HubEmpresa.info && HubEmpresa.info.nome) || 'Nuvem Datacom';
   const t = (id, h) => { const el = $(id); if (el) el.innerHTML = h; };
   t('hdSub', esc(nomeE) + ' · Controle do IRPJ, CSLL, PIS e COFINS a recolher (aba “Tributos a Recolher” do Book): provisões e pagamentos por conta, com o saldo na data-base conferido com o balancete e o que está em aberto');
-  t('txImp', 'O histórico vem do <b>Book da Datacom</b>: ao importar o Book em <b>Área técnica › Importações</b>, a aba “Tributos a Recolher” (provisões e pagamentos de IRPJ, CSLL, PIS e COFINS) entra aqui sozinha e substitui o histórico anterior; também dá para importar o arquivo por aqui. Mês depois do último do Book: vem do <b>razão</b> do Book de conciliação ou, sem razão, do <b>balancete</b> (créditos = provisão; débito só vira pagamento se bater com uma provisão em aberto, senão fica <b>a identificar</b>). Provisão entra negativa e pagamento/compensação positivo, como na planilha; o saldo de cada conta é a soma dos lançamentos até a data-base.');
+  t('txImp', 'O histórico vem do <b>Book da Datacom</b>: ao importar o Book em <b>Área técnica › Importações</b>, a aba “Tributos a Recolher” (provisões e pagamentos de IRPJ, CSLL, PIS e COFINS) entra aqui sozinha e substitui o histórico anterior; também dá para importar o arquivo por aqui. Mês depois do último do Book: vem do <b>razão</b> importado no Book de conciliação ou é lançado aqui na etapa 3 (provisão e pagamento). Provisão entra negativa e pagamento/compensação positivo, como na planilha; o saldo de cada conta é a soma dos lançamentos até a data-base.');
   t('btBook', 'Importar Book (aba Tributos a Recolher)');
   t('trR1', '<td>R1</td><td>Mapeamento igual ao Book da Datacom: cada bloco da aba “Tributos a Recolher” é uma conta (IRPJ 2.1.1.02.01.00001, CSLL 2.1.1.02.01.00002, PIS 2.1.1.02.01.00003 e COFINS 2.1.1.02.01.00004). As outras contas da aba (IRRF, retidos, DCTFWeb, ISS) ficam nos painéis delas. A apuração do PIS/COFINS do mês continua na aba PIS/COFINS; aqui fica o saldo em aberto de cada guia.</td>');
   const rec = $('recImport'); if (rec) rec.setAttribute('data-recolher', 'Importação (Book, aba Tributos a Recolher) e cópia dos dados');
@@ -618,7 +618,13 @@ async function sincronizarRazao(){
 // um lançamento de créditos (provisão, negativo) e um de débitos (pagamento/compensação, positivo). O razão do
 // mês, quando entrar, substitui esses dois (origem 'balancete' não é manual).
 async function sincronizarBalancete(){
-  if (!CFG_TRIB.doBal || !window.HubDB) return;
+  // sem lançamentos pelo balancete: os que já tinham entrado assim saem (o mês vem do razão ou é lançado à mão)
+  if (!CFG_TRIB.doBal){
+    let n = 0; dados.contas.forEach(ct => { const a = ct.itens.length; ct.itens = ct.itens.filter(i => i.origem !== 'balancete' && i.origem !== 'saldo'); n += a - ct.itens.length; });
+    if (n){ delete dados.balmov; salvar(); msg(n + ' lançamento(s) que vinham do balancete saíram: o histórico segue a aba Tributos a Recolher do Book; o mês seguinte vem do razão ou é lançado aqui.', 'ok'); }
+    return;
+  }
+  if (!window.HubDB) return;
   let ks = []; try { ks = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)).sort(); } catch(e){ return; }
   if (!ks.length) return;
   dados.balmov = dados.balmov || {};
