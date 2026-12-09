@@ -1036,11 +1036,16 @@ function calcPisCofins(){
   const ref = mes.slice(5) + '/' + mes.slice(0, 4);
   // a recolher: apuração do mês + o que está em aberto dos meses anteriores no controle (Book) − pagamentos do mês
   const abCtl = {};
-  const linhaRec = (n, conta, total, det, ret) => {
+  // a recolher: confere o MOVIMENTO do mês (o saldo final acumula períodos em aberto): créditos do mês (provisão) menos a
+  // compensação das retenções (débito no a recolher contra o a recuperar) = apuração do mês. Pagamentos ficam fora.
+  const linhaRec = (n, conta, total, det, ret, contaRet) => {
     const c = abertoCtl(conta, mes, ret); abCtl[n] = c;
-    if (!c) return linha({ sec: 'piscofins', semSup: true, contas: conta, nome: n + ' a recolher', esperado: -total, detalhe: det });
-    return linha({ sec: 'piscofins', semSup: true, contas: conta, nome: n + ' a recolher · apuração do mês + em aberto dos meses anteriores', esperado: r2(c.ant + c.pg - total),
-      detalhe: det + ' · em aberto até ' + br(fimMes(mesAntM(mes))) + ' ' + fmt(-c.ant) + (c.pg ? ' − pagamentos do mês ' + fmt(c.pg) : '') + ' (' + c.fonte + ')' });
+    const deb = BAL && BAL[conta] ? Math.abs(+BAL[conta].d || 0) : 0, rc = credM(contaRet) || 0, comp = r2(rc && Math.abs(deb - rc) <= 1 ? deb : Math.min(deb, rc));   // débito do mês ≈ retenção compensada: é a compensação (pode ter centavos de diferença)
+    const ctb = !BAL ? NaN : r2(credM(conta) - comp);
+    const sfin = BAL && BAL[conta] ? r2(+BAL[conta].sf || 0) : NaN;
+    return linha({ sec: 'piscofins', semSup: true, contas: conta, nome: n + ' a recolher · provisão do mês (créditos − compensação das retenções)', esperado: total, ctb,
+      detalhe: det + ' · contábil: créditos do mês ' + fmt(credM(conta)) + (comp ? ' − compensação das retenções ' + fmt(comp) : '') + (isNaN(sfin) ? '' : ' · saldo final ' + fmt(sfin) + ', com os períodos em aberto') +
+        (c ? ' · em aberto até ' + br(fimMes(mesAntM(mes))) + ' ' + fmt(-c.ant) + ' (' + c.fonte + ')' : '') });
   };
   const L = [
     linha({ sec: 'piscofins', lado: -1, contas: PISC.pisFat, nome: '( - ) PIS s/ faturamento · débitos − créditos do mês', esperado: pisCum, ctb: mv(PISC.pisFat), detalhe: 'Base cumulativa ' + fmt(base) + ' × 0,65%' }),
@@ -1049,8 +1054,8 @@ function calcPisCofins(){
     linha({ sec: 'piscofins', lado: -1, contas: PISC.cofFin, nome: '(-) COFINS s/ receitas financeiras · débitos − créditos do mês', esperado: cofNc, ctb: mv(PISC.cofFin), detalhe: 'Receitas financeiras ' + fmt(baseFin) + ' × 4%' + (fin.patrocinio ? ' + patrocínio ' + fmt(fin.patrocinio) + ' × 7,6%' : '') }),
     linha({ sec: 'piscofins', contas: PISC.pisRet, nome: 'PIS a recuperar (retido nas notas, compensado na apuração)', esperado: 0, detalhe: 'Retenções do mês ' + fmt(retPis) + ' compensadas no PIS a recolher: saldo zero' }),
     linha({ sec: 'piscofins', contas: PISC.cofRet, nome: 'COFINS a recuperar (retido nas notas, compensado na apuração)', esperado: 0, detalhe: 'Retenções do mês ' + fmt(retCof) + ' compensadas na COFINS a recolher: saldo zero' }),
-    linhaRec('PIS', PISC.pisRec, A.pisTotal, 'Apuração de ' + ref + ': cumulativo ' + fmt(A.pisRecolher) + ' + não cumulativo ' + fmt(pisNc) + ' (vence no mês seguinte)', retPis),
-    linhaRec('COFINS', PISC.cofRec, A.cofTotal, 'Apuração de ' + ref + ': cumulativo ' + fmt(A.cofRecolher) + ' + não cumulativo ' + fmt(cofNc) + ' (vence no mês seguinte)', retCof)
+    linhaRec('PIS', PISC.pisRec, A.pisTotal, 'Apuração de ' + ref + ': cumulativo ' + fmt(A.pisRecolher) + ' + não cumulativo ' + fmt(pisNc) + ' (vence no mês seguinte)', retPis, PISC.pisRet),
+    linhaRec('COFINS', PISC.cofRec, A.cofTotal, 'Apuração de ' + ref + ': cumulativo ' + fmt(A.cofRecolher) + ' + não cumulativo ' + fmt(cofNc) + ' (vence no mês seguinte)', retCof, PISC.cofRet)
   ];
   // lançamentos do mês e situação no balancete
   const H = t => (t + ' REF. ' + ref).toUpperCase();
@@ -1409,10 +1414,11 @@ function renderPisCofins(){
     X.lanc.map(x => '<tr><td class="left">' + nomeC(x.d) + '</td><td class="left">' + nomeC(x.c) + '</td><td>' + f(x.v) + '</td><td class="left">' + esc(x.h) + '</td><td class="left">' + sit(x) + '</td></tr>').join('') + '</tbody></table></div>';
   // pagamento: o saldo anterior do a recolher é pago no mês (DARF do mês anterior)
   const abT = Object.keys(X.abCtl || {}).filter(n => X.abCtl[n] && X.abCtl[n].abertas.length);
-  if (abT.length) h += '<div class="note info"><b>Em aberto de meses anteriores</b>, somado ao esperado do a recolher · fonte: ' + esc(X.abCtl[abT[0]].fonte) + '<br>' + abT.map(n => n + ' ' + fmt(-X.abCtl[n].ant) + ' — ' + X.abCtl[n].abertas.map(i => esc(i.desc) + ' ' + br(i.data) + ' ' + fmt(-i.valor)).join(' · ')).join('<br>') + '</div>';
-  const pend = X.abCtl && (X.abCtl.PIS || X.abCtl.COFINS) ? [] : [['PIS', PISC.pisRec, X.antPis, X.pagPis], ['COFINS', PISC.cofRec, X.antCof, X.pagCof]].filter(([, , a, p]) => a - p > TOL);
+  if (abT.length) h += '<div class="note info"><b>Em aberto de meses anteriores</b> (ficam no saldo final do a recolher; a conferência acima é só do movimento do mês) · fonte: ' + esc(X.abCtl[abT[0]].fonte) + '<br>' + abT.map(n => n + ' ' + fmt(-X.abCtl[n].ant) + ' — ' + X.abCtl[n].abertas.map(i => esc(i.desc) + ' ' + br(i.data) + ' ' + fmt(-i.valor)).join(' · ')).join('<br>') + '</div>';
+  // saldo anterior em aberto não é mais tratado como pagamento faltando: pode ser período em aberto (ver Tributos a pagar)
+  const pend = true ? [] : [['PIS', PISC.pisRec, X.antPis, X.pagPis], ['COFINS', PISC.cofRec, X.antCof, X.pagCof]].filter(([, , a, p]) => a - p > TOL);
   if (BAL && pend.length) h += '<div class="note">' + pend.map(([n, c, a, p]) => n + ' a recolher (' + esc(c) + '): saldo anterior ' + f(a) + (p > TOL ? ', pagamentos no mês ' + f(p) : ', sem pagamento no mês') + '. Se o DARF do mês anterior foi pago, falta lançar o pagamento (débito ' + esc(c) + ', crédito banco) de ' + f(r2(a - p)) + '.').join('<br>') + '</div>';
-  h += '<div class="note info">Pagamento: o DARF do mês é pago no mês seguinte (débito no PIS/COFINS a recolher, crédito no banco); o saldo de ' + mesLbl(mes) + ' deve ser a apuração do mês mais o que ainda está em aberto dos meses anteriores (controle de Tributos a pagar, histórico do Book).</div>';
+  h += '<div class="note info">Pagamento: o DARF do mês é pago no mês seguinte (débito no PIS/COFINS a recolher, crédito no banco); a conferência do a recolher é do movimento do mês (provisão menos a compensação das retenções); o saldo final de ' + mesLbl(mes) + ' inclui os períodos em aberto, conciliados na tela Tributos a pagar.</div>';
   // planilha e e-mail para o fiscal
   const E = emailCfg();
   h += '<h3>Planilha e e-mail para o fiscal</h3><div class="muted small" style="margin-bottom:8px">Gera a planilha no mesmo formato da “Apuração PIS e COFINS” do fiscal (com as fórmulas) e o e-mail com os valores do mês. O e-mail abre no seu programa de e-mail: anexe a planilha baixada.</div>' +
