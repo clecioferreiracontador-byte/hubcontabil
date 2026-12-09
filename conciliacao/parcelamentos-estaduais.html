@@ -148,6 +148,7 @@ footer{display:none}
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="vendor/jspdf/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf/jspdf.plugin.autotable.min.js"></script>
+<script src="hub-db.js?v=7"></script>
 <script src="recolher.js?v=3"></script>
 <script src="mes-hub.js?v=3" data-dados="audicon-parcelamentos-estaduais-v1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
@@ -227,6 +228,18 @@ footer{display:none}
   <h2>Composição do endividamento — consolidado <span id="compChip" class="tag" style="font-weight:500; font-size:12px; color:var(--muted);"></span></h2>
   <div style="overflow-x:auto;" id="compBody"></div>
   <div style="font-size:12px; color:var(--muted); margin-top:8px;">Saldo líquido por natureza = consolidado na adesão × (saldo líquido ÷ consolidado), pois cada parcela amortiza todas as naturezas proporcionalmente. O juros Selic (acréscimo financeiro) é o que ainda deve ser apropriado ao resultado; o curto prazo considera as próximas 12 parcelas.</div>
+</div>
+
+<div class="summary" id="contPanel">
+  <h2>Conferência com a contabilidade <span id="contChip" class="tag" style="font-weight:500; font-size:12px; color:var(--muted);"></span></h2>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead><tr><th>Conta</th><th>Descrição</th><th>Saldo no balancete</th><th>Valor pelos extratos</th><th>Diferença</th><th>Status</th></tr></thead>
+      <tbody id="contBody"></tbody><tfoot id="contFoot"></tfoot>
+    </table>
+  </div>
+  <div id="contInfo" style="font-size:12px; color:var(--muted); margin-top:8px;"></div>
+  <div id="contLanc"></div>
 </div>
 
 <div class="summary" id="movPanel" style="display:none;">
@@ -643,7 +656,7 @@ function viewCard(c){
 function setBase(v){
   competencia = v || '';
   try { localStorage.setItem(BASE_KEY, competencia); } catch(e){}
-  render();
+  carregarBalContabil().then(render);
 }
 
 // Composição mensal (jan-dez) de um ano: quanto foi pago (histórico de pagamentos)
@@ -981,6 +994,8 @@ function render(){
     document.getElementById('movChip').textContent = MESES[Tm.getMonth()] + '/' + Tm.getFullYear();
     movPanel.style.display = '';
   } else movPanel.style.display = 'none';
+
+  renderContabil(totals);
 
   summaryFoot.innerHTML = `
     <tr>
@@ -1437,6 +1452,139 @@ function gerarRelatorioPDF(){
   doc.save(nomeArq);
 }
 
+// ---------- conferência com a contabilidade ----------
+// Contas do balancete ligadas automaticamente aos totais dos parcelamentos estaduais (mesmo bloco da aba federal).
+// Saldos no padrão do balancete: credor negativo (parcelamentos), devedor positivo (juros a apropriar).
+// Contas de cada empresa (a NHD é o padrão). Nuvem Datacom: as mesmas 4 colunas da aba "Levant Parcelamentos Ativos" do
+// Book dela (G curto prazo, I juros CP, H longo prazo, J juros LP), com os juros na conta de atualização monetária.
+const CONTAS_PARC_EMP = {
+  nhd: [
+    { conta: '2.1.15.2005', desc: 'Parcelamentos estaduais CP', campo: 'curto', sinal: -1 },
+    { conta: '2.1.15.2007', desc: '(−) Juros a apropriar parcelamentos estaduais CP', campo: 'jurosCurto', sinal: 1 },
+    { conta: '2.2.03.1003', desc: 'Tributos parcelados estadual (LP)', campo: 'longo', sinal: -1 },
+    { conta: '2.2.03.1005', desc: '(−) Juros a apropriar parcelamentos estaduais LP', campo: 'jurosLongo', sinal: 1 }
+  ],
+  datacom: []
+};
+const EMP_PARC = (function(){ const i = window.HubEmpresa && HubEmpresa.info; return /datacom/i.test(((i && i.id) || '') + ' ' + ((i && i.nome) || '')) ? 'datacom' : 'nhd'; })();
+const CONTAS_PARC = CONTAS_PARC_EMP[EMP_PARC];
+// conta de despesa dos juros dos parcelamentos (lançamentos sugeridos); sem conta fixa, é achada no balancete pela descrição
+const DESP_PARC_EMP = { datacom: { conta: '3.2.2.01.02.00011', desc: 'Juros sobre parcelamentos' } };
+const CP_ = k => CONTAS_PARC.find(x => x.campo === k).conta, curtoC = c => c.split('.').pop();
+const LS_SUP_HUB = 'aud-hub-suportes', FONTE_PARC = 'Parcelamentos estaduais';
+let balContabil = null, balMesContabil = '';
+const fimDoMes = ym => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m, 0); return ym + '-' + String(d.getDate()).padStart(2, '0'); };
+async function carregarBalContabil(){
+  balContabil = null; balMesContabil = '';
+  if (!window.HubDB) return;
+  try {
+    const meses = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)).sort();
+    const ym = competencia ? competencia.slice(0, 7) : (meses[meses.length - 1] || '');
+    if (ym && meses.includes(ym)){ balContabil = await HubDB.getMeta('balancete:' + ym); balMesContabil = ym; }
+  } catch(e){}
+}
+// Lançamentos sugeridos: levam as 4 contas ao valor dos extratos. Ordem: reclassificação entre curto e longo prazo
+// (mesmo grupo, diferenças de sinais opostos), juros incorporados ao saldo devedor (parcelamento a crédito ×
+// juros a apropriar a débito), apropriação dos juros ao resultado e o que sobrar no saldo devedor.
+function contaDespParc(){
+  const C = balContabil && balContabil.contas, fx = DESP_PARC_EMP[EMP_PARC];
+  if (fx) return fx.conta;
+  if (!C) return '';
+  const ks = Object.keys(C), an = ks.filter(k => /^[34]/.test(k) && !ks.some(x => x !== k && x.indexOf(k + '.') === 0));
+  const nd = k => String(C[k].desc || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  return an.find(k => /PARCELAMENT/.test(nd(k)) && /JUROS|ATUALIZ|SELIC|ENCARG/.test(nd(k)))
+    || an.find(k => /ATUALIZA\w* MONETARIA|SELIC/.test(nd(k)) && !/ATIVA|RECEITA/.test(nd(k)))
+    || an.find(k => /JUROS/.test(nd(k)) && /TRIBUT|FISC|IMPOST/.test(nd(k)) && !/ATIVO|RECEB|RECEITA/.test(nd(k))) || '';
+}
+function lancParc(linhas){
+  if (!balContabil || !linhas.length || linhas.some(l => isNaN(l.dif)) || linhas.every(l => Math.abs(l.dif) < 1)) return '';
+  const aj = {}; linhas.forEach(l => { aj[l.k.campo] = r2(-l.dif); });   // + falta débito, − falta crédito
+  const nomeC = c => { const l = linhas.find(x => x.k.conta === c); return '<b>' + c + '</b> ' + (l ? l.desc : ''); };
+  const cd = contaDespParc(), desp = cd ? '<b>' + cd + '</b> ' + ((balContabil.contas[cd] && balContabil.contas[cd].desc) || (DESP_PARC_EMP[EMP_PARC] || {}).desc || '') : '<b>Despesa de juros / atualização monetária sobre parcelamentos</b>';
+  const mov = movimentacaoMes(), novaM = mov ? mov.tot.nova : 0, pagM = mov ? mov.tot.pag : 0;
+  const L = [], add = (d, c, v, h) => { if (Math.abs(v) >= 0.01) L.push({ d, c, v: r2(Math.abs(v)), h }); };
+  const tira = (k, v) => { aj[k] = r2(aj[k] - v); };
+  // 1) reclassificação CP × LP
+  [['curto', 'longo', 'principal'], ['jurosCurto', 'jurosLongo', 'juros a apropriar']].forEach(([cp, lp, nm]) => {
+    if (aj[cp] * aj[lp] >= 0) return;
+    const v = Math.min(Math.abs(aj[cp]), Math.abs(aj[lp])), deb = aj[cp] > 0 ? cp : lp, cre = deb === cp ? lp : cp;
+    const dir = (nm === 'principal' ? deb === lp : deb === cp) ? 'do longo para o curto prazo' : 'do curto para o longo prazo';
+    add(nomeC(CP_(deb)), nomeC(CP_(cre)), v, 'Reclassificação do ' + nm + ' ' + dir); tira(deb, v); tira(cre, -v);
+  });
+  // 2) juros incorporados ao saldo devedor: parcelamento falta crédito e juros a apropriar falta débito
+  [['curto', 'jurosCurto'], ['longo', 'jurosLongo'], ['curto', 'jurosLongo'], ['longo', 'jurosCurto']].forEach(([p, j]) => {
+    if (!(aj[p] < 0 && aj[j] > 0)) return;
+    const v = Math.min(-aj[p], aj[j]);
+    add(nomeC(CP_(j)), nomeC(CP_(p)), v, 'Juros (Selic) incorporados ao saldo devedor pelos extratos'); tira(j, v); tira(p, -v);
+  });
+  // 3) juros a apropriar que sobram
+  ['jurosCurto', 'jurosLongo'].forEach(j => {
+    if (aj[j] < 0) add(desp, nomeC(CP_(j)), aj[j], 'Apropriação dos juros (Selic) do parcelamento ao resultado');
+    else if (aj[j] > 0) add(nomeC(CP_(j)), desp, aj[j], 'Estorno de juros apropriados a maior (conferir o extrato)');
+  });
+  // 4) saldo devedor que sobra
+  ['curto', 'longo'].forEach(p => {
+    if (aj[p] < 0) add(novaM > 0.005 ? '<b>Tributo de origem</b> (débito consolidado no mês)' : desp, nomeC(CP_(p)), aj[p],
+      novaM > 0.005 ? 'Consolidação de débito no parcelamento' : 'Atualização do saldo devedor (juros/Selic) pelos extratos');
+    else if (aj[p] > 0) add(nomeC(CP_(p)), pagM > 0.005 ? '<b>Banco</b> (pagamento de parcela)' : '<b>Verificar</b> (pagamento ou baixa não identificados)', aj[p],
+      pagM > 0.005 ? 'Pagamento de parcela não lançado' : 'Saldo devedor contábil maior que o extrato');
+  });
+  if (!L.length) return '';
+  const totDesp = L.reduce((a, x) => a + (x.d === desp ? x.v : 0) - (x.c === desp ? x.v : 0), 0);
+  return '<h3 style="margin:16px 0 6px">Lançamentos sugeridos</h3><div style="overflow-x:auto;"><table><thead><tr><th>Débito</th><th>Crédito</th><th>Valor</th><th>Histórico</th></tr></thead><tbody>' +
+    L.map(x => '<tr><td style="text-align:left">' + x.d + '</td><td style="text-align:left">' + x.c + '</td><td>' + fmtBRL(x.v) + '</td><td style="text-align:left">' + x.h.toUpperCase() + '</td></tr>').join('') +
+    '</tbody></table></div><div style="font-size:12px; color:var(--muted); margin-top:6px;">Depois desses lançamentos as 4 contas ficam iguais aos extratos' +
+    (Math.abs(totDesp) >= 0.01 ? '; efeito no resultado: ' + fmtBRL(Math.abs(totDesp)) + (totDesp > 0 ? ' de despesa' : ' de redução de despesa') : '') + '. ' +
+    (mov ? 'Pelos extratos, juros do mês ' + fmtBRL(mov.tot.jur) + ', pagamentos do mês ' + fmtBRL(pagM) + (novaM > 0.005 ? ', consolidação no mês ' + fmtBRL(novaM) : '') + '. ' : '') +
+    'Confira no extrato se o aumento do saldo devedor é Selic do mês (despesa), débito novo incluído no parcelamento (tributo de origem) ou parcela paga ainda não lançada (banco).' +
+    (cd ? '' : ' Não achei no balancete a conta de despesa de juros/atualização de parcelamentos: use a conta do plano da empresa.') + '</div>';
+}
+function renderContabil(totals){
+  const body = document.getElementById('contBody'); if (!body) return;
+  const pn = document.getElementById('contPanel'); if (pn) pn.style.display = CONTAS_PARC.length ? '' : 'none';
+  if (!CONTAS_PARC.length) return;
+  const base = competencia ? competencia.slice(0, 7) : '';
+  document.getElementById('contChip').textContent = balMesContabil ? 'balancete de ' + MESES[+balMesContabil.slice(5) - 1] + '/' + balMesContabil.slice(0, 4) : '';
+  const linhas = CONTAS_PARC.map(k => {
+    const calc = r2((totals[k.campo] || 0) * k.sinal);
+    const cb = balContabil && balContabil.contas ? balContabil.contas[k.conta] : null;
+    const sal = cb ? cb.sf : NaN;
+    const dif = isNaN(sal) ? NaN : r2(sal - calc);
+    return { k, calc, sal, dif, desc: cb && cb.desc ? cb.desc : k.desc };
+  });
+  const mostra = v => isNaN(v) ? '—' : fmtBRL(Math.abs(v)) + (Math.abs(v) >= 0.005 ? (v < 0 ? ' C' : ' D') : '');
+  body.innerHTML = linhas.map(l => `<tr><td>${l.k.conta}</td><td>${l.desc}</td><td>${mostra(l.sal)}</td><td>${mostra(l.calc)}</td>
+    <td style="color:${isNaN(l.dif) ? 'inherit' : (Math.abs(l.dif) < 1 ? 'var(--ok, #1e7b34)' : 'var(--bad, #c00000)')}; font-weight:600">${isNaN(l.dif) ? '—' : (Math.abs(l.dif) < 1 ? 'OK' : fmtBRL(l.dif))}</td>
+    <td>${isNaN(l.dif) ? '<span class="tag">sem balancete</span>' : (Math.abs(l.dif) < 1 ? '<span class="tag" style="color:#1e7b34">Conciliada</span>' : '<span class="tag" style="color:#c00000">Divergente</span>')}</td></tr>`).join('');
+  const liqCP = (totals.curto || 0) - (totals.jurosCurto || 0), liqLP = (totals.longo || 0) - (totals.jurosLongo || 0);
+  const salLiq = (a, b) => (balContabil && balContabil.contas && balContabil.contas[a] && balContabil.contas[b]) ? -(balContabil.contas[a].sf + balContabil.contas[b].sf) : NaN;
+  document.getElementById('contFoot').innerHTML = `<tr><td colspan="2">Valor líquido CP (${curtoC(CP_('curto'))} − ${curtoC(CP_('jurosCurto'))})</td><td>${isNaN(salLiq(CP_('curto'), CP_('jurosCurto'))) ? '—' : fmtBRL(salLiq(CP_('curto'), CP_('jurosCurto')))}</td><td>${fmtBRL(liqCP)}</td><td colspan="2"></td></tr>
+    <tr><td colspan="2">Valor líquido LP (${curtoC(CP_('longo'))} − ${curtoC(CP_('jurosLongo'))})</td><td>${isNaN(salLiq(CP_('longo'), CP_('jurosLongo'))) ? '—' : fmtBRL(salLiq(CP_('longo'), CP_('jurosLongo')))}</td><td>${fmtBRL(liqLP)}</td><td colspan="2"></td></tr>`;
+  let info = !competencia ? 'Escolha a data-base (último dia do mês) para conferir com o balancete do mesmo mês e enviar os saldos ao Book.'
+    : (!balContabil ? 'Importe no Book de conciliação o balancete ou Book de ' + MESES[+base.slice(5) - 1] + '/' + base.slice(0, 4) + ' para comparar.' : '');
+  // extratos emitidos antes da data-base: o que aconteceu entre a emissão e a data-base fica de fora
+  if (competencia){
+    const Tb = isoToLocal(competencia);
+    const antigos = cards.filter(c => { const d = parseBRDate(c.dataExtrato); return d && d < Tb && !(new Date(d.getFullYear(), d.getMonth() + 1, 0) <= d); });
+    if (antigos.length){
+      const datas = [...new Set(antigos.map(c => c.dataExtrato))].join(', ');
+      info += (info ? ' ' : '') + '⚠︎ ' + antigos.length + ' extrato(s) emitido(s) em ' + datas + ', antes da data-base: os pagamentos e os juros entre essa data e ' + competencia.split('-').reverse().join('/') + ' não estão nos valores. Para fechar o mês, baixe os extratos depois do último pagamento do mês.';
+    }
+  }
+  // suporte automático no Book: os 4 saldos na data-base escolhida
+  if (competencia){
+    try {
+      const sup = JSON.parse(localStorage.getItem(LS_SUP_HUB) || '{}');
+      Object.keys(sup).forEach(c => { if (sup[c].fonte === FONTE_PARC) delete sup[c]; });
+      linhas.forEach(l => { sup[l.k.conta] = { fonte: FONTE_PARC, saldo: l.calc, data: fimDoMes(competencia.slice(0, 7)), detalhe: cards.length + ' parcelamento(s) · ' + l.k.desc }; });
+      localStorage.setItem(LS_SUP_HUB, JSON.stringify(sup));
+      info += (info ? ' ' : '') + 'Os 4 saldos foram enviados ao Book de conciliação como suporte automático de ' + MESES[+base.slice(5) - 1] + '/' + base.slice(0, 4) + '.';
+    } catch(e){}
+  }
+  document.getElementById('contInfo').textContent = info;
+  const lc = document.getElementById('contLanc'); if (lc) lc.innerHTML = lancParc(linhas);
+}
+
 // ---------- init ----------
 if (!load() || cards.length === 0) {
   cards = [blankCard()];
@@ -1446,6 +1594,7 @@ try { competencia = localStorage.getItem(BASE_KEY) || ''; } catch(e){}
 if (window.mesDoHub && mesDoHub()){ competencia = fimDoMesHub(mesDoHub()); try { localStorage.setItem(BASE_KEY, competencia); } catch(e){} }
 if (window.aoMudarMesHub) aoMudarMesHub(m => setBase(fimDoMesHub(m)));
 render();
+carregarBalContabil().then(render);   // balancete do mesmo mês no Book (HubDB): conferência e suporte ao Book
 </script>
 <script>
 /* etapas (mesmo comportamento da Conferência de Faturamento) */
