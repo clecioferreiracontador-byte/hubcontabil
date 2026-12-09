@@ -2704,6 +2704,38 @@ function rebuildMonthSelectors(){
     balEl.value=balSelMes;
   }
 }
+// Book com a aba "Tributos a Recolher" (Datacom): ao importar o balancete do Book, o histórico de provisões e pagamentos
+// de cada conta da aba vai para o HubDB (meta "tribbook"), e a conciliação Tributos a pagar usa ele como fonte.
+// Fica o Book mais recente (pela maior data da aba); um Book mais antigo não substitui.
+function guardarTribBook(wb,nomeArq){
+  try{
+    if(!window.HubDB)return;
+    var sn=wb.SheetNames.filter(function(n){return /^tributos a recolher$/.test(normCab(n));})[0];if(!sn)return;
+    var ws=wb.Sheets[sn];if(!ws||!ws['!ref'])return;
+    var rg=XLSX.utils.decode_range(ws['!ref']);rg.s.c=0;rg.s.r=0;
+    var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,range:rg});
+    var iso=function(v){
+      if(typeof v==='number'&&v>20000&&v<80000){var d=new Date(Math.round((v-25569)*864e5));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');}
+      if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+      var m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(v==null?'':v).trim());return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';
+    };
+    var blocos=[],atual=null,ate='';
+    rows.forEach(function(r){
+      if(!r)return;var b=normCab(r[1]),c=String(r[2]==null?'':r[2]).trim();
+      if(b==='data'&&/valor/.test(normCab(r[3]))){var m=/\d\.\d\.\d\.\d{2}\.\d{2}\.\d{5}/.exec(c);atual=m?{conta:m[0],itens:[]}:null;if(atual)blocos.push(atual);return;}
+      if(!atual)return;
+      if(/saldo findo/.test(normCab(c))){var df=iso(r[1]);if(df>ate)ate=df;atual.saldo=Math.round((+r[3]||0)*100)/100;atual=null;return;}
+      var d=iso(r[1]),v=typeof r[3]==='number'?r[3]:parseFloat(String(r[3]==null?'':r[3]).replace(/\./g,'').replace(',','.'));
+      if(!d||isNaN(v)||Math.abs(v)<0.005)return;
+      atual.itens.push({data:d,desc:c,valor:Math.round(v*100)/100,status:String(r[4]==null?'':r[4]).trim()});
+    });
+    if(!blocos.length)return;
+    HubDB.getMeta('tribbook').then(function(ant){
+      if(ant&&ant.ate&&ate&&ant.ate>ate)return;   // já tem um Book mais recente
+      return HubDB.setMeta('tribbook',{arquivo:nomeArq||'',em:new Date().toISOString(),ate:ate,blocos:blocos});
+    }).catch(function(){});
+  }catch(e){}
+}
 // cabeçalho do balancete: "Conta" (NHD) ou "Conta Contábil" (Landix) na 1ª coluna
 function ehCabBal(r){return !!r&&/^(conta ?(contabil)?|analitica)$/.test(normCab(r[0]));}   // "ContaContabil" (Balancete do Book da Datacom) também
 function cabBal(rows){for(var r=0;r<Math.min(rows.length,10);r++){if(ehCabBal(rows[r]))return r;}return -1;}
@@ -2967,7 +2999,7 @@ async function handleBalanceteFiles(files,meses){
   itens.sort(function(a,b){return a.mes-b.mes;});
   // lê todos antes: o saldo anterior do mês seguinte é o saldo final definitivo do mês
   for(var q=0;q<itens.length;q++){
-    try{var wb=XLSX.read(new Uint8Array(await itens[q].f.arrayBuffer()),{type:'array',cellDates:false});var found=findBalanceteSheet(wb);
+    try{var wb=XLSX.read(new Uint8Array(await itens[q].f.arrayBuffer()),{type:'array',cellDates:false});guardarTribBook(wb,itens[q].f.name);var found=findBalanceteSheet(wb);
       itens[q].cm=buildCodeMap(found.rows.slice(found.headerRow+1),balCols(found.rows[found.headerRow]));}catch(e){itens[q].erro=e.message;}
   }
   var ajustados=[];
@@ -3010,7 +3042,7 @@ function handleBalanceteFile(file){
   reader.onload=function(e){
     try{
       var data=new Uint8Array(e.target.result);
-      var wb=XLSX.read(data,{type:'array',cellDates:false});
+      var wb=XLSX.read(data,{type:'array',cellDates:false});guardarTribBook(wb,file.name);
       var abasMes=wb.SheetNames.map(function(n){var m=/^(?:acumulado\s*)?(\d{2})[.\-\/ ](\d{4})$/i.exec(String(n).trim());return m&&m[2]===DRE_ANO?{aba:n,mes:+m[1]-1}:null;}).filter(Boolean).sort(function(a,b){return a.mes-b.mes;});
       if(abasMes.length>1){importarVariosMeses(wb,abasMes,statusEl);document.getElementById('impFile').value='';return;}
       var found=findBalanceteSheet(wb);

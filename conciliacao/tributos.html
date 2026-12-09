@@ -447,7 +447,7 @@ if (EMP_TRIB === 'datacom'){
   const nomeE = (window.HubEmpresa && HubEmpresa.info && HubEmpresa.info.nome) || 'Nuvem Datacom';
   const t = (id, h) => { const el = $(id); if (el) el.innerHTML = h; };
   t('hdSub', esc(nomeE) + ' · Controle do IRPJ, CSLL, PIS e COFINS a recolher (aba “Tributos a Recolher” do Book): provisões e pagamentos por conta, com o saldo na data-base conferido com o balancete e o que está em aberto');
-  t('txImp', 'Importe uma vez o Book da Datacom (.xlsx, aba “Tributos a Recolher”) para trazer o histórico em aberto. Nos meses seguintes os lançamentos vêm sozinhos: do <b>razão</b> do Book de conciliação, ou, sem razão, do <b>balancete</b> do mês (créditos = provisão, débitos = pagamento). Provisão entra negativa e pagamento/compensação positivo, como na planilha; o saldo de cada conta é a soma dos lançamentos até a data-base.');
+  t('txImp', 'O histórico vem do <b>Book da Datacom</b>: ao importar o Book em <b>Área técnica › Importações</b>, a aba “Tributos a Recolher” (provisões e pagamentos de IRPJ, CSLL, PIS e COFINS) entra aqui sozinha e substitui o histórico anterior; também dá para importar o arquivo por aqui. Mês depois do último do Book: vem do <b>razão</b> do Book de conciliação ou, sem razão, do <b>balancete</b> (créditos = provisão; débito só vira pagamento se bater com uma provisão em aberto, senão fica <b>a identificar</b>). Provisão entra negativa e pagamento/compensação positivo, como na planilha; o saldo de cada conta é a soma dos lançamentos até a data-base.');
   t('btBook', 'Importar Book (aba Tributos a Recolher)');
   t('trR1', '<td>R1</td><td>Mapeamento igual ao Book da Datacom: cada bloco da aba “Tributos a Recolher” é uma conta (IRPJ 2.1.1.02.01.00001, CSLL 2.1.1.02.01.00002, PIS 2.1.1.02.01.00003 e COFINS 2.1.1.02.01.00004). As outras contas da aba (IRRF, retidos, DCTFWeb, ISS) ficam nos painéis delas. A apuração do PIS/COFINS do mês continua na aba PIS/COFINS; aqui fica o saldo em aberto de cada guia.</td>');
   const rec = $('recImport'); if (rec) rec.setAttribute('data-recolher', 'Importação (Book, aba Tributos a Recolher) e cópia dos dados');
@@ -585,6 +585,7 @@ async function sincronizarRazao(){
   for (const ct of dados.contas){
     for (const m of Object.keys(info.agg).sort()){
       const a = info.agg[m][ct.conta]; if (!a) continue;
+      if (EMP_TRIB === 'datacom' && ct.itens.some(i => i.origem === 'planilha' && i.data >= m + '-01')) continue;   // mês que o Book já traz: vale o Book
       const k = m + '|' + ct.conta, assin = r2(a.d) + '|' + r2(a.c) + '|' + a.n;
       if (dados.razao[k] === assin) continue;
       let L = []; try { L = await HubDB.lancamentosConta(ct.conta, [m]); } catch(e){ continue; }
@@ -640,21 +641,39 @@ async function sincronizarBalancete(){
       const velhos = ct.itens.filter(i => i.origem === 'balancete' && i.data >= ini && i.data <= fim);
       const novos = [];
       if (c) novos.push({ id: uid(), data: fim, desc: 'PROVISÃO DO MÊS · CRÉDITOS DA CONTA NO BALANCETE DE ' + mesLbl(m).toUpperCase(), valor: -c, status: '', origem: 'balancete' });
-      if (d) novos.push({ id: uid(), data: fim, desc: 'PAGAMENTOS / COMPENSAÇÕES DO MÊS · DÉBITOS DA CONTA NO BALANCETE DE ' + mesLbl(m).toUpperCase(), valor: d, status: '', origem: 'balancete' });
+      if (d){
+        // débito só é pagamento/compensação se bater (valor igual ou muito próximo) com uma provisão em aberto ou com a soma
+        // das provisões em aberto de uma competência; senão fica como débito a identificar (não baixa provisão)
+        const id = pagtoDe(ct, d, ini);
+        novos.push(id ? { id: uid(), data: fim, desc: 'PGTO ' + id.desc + ' · DÉBITO DA CONTA NO BALANCETE DE ' + mesLbl(m).toUpperCase(), valor: d, status: '', origem: 'balancete' }
+          : { id: uid(), data: fim, desc: 'DÉBITO DO MÊS SEM GUIA IDENTIFICADA · BALANCETE DE ' + mesLbl(m).toUpperCase() + ' · CONFERIR NO RAZÃO', valor: d, status: 'a identificar', origem: 'balancete', nid: true });
+      }
       // o status e o check passam para o lançamento novo de mesmo sinal
       novos.forEach(i => { const v = velhos.find(o => (o.valor < 0) === (i.valor < 0)); if (v){ if (v.status) i.status = v.status; if (typeof v.conc === 'boolean') i.conc = v.conc; } });
       ct.itens = ct.itens.filter(i => !velhos.includes(i)).concat(novos).sort((a, b2) => a.data.localeCompare(b2.data));
       dados.balmov[k] = assin; mudou = true; if (novos.length || velhos.length) feitos.push(ct.conta + ' ' + mesLbl(m));
     }
   }
-  if (feitos.length || mudou){ salvar(); } if (feitos.length){ msg('Lançamentos do mês vindos do balancete (créditos = provisão, débitos = pagamento): ' + feitos.map(esc).join(' · ') + '. Quando o razão do mês entrar, ele substitui estes.', 'ok'); }
+  if (feitos.length || mudou){ salvar(); } if (feitos.length){ msg('Lançamentos do mês vindos do balancete (créditos = provisão; débito só é pagamento se bater com provisão em aberto, senão fica a identificar): ' + feitos.map(esc).join(' · ') + '. Quando o razão do mês entrar, ele substitui estes.', 'ok'); }
+}
+
+// provisão em aberto (antes de "ate") que bate com o valor: uma provisão sozinha ou a soma das abertas de uma competência
+function pagtoDe(ct, v, ate){
+  const ant = Object.assign({}, ct, { itens: ct.itens.filter(i => i.data < ate) }), q = quitadosAuto(ant);
+  const abertas = ant.itens.filter(i => i.valor < 0 && !quitado(i, q));
+  const perto = p => Math.abs(p - v) <= Math.max(1, p * 0.002);
+  const uma = abertas.slice().reverse().find(i => perto(-i.valor));
+  if (uma) return { desc: String(uma.desc || 'PROVISÃO').toUpperCase() };
+  const porMes = {}; abertas.forEach(i => { const k = i.data.slice(0, 7); porMes[k] = r2((porMes[k] || 0) - i.valor); });
+  const k = Object.keys(porMes).sort().reverse().find(k => perto(porMes[k]));
+  return k ? { desc: 'PROVISÕES DE ' + mesLbl(k).toUpperCase() } : null;
 }
 
 // ===================== confronto mensal: provisão × guia e pagamento × provisão do mês anterior =====================
 const mesAntM = m => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 function movMes(ct, m){
   const ini = m + '-01', fim = fimMes(m), L = ct.itens.filter(i => i.data >= ini && i.data <= fim);
-  return { prov: r2(-L.filter(i => i.valor < 0).reduce((a, i) => a + i.valor, 0)), pg: r2(L.filter(i => i.valor > 0).reduce((a, i) => a + i.valor, 0)), n: L.length };
+  return { prov: r2(-L.filter(i => i.valor < 0).reduce((a, i) => a + i.valor, 0)), pg: r2(L.filter(i => i.valor > 0 && !i.nid).reduce((a, i) => a + i.valor, 0)), n: L.length };
 }
 const guiaDe = (conta, m) => { const g = ((dados.guias || {})[conta] || {})[m]; return typeof g === 'number' ? g : NaN; };
 function confrontos(ct, m){
@@ -683,7 +702,33 @@ function renderMensal(){
 }
 
 // ===================== conferência =====================
+// Datacom: o Book importado no Hub (Importações) traz a aba "Tributos a Recolher" — o histórico de provisões e pagamentos
+// atualizado. Cada Book novo substitui os lançamentos da planilha/razão/balancete das contas daqui (os lançados à mão ficam);
+// o status e o check passam para o lançamento de mesmo valor e data.
+async function sincronizarBookHub(){
+  if (EMP_TRIB !== 'datacom' || !window.HubDB) return;
+  let tb = null; try { tb = await HubDB.getMeta('tribbook'); } catch(e){}
+  if (!tb || !Array.isArray(tb.blocos)) return;
+  const assin = (tb.arquivo || '') + '@' + (tb.em || '');
+  if (dados.bookHub === assin) return;
+  const feitos = [];
+  tb.blocos.forEach(b => {
+    const ct = contaDe(b.conta); if (!ct) return;
+    const velhos = ct.itens.filter(i => i.origem !== 'manual');
+    const novos = b.itens.map(i => ({ id: uid(), data: i.data, desc: i.desc, valor: i.valor, status: i.status || '', origem: 'planilha' }));
+    const sobra = velhos.slice();
+    novos.forEach(i => { let j = sobra.findIndex(x => x.data === i.data && Math.abs(x.valor - i.valor) < 0.005); if (j < 0) j = sobra.findIndex(x => Math.abs(x.valor - i.valor) < 0.005);
+      if (j >= 0){ if (!i.status && sobra[j].status) i.status = sobra[j].status; if (typeof sobra[j].conc === 'boolean') i.conc = sobra[j].conc; sobra.splice(j, 1); } });
+    ct.itens = ct.itens.filter(i => i.origem === 'manual').concat(novos).sort((x, y) => x.data.localeCompare(y.data));
+    Object.keys(dados.razao || {}).forEach(k => { if (k.endsWith('|' + b.conta)) delete dados.razao[k]; });
+    Object.keys(dados.balmov || {}).forEach(k => { if (k.endsWith('|' + b.conta)) delete dados.balmov[k]; });
+    feitos.push(ct.conta + ' (' + novos.length + ')');
+  });
+  dados.bookHub = assin; dados.bookAte = tb.ate || '';
+  if (feitos.length){ salvar(); msg('Histórico atualizado pelo Book importado no Hub' + (tb.arquivo ? ' (“' + esc(tb.arquivo) + '”' + (tb.ate ? ', até ' + br(tb.ate) : '') + ')' : '') + ', aba Tributos a Recolher: ' + feitos.map(esc).join(' · ') + '.', 'ok'); }
+}
 async function render(){
+  await sincronizarBookHub();
   await sincronizarRazao();
   await sincronizarBalancete();
   await carregarMeses(); await carregarBal(mesAtual);
@@ -693,7 +738,8 @@ async function render(){
   $('confBody').innerHTML = dados.contas.map(ct => {
     const s = saldoAte(ct, fim), b = cb(ct.conta) || (balMes && balMes.contas ? { sf: 0, d: 0, c: 0 } : null), cont = b ? r2(b.sf) : NaN, dif = isNaN(cont) ? NaN : r2(cont - s);
     const doMes = ct.itens.filter(i => i.data >= ini && i.data <= fim);
-    const prov = r2(-doMes.filter(i => i.valor < 0).reduce((a, i) => a + i.valor, 0)), pg = r2(doMes.filter(i => i.valor > 0).reduce((a, i) => a + i.valor, 0));
+    const prov = r2(-doMes.filter(i => i.valor < 0).reduce((a, i) => a + i.valor, 0)), pg = r2(doMes.filter(i => i.valor > 0 && !i.nid).reduce((a, i) => a + i.valor, 0));
+    const nid = doMes.filter(i => i.nid);
     const tem = ct.itens.some(i => i.data <= fim);
     T.ctl += s; if (!isNaN(cont)) T.cont += cont;
     if (!isNaN(dif) && tem) (ok(dif) ? nOk++ : nDiv++);
@@ -705,7 +751,7 @@ async function render(){
     const st = !tem ? '<span class="pill cinza">Sem controle</span>' : isNaN(dif) ? '<span class="pill warn">Sem balancete</span>' : ok(dif) ? '<span class="pill ok">Conciliada</span>' : '<span class="pill bad">Divergente</span>';
     return `<tr><td><a href="#" onclick="verConta('${ct.conta}');return false">${esc(ct.conta)}</a></td><td class="wrap">${esc(ct.nome)}</td><td>${fmt(s)}</td><td>${fmt(cont)}</td>${difTd(dif)}<td>${st}</td>
       ${chkTd(confrontos(ct, mesAtual).dGuia, 'sem guia')}${chkTd(confrontos(ct, mesAtual).dPg, '—')}
-      <td>${fmt(prov)}</td><td>${b ? fmt(b.c) : '—'}</td><td>${fmt(pg)}</td><td>${b ? fmt(b.d) : '—'}</td><td class="small aberto">${aberto}</td></tr>`;
+      <td>${fmt(prov)}</td><td>${b ? fmt(b.c) : '—'}</td><td>${fmt(pg)}${nid.length ? '<div class="small dbad" title="Débito do balancete que não bate com nenhuma provisão em aberto: não foi tratado como pagamento">+ ' + fmt(r2(nid.reduce((a, i) => a + i.valor, 0))) + ' a identificar</div>' : ''}</td><td>${b ? fmt(b.d) : '—'}</td><td class="small aberto">${aberto}</td></tr>`;
   }).join('');
   $('confFoot').innerHTML = `<tr><td colspan="2">TOTAL</td><td>${fmt(r2(T.ctl))}</td><td>${balMes ? fmt(r2(T.cont)) : '—'}</td>${balMes ? difTd(r2(T.cont - T.ctl)) : '<td>—</td>'}<td colspan="8"></td></tr>`;
   const mapeadas = new Set(dados.contas.map(c => c.conta)), outras = balMes && balMes.contas ? Object.keys(balMes.contas).filter(c => CFG_TRIB.contaRe.test(c) && !mapeadas.has(c) && !FORA_PIS_COFINS.includes(c) && Math.abs(balMes.contas[c].sf) >= 0.005) : [];
@@ -789,7 +835,7 @@ function excluirLanc(conta, id){
 // Provisão quitada = totalmente abatida; pagamento quitado = usado inteiro e só em provisões já quitadas.
 // O check da linha permite marcar/desmarcar à mão (fica guardado no lançamento).
 function quitadosAuto(ct){
-  const prov = ct.itens.filter(i => i.valor < 0).map(i => ({ i, resto: -i.valor })), pg = ct.itens.filter(i => i.valor > 0).map(i => ({ i, resto: i.valor, usou: [] }));
+  const prov = ct.itens.filter(i => i.valor < 0).map(i => ({ i, resto: -i.valor })), pg = ct.itens.filter(i => i.valor > 0 && !i.nid).map(i => ({ i, resto: i.valor, usou: [] }));
   let k = 0;
   pg.forEach(p => { while (p.resto > 0.005 && k < prov.length){ const u = Math.min(p.resto, prov[k].resto); prov[k].resto -= u; p.resto -= u; p.usou.push(prov[k]); if (prov[k].resto <= 0.005) k++; } });
   const ids = new Set();
