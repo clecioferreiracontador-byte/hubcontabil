@@ -1185,7 +1185,8 @@ async function salvarMesPortal(auto, mesEsc){
   setPortal('' + (auto ? 'Salvamento automático: salvando ' : 'Salvando ') + mesLbl(m) + '…');
   // 1) Firebase: é de onde o Book é lido por quem tem a permissão "Book: visualizar"
   if (HUB && HUB.papel === 'admin'){
-    try { const kb = await HUB.gravarBook(m, pac); ok.push('Firebase (' + kb + ' KB)'); }
+    try { const kb = await HUB.gravarBook(m, pac); ok.push('Firebase (' + kb + ' KB)');
+      try { const v = (await HUB.lerDoc('bookversao')) || { meses: {} }; v.meses = v.meses || {}; v.meses[m] = pac.salvoEm; v.savedAt = new Date().toISOString(); await HUB.gravarDoc('bookversao', v); } catch(e){ console.warn('versão do Book não registrada', e); } }
     catch(e){ falhas.push('Firebase: ' + (e && e.code === 'permission-denied' ? 'o seu acesso não permite salvar' : e.message)); }
     try { const r = await enviarRazaoPortal(m); if (r) ok.push('razão (' + r.linhas.toLocaleString('pt-BR') + ' lançamentos)'); }
     catch(e){ falhas.push('Razão: ' + (e && e.code === 'permission-denied' ? 'o seu acesso não permite salvar' : e.message)); }
@@ -1412,6 +1413,30 @@ async function exportarBook(){
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
+// ---- Book de quem só visualiza: fica atualizado sem recarregar o Hub ----
+// O Book era baixado uma vez só, ao abrir a tela; com o Hub aberto por dias, a pessoa via a versão antiga.
+// Agora confere o documento pequeno "bookversao" (data de cada mês salvo pela Audicon) e só baixa os meses de novo
+// quando ele muda. Sem esse documento (Book salvo antes desta versão), baixa tudo de novo a cada 30 min.
+let VERSAO_LIDA = null, ULT_LEITURA = 0, RECARREGANDO = false;
+async function recarregarLeitura(forcar){
+  if (!LEITURA || !HUB || RECARREGANDO) return false;
+  RECARREGANDO = true;
+  try {
+    let v = null; try { v = await HUB.lerDoc('bookversao'); } catch(e){}
+    const assin = v ? JSON.stringify(v.meses || {}) : null;
+    const mudou = forcar || (assin !== null ? assin !== VERSAO_LIDA : Date.now() - ULT_LEITURA > 30 * 60 * 1000);
+    if (!mudou) return false;
+    const mes = mesAtual, rolagem = window.scrollY;
+    const ms = await carregarFirebase();
+    if (mes && ms.includes(mes) && mesAtual !== mes){ mesAtual = mes; await atualizarListas(); await carregarMes(); }
+    window.scrollTo(0, rolagem);
+    VERSAO_LIDA = assin; ULT_LEITURA = Date.now();
+    const quando = v && v.meses && v.meses[mesAtual] ? ' (salvo pela Audicon em ' + new Date(v.meses[mesAtual]).toLocaleString('pt-BR') + ')' : '';
+    setPortal('Book atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + quando + '.', 'ok');
+    return true;
+  } catch(e){ console.warn('Book não atualizado', e); return false; }
+  finally { RECARREGANDO = false; }
+}
 // ===================== início =====================
 (async function init(){
   if (LEITURA){
@@ -1423,6 +1448,10 @@ async function exportarBook(){
       const ms = await carregarFirebase();
       if (!ms.length) $('bkVazio').textContent = 'A Audicon ainda não publicou nenhum mês do Book.';
       setPortal(ms.length ? 'Meses disponíveis: ' + ms.map(mesLbl).join(', ') + '.' : '');
+      try { VERSAO_LIDA = JSON.stringify(((await HUB.lerDoc('bookversao')) || {}).meses || {}); } catch(e){}
+      ULT_LEITURA = Date.now();
+      setInterval(() => recarregarLeitura(), 5 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) recarregarLeitura(); });
     } catch(e){ $('bkVazio').textContent = 'Não foi possível abrir o Book: ' + (e && e.code === 'permission-denied' ? 'o seu acesso não inclui o Book de conciliação.' : e.message); }
     return;
   }

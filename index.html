@@ -4722,7 +4722,8 @@ function setPage(n,el){
   if(n==='anos'&&window.CompAnos)CompAnos.render();
   if(n==='agenda'&&window.Agenda)Agenda.render();
   if(n==='conc'){var at=document.querySelector('.conc-tab.active');concTab(at?at.getAttribute('data-p'):'book');}
-  if(n==='bookv'){var bx=document.getElementById('bookvBox');if(!bx.firstChild)bx.innerHTML='<iframe class="conc-frame" title="Book de conciliação" src="conciliacao/book.html?modo=leitura&v='+Date.now()+'"></iframe>';}
+  if(n==='bookv'){var bx=document.getElementById('bookvBox');if(!bx.firstChild)bx.innerHTML='<iframe class="conc-frame" title="Book de conciliação" src="conciliacao/book.html?modo=leitura&v='+Date.now()+'"></iframe>';
+    else{try{var bw=bx.firstChild.contentWindow;if(bw&&bw.recarregarLeitura)bw.recarregarLeitura();}catch(e){}}}   // voltou ao Book: confere se a Audicon salvou versão nova
 }
 
 function toggleSkpi(){
