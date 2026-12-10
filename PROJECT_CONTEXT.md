@@ -43,6 +43,8 @@
 
 ## Últimas alterações
 
+- 2026-12-10 — Clécio Ferreira — **Book: salvamento automático de hora em hora cobre todos os meses em fechamento.** O salvamento automático só conferia o mês aberto no Book; com o Book parado num mês antigo, os meses em fechamento (que recebem suportes dos painéis) não subiam para o portal e os usuários viam o Book desatualizado. Agora, a cada hora (primeira conferência 5 min depois de abrir o Hub, admin logado), confere o mês aberto e os 3 últimos meses com balancete e salva no Firebase cada um que mudou (`pacoteDe(m)` monta o pacote de qualquer mês; `salvarMesPortal(auto, mes)`).
+
 - 2026-12-10 — Clécio Ferreira — **Assinaturas no balancete em PDF, preenchidas no cadastro da empresa.** O cadastro de empresa (novo, edição e "Editar dados" das personalizadas como a NHD) ganhou a seção "Assinaturas": representante do cliente (nome, CPF, cargo) e responsável da Audicon (escritório, CNPJ, CRC do escritório, contador, CPF, CRC do contador), com máscara e conferência de CPF/CNPJ. Os dados da Audicon vêm preenchidos do último cadastro que já os tenha. Tudo fica no documento `cadastro` da empresa na nuvem (nunca no código, o repositório é público); ao abrir a empresa vai para `window.EMP_ASSIN`, e o PDF do balancete põe os dois campos de assinatura no fim da última página (ou numa página nova, se não couber).
 
 - 2026-12-10 — Clécio Ferreira — **PDF do balancete com fonte mais legível.** Saiu a Courier (monoespaçada do ERP) e entrou Segoe UI/Arial com números tabulares, linhas zebradas e letra um pouco maior. A paginação passou a contar a altura: até 46 linhas por página A4, e descrição longa (que quebra em duas linhas) conta em dobro.

@@ -1142,10 +1142,17 @@ function pacoteMes(m){
     if (c && supMes[k] && supMes[k].data === fimMes(m) && suporteValido(k, m, c.sf).aviso) return; supMes[k] = sup[k]; });
   return { v: 1, mes: m, salvoEm: new Date().toISOString(), bal: Object.assign({}, bal, { suportes: supMes }), rev: revMes };
 }
-async function salvarMesPortal(auto){
+// pacote de um mês qualquer (não só o aberto na tela): troca o balancete por um instante, sem await no meio
+async function pacoteDe(m){
+  if (m === mesAtual) return bal ? pacoteMes(m) : null;
+  const bm = await HubDB.getMeta('balancete:' + m); if (!bm) return null;
+  const b0 = bal; bal = bm; try { return pacoteMes(m); } finally { bal = b0; }
+}
+async function salvarMesPortal(auto, mesEsc){
   if (LEITURA) return false;
-  if (!bal){ if (!auto) alert('Importe o Book ou o balancete do mês primeiro.'); return false; }
-  const m = mesAtual, caminho = PORTAL_DIR + '/' + m + '.json', pac = pacoteMes(m), ok = [], falhas = [];
+  const m = mesEsc || mesAtual, pac = await pacoteDe(m);
+  if (!pac){ if (!auto) alert('Importe o Book ou o balancete do mês primeiro.'); return false; }
+  const caminho = PORTAL_DIR + '/' + m + '.json', ok = [], falhas = [];
   setPortal('' + (auto ? 'Salvamento automático: salvando ' : 'Salvando ') + mesLbl(m) + '…');
   // 1) Firebase: é de onde o Book é lido por quem tem a permissão "Book: visualizar"
   if (HUB && HUB.papel === 'admin'){
@@ -1170,7 +1177,7 @@ async function salvarMesPortal(auto){
   const quando = new Date(pac.salvoEm).toLocaleString('pt-BR');
   if (ok.length) setPortal('' + mesLbl(m) + ' salvo em ' + quando + (auto ? ' (automático)' : '') + ' — ' + ok.join(' e ') + '.' + (falhas.length ? ' ⚠︎ ' + esc(falhas.join(' · ')) : '') + proximoAuto(), falhas.length ? '' : 'ok');
   else setPortal('⚠︎ Não foi possível salvar' + (auto ? ' (automático)' : '') + ': ' + esc(falhas.join(' · ')) + proximoAuto(), 'err');
-  if (ok.length){ const a = lsGet(LS_AUTO, {}); a[m] = assinaturaMes(m); lsSet(LS_AUTO, a); if (PACS_FB) PACS_FB[m] = pac; }
+  if (ok.length){ const a = lsGet(LS_AUTO, {}); a[m] = assinaturaPac(pac, m); lsSet(LS_AUTO, a); if (PACS_FB) PACS_FB[m] = pac; }
   return ok.length > 0;
 }
 // ---- salvamento automático: de hora em hora, enquanto o Hub estiver aberto com o admin logado.
@@ -1196,17 +1203,25 @@ async function enviarRazaoPortal(m){
 }
 let autoProx = 0;
 function hashTxt(t){ let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + '.' + t.length; }
-function assinaturaMes(m){ const p = pacoteMes(m); delete p.salvoEm; return hashTxt(JSON.stringify(p) + '#' + assinRazao(m)); }
+function assinaturaPac(p, m){ const q = Object.assign({}, p); delete q.salvoEm; return hashTxt(JSON.stringify(q) + '#' + assinRazao(m)); }
+function assinaturaMes(m){ return assinaturaPac(pacoteMes(m), m); }
 function proximoAuto(){ return autoProx ? ' · Próximo salvamento automático às ' + new Date(autoProx).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.' : ''; }
+// confere o mês aberto e os 3 últimos meses com balancete (o fechamento anda em vários meses ao mesmo tempo:
+// os painéis mandam suportes para o mês deles mesmo com o Book parado em outro mês) e salva os que mudaram
 async function autoSalvar(){
   autoProx = Date.now() + AUTO_MS;
-  if (LEITURA || !bal || !mesAtual || !(HUB && HUB.papel === 'admin')) return;
-  const a = lsGet(LS_AUTO, {});
-  if (a[mesAtual] === assinaturaMes(mesAtual)){
-    if (!/Salvando|Não foi possível/.test($('stPortal').textContent)) setPortal('' + mesLbl(mesAtual) + ' sem alterações desde o último salvamento no portal.' + proximoAuto());
-    return;
+  if (LEITURA || !(HUB && HUB.papel === 'admin')) return;
+  const ks = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)).sort();
+  const meses = [...new Set(ks.slice(-3).concat(mesAtual && ks.includes(mesAtual) ? [mesAtual] : []))].sort();
+  const a = lsGet(LS_AUTO, {}), salvos = [];
+  for (const m of meses){
+    let pac = null; try { pac = await pacoteDe(m); } catch(e){}
+    if (!pac || a[m] === assinaturaPac(pac, m)) continue;
+    if (await salvarMesPortal(true, m)) salvos.push(mesLbl(m));
   }
-  await salvarMesPortal(true);
+  if (!salvos.length && !/Salvando|Não foi possível/.test($('stPortal').textContent))
+    setPortal('Book sem alterações desde o último salvamento no portal (' + meses.map(mesLbl).join(', ') + ').' + proximoAuto());
+  else if (salvos.length > 1) setPortal('Salvamento automático: ' + salvos.join(', ') + ' salvos no portal em ' + new Date().toLocaleString('pt-BR') + '.' + proximoAuto(), 'ok');
 }
 if (!LEITURA && HUB){
   autoProx = Date.now() + 5 * 60 * 1000;
