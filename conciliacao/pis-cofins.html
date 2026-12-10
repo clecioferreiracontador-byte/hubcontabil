@@ -236,6 +236,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="hub-db.js?v=7"></script>
 <script src="recolher.js?v=3"></script>
+<script src="lanc-protheus.js?v=1"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-piscofins-v1"></script>
 <style>
 .wrap{max-width:none!important;padding:0 8px}
@@ -802,12 +803,9 @@ function renderLanc(){
 const nfBR = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function baixar(blob, nome){ const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 500); }
 function baixarCsv(){
-  if (!LANC.length){ msg('Não há lançamentos a fazer.', 'warn'); return; }
-  const dt = br(fimMes(mesAtual)), L = ['Data;Conta Crédito;Conta Débito;Valor;Histórico;C Custo Deb;C Custo Cred;Item Deb;Item Cred'];
-  LANC.forEach(o => L.push([dt, dig(o.cred), dig(o.deb), nfBR.format(o.valor), o.hist.replace(/[;\r\n]+/g, ' ').replace(/[–—]/g, '-').toUpperCase().trim(), '', '', '', ''].join(';')));
-  const t = (L.join('\r\n') + '\r\n').normalize('NFC'), a = new Uint8Array(t.length);
-  for (let i = 0; i < t.length; i++){ const c = t.charCodeAt(i); a[i] = c < 256 ? c : 63; }
-  baixar(new Blob([a], { type: 'text/csv;charset=windows-1252' }), 'lancamentos-pis-cofins-' + mesAtual + '.csv');
+  const L = LANC; if (!L.length){ msg('Não há lançamentos a fazer.', 'warn'); return; }
+  const r = LancProtheus.csv(L, { data: fimMes(mesAtual), arquivo: 'lancamentos-pis-cofins-' + mesAtual + '.csv' });
+  if (r.fora) msg(r.fora + ' lançamento(s) sem as duas contas ficaram fora do CSV.', 'warn');
 }
 function baixarXlsx(){
   if (!LANC.length){ msg('Não há lançamentos a fazer.', 'warn'); return; }

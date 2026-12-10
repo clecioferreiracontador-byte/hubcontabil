@@ -183,6 +183,7 @@ tr.clickable{cursor:pointer}
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
 <script src="hub-db.js?v=7"></script>
 <script src="recolher.js?v=3"></script>
+<script src="lanc-protheus.js?v=1"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-bancos-dados-v1,aud-bancos-revisao-v1,aud-bancos-mapa-v1,aud-bancos-cfg-v1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
 </head>
@@ -226,6 +227,7 @@ tr.clickable{cursor:pointer}
       <select id="tolDias" onchange="cfg.tol=+this.value;salvarCfg();processar()">
         <option value="0">mesmo dia</option><option value="1">até 1 dia</option><option value="3">até 3 dias</option><option value="5">até 5 dias</option><option value="10">até 10 dias</option>
       </select></label>
+    <button type="button" onclick="baixarCsvBancos()" title="Lançamentos sugeridos (só no extrato e estornos) no layout do importador Audicon do Protheus">Baixar CSV de importação</button>
     <button type="button" onclick="exportarExcel()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13V8M8 13V3M13 13V6M2 13.5h12"/></svg>Exportar Excel (divergências e sugestões)</button>
     <button type="button" class="ghost" onclick="limparRazaoB()">Limpar razão</button>
     <button type="button" class="ghost" onclick="limparExtratos()">Limpar extratos</button>
@@ -1430,6 +1432,15 @@ function exportarExcel(){
 function salvarDados(){
   const ok = lsSet(LS_DADOS, { razao, extratos: extratos.map(e => { const c = Object.assign({}, e); delete c.__lig; return c; }) });
   if (!ok) msg('Os arquivos são grandes demais para ficarem salvos neste navegador: a conferência funciona agora, mas será preciso carregá-los de novo na próxima vez.', 'warn');
+}
+function baixarCsvBancos(){
+  if (!res || !res.linhas.length){ alert('Processe o razão e os extratos primeiro.'); return; }
+  const L = itensDivergencia().filter(d => d.tipo === 'E' || d.tipo === 'R').map(d => { const r = rev[chaveItem(d.i)] || {};
+    return { data: d.i.data, deb: r.deb ?? d.s.deb, cred: r.cred ?? d.s.cred, valor: d.i.valor, hist: (d.tipo === 'R' ? 'ESTORNO ' : '') + d.i.hist }; });
+  const m = (window.mesDoHub && mesDoHub()) || '';
+  const r = LancProtheus.csv(L, { arquivo: 'lancamentos-bancos' + (m ? '-' + m : '') + '.csv' });
+  if (!r.linhas) alert('Nenhum lançamento sugerido com débito e crédito definidos.');
+  else if (r.fora) alert(r.fora + ' lançamento(s) sem débito ou crédito definido ficaram fora do CSV.');
 }
 function removerRazaoArq(arq){
   if (!confirm('Remover o razão “' + arq + '”? (os extratos continuam)')) return;

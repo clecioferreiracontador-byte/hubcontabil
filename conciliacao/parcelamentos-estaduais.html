@@ -150,6 +150,7 @@ footer{display:none}
 <script src="vendor/jspdf/jspdf.plugin.autotable.min.js"></script>
 <script src="hub-db.js?v=7"></script>
 <script src="recolher.js?v=3"></script>
+<script src="lanc-protheus.js?v=1"></script>
 <script src="mes-hub.js?v=3" data-dados="audicon-parcelamentos-estaduais-v1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
 </head>
@@ -1496,6 +1497,14 @@ function contaDespParc(){
     || an.find(k => /ATUALIZA\w* MONETARIA|SELIC/.test(nd(k)) && !/ATIVA|RECEITA/.test(nd(k)))
     || an.find(k => /JUROS/.test(nd(k)) && /TRIBUT|FISC|IMPOST/.test(nd(k)) && !/ATIVO|RECEB|RECEITA/.test(nd(k))) || '';
 }
+function baixarCsvParc(){
+  const cod = h => { const m = /<b>([\d.]+)<\/b>/.exec(h || ''); return m ? m[1] : ''; };
+  const m = (typeof mesSel !== 'undefined' && mesSel) || (window.mesDoHub && mesDoHub()) || '';
+  const fim = window.fimDoMesHub && /^\d{4}-\d{2}$/.test(m) ? fimDoMesHub(m) : new Date().toISOString().slice(0, 10);
+  const r = LancProtheus.csv((window.LANC_PARC || []).map(x => ({ deb: cod(x.d), cred: cod(x.c), valor: x.v, hist: x.h })), { data: fim, arquivo: 'lancamentos-parcelamentos-' + (m || fim.slice(0, 7)) + '.csv' });
+  if (!r.linhas) alert('Nenhum lançamento com as duas contas definidas para exportar.');
+  else if (r.fora) alert(r.fora + ' lançamento(s) com “Banco” ou “Verificar” ficaram fora do CSV: lance esses à mão depois de achar a conta.');
+}
 function lancParc(linhas){
   if (!balContabil || !linhas.length || linhas.some(l => isNaN(l.dif)) || linhas.every(l => Math.abs(l.dif) < 1)) return '';
   const aj = {}; linhas.forEach(l => { aj[l.k.campo] = r2(-l.dif); });   // + falta débito, − falta crédito
@@ -1529,11 +1538,12 @@ function lancParc(linhas){
     else if (aj[p] > 0) add(nomeC(CP_(p)), pagM > 0.005 ? '<b>Banco</b> (pagamento de parcela)' : '<b>Verificar</b> (pagamento ou baixa não identificados)', aj[p],
       pagM > 0.005 ? 'Pagamento de parcela não lançado' : 'Saldo devedor contábil maior que o extrato');
   });
+  window.LANC_PARC = L;
   if (!L.length) return '';
   const totDesp = L.reduce((a, x) => a + (x.d === desp ? x.v : 0) - (x.c === desp ? x.v : 0), 0);
   return '<h3 style="margin:16px 0 6px">Lançamentos sugeridos</h3><div style="overflow-x:auto;"><table><thead><tr><th>Débito</th><th>Crédito</th><th>Valor</th><th>Histórico</th></tr></thead><tbody>' +
     L.map(x => '<tr><td style="text-align:left">' + x.d + '</td><td style="text-align:left">' + x.c + '</td><td>' + fmtBRL(x.v) + '</td><td style="text-align:left">' + x.h.toUpperCase() + '</td></tr>').join('') +
-    '</tbody></table></div><div style="font-size:12px; color:var(--muted); margin-top:6px;">Depois desses lançamentos as 4 contas ficam iguais aos extratos' +
+    '</tbody></table></div><div style="margin:8px 0"><button type="button" onclick="baixarCsvParc()">Baixar CSV de importação</button> <span style="font-size:12px; color:var(--muted)">Layout do importador Audicon do Protheus; linhas com “Banco” ou “Verificar” ficam fora até ter a conta.</span></div><div style="font-size:12px; color:var(--muted); margin-top:6px;">Depois desses lançamentos as 4 contas ficam iguais aos extratos' +
     (Math.abs(totDesp) >= 0.01 ? '; efeito no resultado: ' + fmtBRL(Math.abs(totDesp)) + (totDesp > 0 ? ' de despesa' : ' de redução de despesa') : '') + '. ' +
     (mov ? 'Pelos extratos, juros do mês ' + fmtBRL(mov.tot.jur) + ', pagamentos do mês ' + fmtBRL(pagM) + (novaM > 0.005 ? ', consolidação no mês ' + fmtBRL(novaM) : '') + '. ' : '') +
     'Confira no extrato se o aumento do saldo devedor é Selic do mês (despesa), débito novo incluído no parcelamento (tributo de origem) ou parcela paga ainda não lançada (banco).' +
