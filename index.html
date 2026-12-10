@@ -5786,6 +5786,9 @@ window.HubAuthPronto.then(async function(){
 #faleBtn{position:fixed;right:18px;bottom:18px;z-index:8000;width:48px;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:#122A4F;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .15s,background .15s}
 #faleBtn:hover{background:#1A3A6B;transform:translateY(-1px)}
 #faleBtn:focus-visible{outline:2px solid #3498DB;outline-offset:2px}
+/* modo noturno: o azul sumia no fundo escuro; botão dourado com o ícone azul (contraste do padrão Audicon) */
+html:not([data-theme="light"]) #faleBtn{background:#CD9A56;color:#122A4F;border-color:#CD9A56;box-shadow:0 4px 16px rgba(0,0,0,.45)}
+html:not([data-theme="light"]) #faleBtn:hover{background:#D9AE72;border-color:#D9AE72}
 #faleQt{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#E74C3C;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;border:2px solid var(--navy)}
 #falePainel{position:fixed;right:18px;bottom:78px;z-index:8001;width:min(370px,calc(100vw - 36px));height:min(540px,calc(100vh - 110px));background:var(--n3);border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.5);display:none;flex-direction:column;overflow:hidden}
 #falePainel.on{display:flex}
