@@ -1161,8 +1161,11 @@ async function salvarMesPortal(auto, mesEsc){
     try { const r = await enviarRazaoPortal(m); if (r) ok.push('razão (' + r.linhas.toLocaleString('pt-BR') + ' lançamentos)'); }
     catch(e){ falhas.push('Razão: ' + (e && e.code === 'permission-denied' ? 'o seu acesso não permite salvar' : e.message)); }
   } else falhas.push('Firebase: abra o Book pelo painel (Admin › Conciliação) para salvar no Firebase');
-  // 2) repositório privado no GitHub (cópia de segurança), quando houver token cadastrado
-  if (tokenGh()){
+  // 2) repositório privado no GitHub (cópia de segurança), quando houver token cadastrado e válido.
+  // Token vencido não impede nada (o Book dos usuários é o do Firebase): vira só um aviso e não é tentado de novo até recarregar.
+  const avisos = [];
+  if (tokenGh() && GH_INVALIDO) avisos.push('cópia de segurança no GitHub não feita: o token expirou; renove em Usuários e acessos');
+  if (tokenGh() && !GH_INVALIDO){
     try {
       await confirmarAcessoPortal();
       let sha;
@@ -1172,10 +1175,13 @@ async function salvarMesPortal(auto, mesEsc){
       if (!r.ok) throw await erroPortal(r, 'salvar no portal');
       ok.push('repositório privado');
       listarPortal('quieto');
-    } catch(e){ falhas.push('GitHub: ' + e.message); }
+    } catch(e){
+      if (/inválido ou expirou/.test(e.message)){ GH_INVALIDO = true; avisos.push('cópia de segurança no GitHub não feita: o token expirou; renove em Usuários e acessos'); }
+      else falhas.push('GitHub: ' + e.message);
+    }
   }
   const quando = new Date(pac.salvoEm).toLocaleString('pt-BR');
-  if (ok.length) setPortal('' + mesLbl(m) + ' salvo em ' + quando + (auto ? ' (automático)' : '') + ' — ' + ok.join(' e ') + '.' + (falhas.length ? ' ⚠︎ ' + esc(falhas.join(' · ')) : '') + proximoAuto(), falhas.length ? '' : 'ok');
+  if (ok.length) setPortal('' + mesLbl(m) + ' salvo em ' + quando + (auto ? ' (automático)' : '') + ' — ' + ok.join(' e ') + '.' + (falhas.length ? ' ⚠︎ ' + esc(falhas.join(' · ')) : '') + (avisos.length ? ' (' + esc(avisos[0]) + ')' : '') + proximoAuto(), falhas.length ? '' : 'ok');
   else setPortal('⚠︎ Não foi possível salvar' + (auto ? ' (automático)' : '') + ': ' + esc(falhas.join(' · ')) + proximoAuto(), 'err');
   if (ok.length){ const a = lsGet(LS_AUTO, {}); a[m] = assinaturaPac(pac, m); lsSet(LS_AUTO, a); if (PACS_FB) PACS_FB[m] = pac; }
   return ok.length > 0;
@@ -1227,9 +1233,12 @@ if (!LEITURA && HUB){
   autoProx = Date.now() + 5 * 60 * 1000;
   setTimeout(() => { autoSalvar(); setInterval(autoSalvar, AUTO_MS); }, 5 * 60 * 1000);   // primeira conferência 5 min depois de abrir
 }
+let GH_INVALIDO = false;
 async function listarPortal(silencioso){
   try {
+    if (GH_INVALIDO) return null;
     const r = await ghPortal(PORTAL_DIR);
+    if (r.status === 401){ GH_INVALIDO = true; return null; }
     if (r.status === 404){ await confirmarAcessoPortal(); return []; } // pasta ainda não existe: nenhum mês salvo
     if (!r.ok) throw await erroPortal(r, 'listar o portal');
     const meses = (await r.json()).filter(f => /^\d{4}-\d{2}\.json$/.test(f.name)).map(f => f.name.slice(0, 7)).sort();
@@ -1259,7 +1268,8 @@ async function carregarFirebase(){
 }
 async function carregarPortal(){
   if (LEITURA) return;
-  if (!tokenGh() && HUB){
+  // o Book dos usuários é o do Firebase: é de lá que se traz. O GitHub (cópia de segurança) só sem o Hub.
+  if (HUB){
     if (!confirm('Trazer do Firebase os meses salvos? Os meses que já estão neste navegador serão substituídos pelos do Firebase.')) return;
     setPortal('Buscando os meses salvos no Firebase…');
     try { const ms = await carregarFirebase(); setPortal(ms.length ? '' + ms.length + ' mês(es) carregado(s) do Firebase: ' + ms.map(mesLbl).join(', ') + '.' : 'Nenhum mês salvo no Firebase ainda. Use “Salvar mês no portal”.', ms.length ? 'ok' : ''); }
