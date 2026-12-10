@@ -10,7 +10,7 @@ var LT_ABERTOS = {};   // trimestres com os meses abertos na tela ({0..3: true})
    o repositório é público); o admin pode editar e o texto dele vai em lalurTrim.ajuda[chave] (nuvem do Hub). */
 var LT_AJUDA_PADRAO = {
   depArr: 'Book de conciliação › aba Patrimonial › filtrar o item MÁQUINAS E EQUIPAMENTOS - ARRENDAMENTOS e pegar a depreciação do mês.\n' +
-    'No Hub: quando o controle patrimonial do mês está no painel Imobilizado, o valor já vem sozinho (aparece em cinza no campo do mês); digite só para trocar.',
+    'No Hub: o valor vem direto do painel Patrimonial (classe dos bens arrendados, depreciação do mês) e aparece com a marca “Patrimonial”. Só no mês sem controle patrimonial é preciso digitar.',
   contra: 'Financeiro › ativar o filtro por arrendamentos pagos no período (já traz as duas naturezas criadas: máquinas e equipamentos e serviços) › filtrar o parceiro do arrendamento.\n' +
     'Sempre conferir no controle patrimonial se há fornecedor novo.\n' +
     'No resultado, classificar o histórico e tirar do total os valores que contenham "JUROS" e o que não for arrendamento.'
@@ -53,14 +53,20 @@ function ltManMes(k, m){ var a = lalurTrim.man && lalurTrim.man[k]; return a && 
 function ltDepImob(m){
   var LC = CFG.LALUR, re = LC.classeArrend || /ARREND/i, dm = null;
   try { dm = JSON.parse(localStorage.getItem('aud-imob-depmes') || 'null'); } catch(e){}
-  var x = dm && dm[DRE_ANO + '-' + String(m + 1).padStart(2, '0')]; if (!x) return null;
-  var t = 0, ach = false; Object.keys(x).forEach(function(c){ if (re.test(c)){ t += +x[c] || 0; ach = true; } });
-  return ach ? ltR(t) : null;
+  var mk = DRE_ANO + '-' + String(m + 1).padStart(2, '0'), x = dm && dm[mk];
+  if (x){
+    var t = 0, ach = false; Object.keys(x).forEach(function(c){ if (re.test(c)){ t += +x[c] || 0; ach = true; } });
+    // o valor do Patrimonial fica guardado no LALUR (vai para a nuvem ao publicar): quem abre sem o Patrimonial carregado vê o mesmo
+    if (ach){ t = ltR(t); lalurTrim.imob = lalurTrim.imob || {}; lalurTrim.imob[mk] = t; return t; }
+  }
+  var g = lalurTrim.imob && lalurTrim.imob[mk];
+  return typeof g === 'number' ? g : null;
 }
 // valor do mês de uma linha manual (a digitada tem prioridade; a depreciação cai no controle patrimonial)
 function ltValMes(lin, m){
-  var v = ltManMes(lin.k, m); if (v !== null) return v;
+  // depreciação dos arrendamentos: vem direto do Patrimonial; o digitado só vale no mês sem controle patrimonial
   if (lin.auto === 'imob'){ var d = ltDepImob(m); if (d !== null) return d; }
+  var v = ltManMes(lin.k, m); if (v !== null) return v;
   return 0;
 }
 function ltManQ(lin, i){ var t = 0; for (var m = i - i % 3; m <= i; m++) t += ltValMes(lin, m); return t; }
@@ -211,7 +217,7 @@ function buildLalurTrim(){
     return h + '</tr>';
   };
   var rowLin = function(lin){
-    var tip = lin.man ? (lin.auto === 'imob' ? 'Valor do mês digitado; sem valor digitado, vem do controle patrimonial (painel Imobilizado, classe dos bens arrendados). A coluna mostra o acumulado do trimestre.' : 'Valor do mês digitado aqui; a coluna mostra o acumulado do trimestre.') :
+    var tip = lin.man ? (lin.auto === 'imob' ? 'Vem direto do controle patrimonial (painel Patrimonial, classe dos bens arrendados: depreciação do mês). Só no mês sem controle patrimonial o valor é digitado. A coluna mostra o acumulado do trimestre.' : 'Valor do mês digitado aqui; a coluna mostra o acumulado do trimestre.') :
       'Conta ' + lin.conta + ' · ' + (lin.tipo === 'dc' ? 'débitos − créditos' : lin.tipo === 'cd' ? 'créditos − débitos' : lin.tipo === 'd' ? 'débitos' : 'créditos') + ' do balancete, acumulado no trimestre';
     var temAj = lin.k && LT_AJUDA_PADRAO[lin.k], abAj = temAj && LT_AJUDA_ABERTA[lin.k];
     var h = '<tr class="rs"><td style="padding-left:26px"><span class="dlbl" data-tip="' + ltEsc(tip) + '">' + ltEsc(lin.nome) + '</span>' +
@@ -220,7 +226,12 @@ function buildLalurTrim(){
     cols.forEach(function(col){
       var m = col.m, c = colC(col);
       if (lin.man && IS_ADMIN && m !== 'T' && (c || ltTemMes(m))){
-        var mv = ltManMes(lin.k, m), auto = lin.auto === 'imob' && mv === null ? ltDepImob(m) : null;
+        var mv = ltManMes(lin.k, m), auto = lin.auto === 'imob' ? ltDepImob(m) : null;
+        if (auto !== null){   // do Patrimonial: só mostra (para trocar, ajuste o controle patrimonial)
+          h += '<td><div class="lt-imob" title="Depreciação do mês dos bens arrendados no Patrimonial (' + M[m] + ')' + (mv !== null && Math.abs(mv - auto) >= 0.005 ? ' · o valor digitado antes (' + ltF(mv) + ') não é mais usado' : '') + '">' + ltF(auto) + '<span>Patrimonial</span></div>' +
+            (c && m % 3 ? '<div class="lal-orig">acum. ' + ltF(ltValLinha(lin, m)) + '</div>' : '') + '</td>';
+          return;
+        }
         h += '<td><input class="lal-in" data-k="' + lin.k + '" data-m="' + m + '" value="' + (mv !== null ? lalurInVal(mv) : '') + '" placeholder="' + (auto !== null ? lalurInVal(auto) : '0') + '" title="Valor do mês (' + M[m] + ')" onchange="onLtCell(this)" onfocus="this.select()" inputmode="decimal">' +
           (c && m % 3 ? '<div class="lal-orig">acum. ' + ltF(ltValLinha(lin, m)) + '</div>' : '') + '</td>';
         return;

@@ -17,7 +17,7 @@ window.HubAuthPronto=new Promise(function(r){window.__hubPronto=r;});</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="conciliacao/hub-db.js?v=7"></script>
 <script src="conciliacao/razao-leitor.js?v=2"></script>
-<script src="lalur-trimestral.js?v=7"></script>
+<script src="lalur-trimestral.js?v=8"></script>
 <style>
 :root{--navy:#0D1B2E;--n2:#1A3A6B;--n3:#0F2035;--n4:#162840;--gold:#C9A84C;--g2:#E8C96A;--white:#EDEAE4;--gray:#6E7E8E;--gray2:#A0B0BE;--green:#27AE60;--green2:#2ECC71;--red:#C0392B;--red2:#E74C3C;--amber:#E67E22;--blue:#2980B9;--blue2:#3498DB;--bdr:rgba(201,168,76,.15);--r:10px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -498,6 +498,16 @@ html[data-theme="light"] #lalurTableWrap tr.lt-conf td[data-c="dif"]{color:#FFFF
 #lalurTableWrap tr.lt-tg>td:first-child{cursor:pointer;user-select:none}
 #lalurTableWrap tr.lt-tg:hover>td:first-child{text-decoration:underline;text-underline-offset:3px}
 #lalurTableWrap .lt-seta{width:12px;height:12px;margin-right:6px;vertical-align:-1px;flex:0 0 auto}
+.bx-ov{position:fixed;inset:0;background:rgba(5,12,24,.55);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px}
+.bx-card{background:var(--card,#13243d);color:var(--text,#e8edf5);border:1px solid rgba(201,168,76,.35);border-radius:12px;max-width:460px;width:100%;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+html[data-theme="light"] .bx-card{background:#fff;color:#1c2533;border-color:#d8dee8}
+.bx-tit{font-weight:600;font-size:1.05rem;margin-bottom:8px}.bx-txt{font-size:.86rem;opacity:.85;margin-bottom:12px;text-align:justify}
+.bx-sel{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}.bx-sel label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;flex:1;min-width:140px}
+.bx-sel select{padding:7px 8px;border-radius:7px;border:1px solid rgba(127,140,160,.5);background:transparent;color:inherit;font:inherit}
+html[data-theme="light"] .bx-sel select{background:#fff}.bx-sel select option{color:#1c2533}
+.bx-acoes{display:flex;gap:8px;justify-content:flex-end}.bx-bt{padding:7px 14px;border-radius:7px;border:1px solid rgba(127,140,160,.5);background:transparent;color:inherit;cursor:pointer;font:inherit}
+.bx-bt.prim{background:#CD9A56;border-color:#CD9A56;color:#122A4F;font-weight:600}.bx-msg{font-size:.8rem;margin-top:8px;opacity:.85}
+#lalurTableWrap .lt-imob{display:inline-flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}#lalurTableWrap .lt-imob span{font-size:.72em;opacity:.7;border:1px solid currentColor;border-radius:8px;padding:0 5px}
 #lalurTableWrap .lt-aj-bt{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 7px;border-radius:10px;border:1px solid rgba(201,168,76,.55);background:transparent;color:var(--g2);font:600 11px Calibri,"Segoe UI",Arial,sans-serif;cursor:pointer;vertical-align:1px;white-space:nowrap}
 #lalurTableWrap .lt-aj-bt svg{width:12px;height:12px}
 #lalurTableWrap .lt-aj-bt:hover,#lalurTableWrap .lt-aj-bt.on{background:rgba(201,168,76,.18)}
@@ -761,6 +771,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <div class="ssec sb-tog" data-sec="exib" role="button" tabindex="0" aria-expanded="true" onclick="sbToggle(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sbToggle(this);}"><span>Exibição e Exportação</span><svg class="sb-chev" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <div class="nav-item" id="fullBtn" onclick="toggleFullValues()"><svg class="niv" viewBox="0 0 16 16" fill="none"><path d="M6.2 2L4.6 14M11.4 2L9.8 14M2.5 5.5h11.5M2 10.5h11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span id="fullBtnLbl">Valores completos</span></div>
     <div class="nav-item" onclick="openRelatorio()"><svg class="niv" viewBox="0 0 16 16" fill="none"><path d="M5.5 1.5h7a1 1 0 0 1 1 1V12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><rect x="2.5" y="3.5" width="8.5" height="11" rx="1.2" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 7h4M4.8 9.5h4M4.8 12h2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>Relatório consolidado</div>
+    <div class="nav-item" onclick="abrirBalExport()"><svg class="niv" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="2.5" width="11" height="11" rx="1.2" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 6h11M2.5 9.5h11M6.5 6v7.5" stroke="currentColor" stroke-width="1.3"/></svg>Balancete (Excel)</div>
     <div class="nav-item" id="adminBtn" onclick="adminLoginToggle()" style="display:none" title="Libera e remove os usuários do Hub e guarda o token do GitHub do portal do Book"><svg class="niv" viewBox="0 0 16 16" fill="none"><rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span id="adminBtnLbl">Usuários e acessos</span></div>
     <div class="nav-item" id="sairBtn" onclick="HubAuth.sair()" title="Sair do Hub neste navegador"><svg class="niv" viewBox="0 0 16 16" fill="none"><path d="M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6M10.5 11l3-3-3-3M13.5 8H6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="sairLbl">Sair</span></div>
     <hr class="sdiv">
@@ -2382,6 +2393,54 @@ function mkIdxCard(cls,lbl,val,ref,sub,pct,tip,big){
 }
 var BAL_ABERTO={cred:true};
 function toggleBalDet(k){BAL_ABERTO[k]=!BAL_ABERTO[k];renderBalPage();}
+var MES_NOME=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+function abrirBalExport(){
+  var X=balExpLer(),ms=Object.keys(X.meses).sort(),ov=document.getElementById('bxOverlay');
+  if(!ov){ov=document.createElement('div');ov.id='bxOverlay';ov.className='bx-ov';ov.onclick=function(e){if(e.target===ov)ov.remove();};document.body.appendChild(ov);}
+  var lbl=function(m){return MES_NOME[+m.slice(5,7)-1]+'/'+m.slice(0,4);},op=function(sel){return ms.map(function(m){return '<option value="'+m+'"'+(m===sel?' selected':'')+'>'+lbl(m)+'</option>';}).join('');};
+  ov.innerHTML='<div class="bx-card" role="dialog" aria-label="Baixar balancete"><div class="bx-tit">Balancete em Excel</div>'+
+    (ms.length?'<div class="bx-txt">Escolha os meses. O arquivo traz uma aba com o período (saldo anterior do primeiro mês, débitos e créditos somados e saldo atual do último) e uma aba por mês, no formato do balancete: Conta, Descrição, Saldo anterior, Débito, Crédito e Saldo atual.</div>'+
+      '<div class="bx-sel"><label>De<select id="bxDe">'+op(ms[0])+'</select></label><label>Até<select id="bxAte">'+op(ms[ms.length-1])+'</select></label></div>'+
+      '<div class="bx-acoes"><button type="button" class="bx-bt prim" onclick="gerarBalExport()">Baixar balancete</button><button type="button" class="bx-bt" onclick="document.getElementById(\'bxOverlay\').remove()">Fechar</button></div>'
+     :'<div class="bx-txt">Ainda não há balancete disponível para baixar. Os balancetes aparecem aqui conforme a Audicon importa os meses.</div><div class="bx-acoes"><button type="button" class="bx-bt" onclick="document.getElementById(\'bxOverlay\').remove()">Fechar</button></div>')+
+    '<div class="bx-msg" id="bxMsg"></div></div>';
+}
+function gerarBalExport(){
+  var X=balExpLer(),de=document.getElementById('bxDe').value,ate=document.getElementById('bxAte').value;
+  if(de>ate){var t=de;de=ate;ate=t;}
+  var ms=Object.keys(X.meses).sort().filter(function(m){return m>=de&&m<=ate;});
+  if(!ms.length){document.getElementById('bxMsg').textContent='Nenhum mês nesse período.';return;}
+  var nome=function(c){return X.nomes[c]||CONTA_NOMES[c]||'';},ord=function(a,b){return a.localeCompare(b,'pt',{numeric:true});};
+  var cab=['Conta','Descrição','Saldo anterior','Débito','Crédito','Saldo atual'],r=function(v){return Math.round(v*100)/100;};
+  var wb=XLSX.utils.book_new(),aba=function(t,linhas){var ws=XLSX.utils.aoa_to_sheet([[t],[],cab].concat(linhas));ws['!cols']=[{wch:20},{wch:48},{wch:16},{wch:16},{wch:16},{wch:16}];
+    var rg=XLSX.utils.decode_range(ws['!ref']);for(var R=3;R<=rg.e.r;R++)for(var C=2;C<=5;C++){var a=ws[XLSX.utils.encode_cell({r:R,c:C})];if(a&&a.t==='n')a.z='#,##0.00;-#,##0.00';}return ws;};
+  var emp=(typeof EMP_NOME!=='undefined'&&EMP_NOME)||'',lbl=function(m){return MES_NOME[+m.slice(5,7)-1]+'/'+m.slice(0,4);};
+  // período: saldo anterior do 1º mês, movimento somado, saldo atual do último
+  var P={};ms.forEach(function(m,i){var B=X.meses[m];Object.keys(B).forEach(function(c){var x=P[c]=P[c]||[null,0,0,0];var v=B[c];if(x[0]===null)x[0]=i===0?v[0]:0;x[1]+=v[1];x[2]+=v[2];});});
+  var ult=X.meses[ms[ms.length-1]];Object.keys(P).forEach(function(c){var x=P[c];x[3]=ult[c]?ult[c][3]:r((x[0]||0)+x[1]-x[2]);});
+  // conta que só aparece num mês do meio: o saldo anterior dela é o saldo do mês anterior a ela no período
+  Object.keys(P).forEach(function(c){if(P[c][0]===0&&!X.meses[ms[0]][c]){var pm=ms.find(function(m){return X.meses[m][c];});if(pm)P[c][0]=X.meses[pm][c][0];}});
+  var linP=Object.keys(P).sort(ord).map(function(c){var x=P[c];return [c,nome(c),r(x[0]||0),r(x[1]),r(x[2]),r(x[3])];});
+  XLSX.utils.book_append_sheet(wb,aba('Balancete '+emp+' · '+(ms.length>1?lbl(ms[0])+' a '+lbl(ms[ms.length-1]):lbl(ms[0])),linP),'Período');
+  if(ms.length>1)ms.forEach(function(m){var B=X.meses[m];XLSX.utils.book_append_sheet(wb,aba('Balancete '+emp+' · '+lbl(m),Object.keys(B).sort(ord).map(function(c){var v=B[c];return [c,nome(c),v[0],v[1],v[2],v[3]];})),m.slice(5,7)+'.'+m.slice(0,4));});
+  XLSX.writeFile(wb,'Balancete '+(emp?emp+' ':'')+ms[0]+(ms.length>1?' a '+ms[ms.length-1]:'')+'.xlsx');
+  document.getElementById('bxMsg').textContent='Balancete gerado ('+ms.length+' '+(ms.length>1?'meses':'mês')+').';
+}
+// "Outros Passivos Não Circulantes": abre nas contas do balancete do mês (saldos guardados em _sf), sem as contas que já
+// estão nas outras linhas do não circulante (empréstimos LP e tributos parcelados). Cada conta analítica com saldo vira uma linha.
+var BAL_DET_DIN={outrosPNC:{grupo:'pnc',sinal:-1,fora:['empLP','tribFed','tribEst']}};
+function balDetDin(b,k){
+  var cfg=BAL_DET_DIN[k],sf=b&&b._sf;if(!cfg||!sf)return [];
+  var raizes=[].concat(BAL_GRUPOS[cfg.grupo]||[]),fora=[];
+  cfg.fora.forEach(function(r){var rc=BAL_RECIPE[r];if(rc)fora=fora.concat(Array.isArray(rc[0])?rc[0]:[rc[0]]);});
+  var cods=Object.keys(sf);
+  return cods.filter(function(c){
+    if(!raizes.some(function(r){return c.indexOf(r+'.')===0;}))return false;
+    if(cods.some(function(o){return o!==c&&o.indexOf(c+'.')===0;}))return false;   // só analíticas
+    if(fora.some(function(f){return c===f||c.indexOf(f+'.')===0;}))return false;
+    return Math.abs(sf[c])>=0.01;
+  }).sort().map(function(c){return [c+' · '+(CONTA_NOMES[c]||'conta '+c),sf[c]*cfg.sinal];});
+}
 function renderBalPage(){
   var b=BALHIST[balSelMes];
   if(!b){
@@ -2423,6 +2482,15 @@ function renderBalPage(){
     v=(v===undefined)?(b[k]||0):v;
     if(opc&&Math.abs(v)<0.01)return '';
     var det=(BAL_DET[k]||[]).filter(function(s){return typeof b[s[1]]==='number';});
+    var din=det.length?[]:balDetDin(b,k);
+    if(!det.length&&din.length){
+      var abd=!!BAL_ABERTO[k];
+      var hd='<div class="bal-row"><button type="button" class="bal-name bal-tg" aria-expanded="'+abd+'" onclick="toggleBalDet(\''+k+'\')">'+(abd?'▾':'▸')+' '+nome+'</button><span class="bal-val">'+fmt(v)+'</span></div>';
+      if(!abd)return hd;
+      var sd=0;din.forEach(function(x){sd+=x[1];hd+='<div class="bal-row sub"><span class="bal-name">'+relEsc(x[0])+'</span><span class="bal-val">'+fmt(x[1])+'</span></div>';});
+      if(Math.abs(v-sd)>=0.01)hd+='<div class="bal-row sub"><span class="bal-name">Outros</span><span class="bal-val">'+fmt(v-sd)+'</span></div>';
+      return hd;
+    }
     if(!det.length)return '<div class="bal-row"><span class="bal-name">'+nome+'</span><span class="bal-val">'+fmt(v)+'</span></div>';
     var ab=!!BAL_ABERTO[k];
     var h='<div class="bal-row"><button type="button" class="bal-name bal-tg" aria-expanded="'+ab+'" onclick="toggleBalDet(\''+k+'\')">'+(ab?'▾':'▸')+' '+nome+'</button><span class="bal-val">'+fmt(v)+'</span></div>';
@@ -2969,7 +3037,23 @@ async function balanceteParaBook(mIdx,codeMap,soMovimento){
     n.textContent='Os saldos de '+BOOK_ENVIADOS.join(', ')+' também foram para o Book de conciliação: os painéis da Conciliação já usam este balancete.';
   }catch(e){}
 }
+// Balancete para o cliente baixar (Exibição e Exportação › Balancete): cada mês importado fica guardado como veio
+// (conta, descrição, saldo anterior, débito, crédito, saldo atual), em "hubBalExport" e, ao publicar, no documento
+// "balancetes" da nuvem (lido por quem abre o painel). Saldos com sinal: devedor positivo, credor negativo.
+function balExpLer(){try{var x=JSON.parse(localStorage.getItem('hubBalExport')||'null');return x&&x.meses?x:{v:1,nomes:{},meses:{}};}catch(e){return {v:1,nomes:{},meses:{}};}}
+function guardarBalExport(mIdx,codeMap,soMovimento){
+  try{
+    var X=balExpLer(),mk=DRE_ANO+'-'+String(mIdx+1).padStart(2,'0'),ant=X.meses[DRE_ANO+'-'+String(mIdx).padStart(2,'0')],r=function(v){return Math.round((+v||0)*100)/100;},M={};
+    Object.keys(codeMap).forEach(function(c){var x=codeMap[c];if(!x)return;
+      var a=soMovimento&&ant&&ant[c]?ant[c][3]:x.a,f=soMovimento?r(a+x.d-x.c):x.f;
+      if(!a&&!x.d&&!x.c&&!f)return;M[c]=[r(a),r(x.d),r(x.c),r(f)];if(x.n)X.nomes[c]=x.n;});
+    if(!Object.keys(M).length)return;
+    X.meses[mk]=M;Object.keys(X.meses).sort().slice(0,-24).forEach(function(m){delete X.meses[m];});   // até 24 meses (limite de 1 MB do documento na nuvem)
+    X.savedAt=new Date().toISOString();localStorage.setItem('hubBalExport',JSON.stringify(X));
+  }catch(e){console.warn('balancete para exportação não guardado',e);}
+}
 function doImport(mIdx,codeMap,soMovimento){
+  guardarBalExport(mIdx,codeMap,soMovimento);
   BOOK_FILA=BOOK_FILA.then(function(){return balanceteParaBook(mIdx,codeMap,soMovimento);});
   extendArrays(mIdx);
   var inc=incluirContasNovas(codeMap);
@@ -3170,8 +3254,10 @@ async function publishBaseToGitHub(){
     var dim=state.icvDim;delete state.icvDim;
     await HubAuth.gravarDoc('base',state);
     if(dim&&Object.keys(dim).length)await HubAuth.gravarDoc('icvdim',{savedAt:state.savedAt,dim:dim});
+    var bx=balExpLer(),avisoBx='';
+    if(Object.keys(bx.meses).length){try{await HubAuth.gravarDoc('balancetes',bx);}catch(e){avisoBx=' Os balancetes para exportação não foram publicados: '+(e.message||e)+'.';}}
     BASE_REMOTA_EM=state.savedAt;
-    s.textContent='Base publicada em '+new Date().toLocaleString('pt-BR')+'. Quem abrir o painel já vê a atualização.';
+    s.textContent='Base publicada em '+new Date().toLocaleString('pt-BR')+'. Quem abrir o painel já vê a atualização.'+avisoBx;
     s.style.color='var(--green2)';
   }catch(err){
     s.textContent='⚠︎ Falha ao publicar: '+(err&&err.code==='permission-denied'?'o seu acesso não permite publicar.':(err.message||err));s.style.color='var(--red2)';
@@ -3290,6 +3376,7 @@ async function loadRemoteBase(){
     if(local&&local.savedAt&&remote.savedAt&&local.savedAt>remote.savedAt)return;
     applyBaseState(remote);
     if((CFG&&CFG.icv)){try{var dm=await HubAuth.lerDoc('icvdim');if(dm&&dm.dim)ICV_DIM=dm.dim;}catch(e){}}
+    try{var bxr=await HubAuth.lerDoc('balancetes');var bxl=balExpLer();if(bxr&&bxr.meses&&(!bxl.savedAt||(bxr.savedAt||'')>=bxl.savedAt))localStorage.setItem('hubBalExport',JSON.stringify(bxr));}catch(e){}
     rebuildMonthSelectors();updateOV();buildDRE();buildAV();buildInd();buildBal();
   }catch(err){console.warn('Base indisponível',err);}
 }
