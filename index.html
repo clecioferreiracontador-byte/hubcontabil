@@ -498,9 +498,9 @@ html[data-theme="light"] #lalurTableWrap tr.lt-conf td[data-c="dif"]{color:#FFFF
 #lalurTableWrap tr.lt-tg>td:first-child{cursor:pointer;user-select:none}
 #lalurTableWrap tr.lt-tg:hover>td:first-child{text-decoration:underline;text-underline-offset:3px}
 #lalurTableWrap .lt-seta{width:12px;height:12px;margin-right:6px;vertical-align:-1px;flex:0 0 auto}
-.cad-sel{display:inline-flex;align-items:center;margin-left:4px}.cad-mes{display:inline-flex;align-items:center;opacity:.55;vertical-align:-1px}
-.cad-mes .cad-ic{width:12px;height:12px}.cad-mes.a{opacity:.85}.cad-sel .cad-mes .cad-ic{width:14px;height:14px}
-table.dt thead th .cad-mes{margin-right:4px}
+.cad-sel{display:inline-flex;align-items:center;margin-left:4px}.cad-mes{display:inline-flex;align-items:center;vertical-align:-2px}
+.cad-mes .cad-ic{width:13px;height:13px}.cad-sel .cad-mes .cad-ic{width:15px;height:15px}
+table.dt thead th .cad-mes{margin-right:5px}
 .bx-ov{position:fixed;inset:0;background:rgba(5,12,24,.55);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px}
 .bx-card{background:var(--card,#13243d);color:var(--text,#e8edf5);border:1px solid rgba(201,168,76,.35);border-radius:12px;max-width:460px;width:100%;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 html[data-theme="light"] .bx-card{background:#fff;color:#1c2533;border-color:#d8dee8}
@@ -2841,8 +2841,9 @@ function extendArrays(mIdx){
    ou, no admin, o que o Book acabou de gravar neste navegador (aud-hub-fech), o mais novo. Mês anterior ao primeiro mês
    do Book conta como fechado; mês do Book sem fechamento, em conciliação. Sem nenhuma informação, não mostra nada. */
 var FECH_REMOTO=null;
-var CAD_SVG={f:'<svg class="cad-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
-  a:'<svg class="cad-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>'};
+// fechado: alça encaixada e fechadura; aberto: alça levantada, solta de um lado (dá para ver a diferença em 13 px)
+var CAD_SVG={f:'<svg class="cad-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="11" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><path d="M12 15v2.5"/></svg>',
+  a:'<svg class="cad-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="11" rx="2"/><path d="M16 10.5V5a4 4 0 0 0-8 0"/></svg>'};
 function fechMapa(){
   var loc=null;try{loc=JSON.parse(localStorage.getItem('aud-hub-fech')||'null');}catch(e){}
   var r=FECH_REMOTO;if(loc&&loc.ini&&(!r||!r.savedAt||(loc.savedAt||'')>r.savedAt))r=loc;

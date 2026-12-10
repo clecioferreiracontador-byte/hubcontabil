@@ -43,6 +43,8 @@
 
 ## Últimas alterações
 
+- 2026-12-10 — Clécio Ferreira — **Cadeado dos meses mais legível.** No cabeçalho da DRE não dava para distinguir aberto de fechado. Agora o fechado tem a alça encaixada e a fechadura, o aberto tem a alça levantada e solta de um lado; traço mais grosso, 13 px e sem transparência (`CAD_SVG`, `.cad-mes`).
+
 - 2026-12-10 — Clécio Ferreira — **Book de quem só visualiza fica atualizado sem recarregar o Hub.** O Book em modo leitura era baixado do Firebase uma vez só, ao abrir a tela; com o Hub aberto por dias, o usuário via a versão antiga mesmo depois de a Audicon salvar. Agora, a cada mês salvo no Firebase, o admin registra a data no documento pequeno `bookversao` ({meses:{aaaa-mm: salvoEm}}); o Book do usuário confere esse documento a cada 5 min, ao voltar para a aba do navegador e ao reabrir a tela do Book no Hub, e só baixa os meses de novo quando muda (`recarregarLeitura`), mantendo o mês e a rolagem. Sem o documento (Books salvos antes), baixa de novo a cada 30 min.
 
 - 2026-12-10 — Clécio Ferreira — **Cadeado dos meses: lista com cadeado (não texto) e início pelo Book salvo.** Nas opções do seletor de mês sai o "· em conciliação" e entra o cadeado em traço, fechado ou aberto (caractere com U+FE0E, sem cor), com a explicação no title. O primeiro mês do Book passa a ser o primeiro salvo no portal (Firebase ou deste navegador, `iniBook()`), não o primeiro balancete importado: o Hub manda todo balancete importado para o Book, e por isso Jan–Jul da NHD apareciam em conciliação. Agora, na NHD, Jan–Jul ficam fechados (anteriores ao Book), Ago fechado pelo Book e Set aberto.
