@@ -681,7 +681,7 @@ const ST = { ok: ['ok', 'Conciliada'], div: ['bad', 'Divergente'], pend: ['warn'
 
 async function atualizarListas(){
   const ks = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)).sort();
-  if (ks.length) registrarFechamento(null, null, ks[0]);
+  if (ks.length) registrarFechamento(null, null, ks[ks.length - 1]);
   raz = await HubDB.getMeta('razao');
   const meses = [...new Set(ks.concat(raz ? Object.keys(raz.agg) : [], LEITURA ? [] : Object.keys(PACS_FB || {})))].sort();
   if (!mesAtual || meses.indexOf(mesAtual) < 0) mesAtual = ks.length ? ks[ks.length - 1] : (meses[meses.length - 1] || '');
@@ -766,6 +766,7 @@ async function lerFirebaseMeses(forcar){
   if (LEITURA || !HUB || !HUB.lerBooks) return {};
   if (PACS_FB && !forcar) return PACS_FB;
   try { PACS_FB = await HUB.lerBooks(); } catch(e){ PACS_FB = PACS_FB || {}; }
+  registrarFechamento(null, null, null);
   return PACS_FB;
 }
 async function trazerDoPortal(m){
@@ -896,8 +897,15 @@ function estadoPeriodo(){
 // ini = primeiro mês do Book (meses anteriores contam como fechados). Fica em "aud-hub-fech" e, com o admin logado,
 // vai para a nuvem no documento "fechamento" (no máximo uma gravação a cada 20 s).
 const LS_FECH = 'aud-hub-fech'; let FECH_T = null;
+// primeiro mês do Book de verdade: o primeiro salvo no portal (Firebase ou deste navegador). Os balancetes anteriores
+// só foram importados no Hub (o Book traz todos), então contam como fechados.
+function iniBook(){
+  const ms = Object.keys(lsGet(LS_AUTO, {})).concat(Object.keys(PACS_FB || {})).filter(m => /^\d{4}-\d{2}$/.test(m)).sort();
+  return ms[0] || '';
+}
 function registrarFechamento(m, e, ini){
   if (LEITURA) return;
+  ini = iniBook() || ini;
   const F = lsGet(LS_FECH, { meses: {} }); F.meses = F.meses || {};
   let mudou = false;
   if (ini && F.ini !== ini){ F.ini = ini; mudou = true; }

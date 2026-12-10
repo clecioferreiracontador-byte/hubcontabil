@@ -2876,8 +2876,10 @@ function atualizarCadeadosHub(){
     if(!sp){sp=document.createElement('span');sp.id=id+'Cad';sp.className='cad-sel';el.insertAdjacentElement('afterend',sp);el.addEventListener('change',atualizarCadeadosHub);
       ['ovDe','ovAte','dDe','dAte'].forEach(function(x){var e=document.getElementById(x);if(e&&!e.__cad){e.__cad=1;e.addEventListener('change',atualizarCadeadosHub);}});}
     sp.innerHTML=cadDoSelect(el);
-    // nas opções (texto puro): marca só os meses em conciliação
-    Array.from(el.options).forEach(function(o){if(!/^\d+$/.test(o.value))return;o.textContent=o.textContent.replace(/ · em conciliação$/,'');var st=mesSit(+o.value);if(st&&!st.f&&+o.value<numMeses)o.textContent+=' · em conciliação';});
+    // nas opções (texto puro): cadeado em traço (U+FE0E: sem cor) antes de cada mês com dados, fechado ou aberto
+    Array.from(el.options).forEach(function(o){if(!/^\d+$/.test(o.value))return;var t=o.textContent.replace(/^[\u{1F512}\u{1F513}]︎? /u,'').replace(/ · em conciliação$/,'');
+      var st=+o.value<numMeses?mesSit(+o.value):null;o.textContent=(st?(st.f?'\u{1F512}︎ ':'\u{1F513}︎ '):'')+t;
+      o.title=st?cadTit(st):'';});
   });
 }
 window.addEventListener('storage',function(e){if(e.key&&/aud-hub-fech$/.test(e.key)){atualizarCadeadosHub();if(typeof buildDRE==='function')buildDRE();}});
