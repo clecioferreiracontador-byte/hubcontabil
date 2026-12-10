@@ -43,6 +43,8 @@
 
 ## Últimas alterações
 
+- 2026-12-10 — Clécio Ferreira — **Balancete em PDF: negrito só nos grupos e assinaturas sempre na última página.** Negrito só para a conta que tem conta-filha na própria listagem (no sintético, o último nível mostrado fica sem negrito, como as analíticas). As assinaturas saem sempre: à esquerda a Audicon (escritório, CNPJ, CRC, contador, CPF e CRC do cadastro da empresa; sem cadastro, só "Audicon Contadores e Associados Ltda" e "Responsável técnico") e à direita o cliente (representante, se cadastrado, e a razão social com o CNPJ do cadastro, `window.EMP_CAD`). Os dados do responsável da Audicon e do cliente são preenchidos em Empresas › Editar e ficam na nuvem, nunca no código.
+
 - 2026-12-10 — Clécio Ferreira — **Botão de ajuda ("?", Fale conosco) dourado no modo noturno.** O azul do botão sumia no fundo escuro; no modo noturno ele fica dourado #CD9A56 com o ícone azul #122A4F (hover #D9AE72). No modo claro continua azul.
 
 - 2026-12-10 — Clécio Ferreira — **Cadeado dos meses mais legível.** No cabeçalho da DRE não dava para distinguir aberto de fechado. Agora o fechado tem a alça encaixada e a fechadura, o aberto tem a alça levantada e solta de um lado; traço mais grosso, 13 px e sem transparência (`CAD_SVG`, `.cad-mes`).

@@ -248,6 +248,7 @@
   /* topo do Hub com o CNPJ e a cidade salvos (chamado ao abrir a empresa) */
   function aplicarDados(d){
     if (d && d.assin) window.EMP_ASSIN = d.assin;   // usado no balancete em PDF
+    if (d && d.razao) window.EMP_CAD = { razao: d.razao, cnpj: d.cnpj || '' };
     if (!d || !window.CFG) return;
     var sub = [d.cnpj ? 'CNPJ: ' + d.cnpj : '', d.cidade].filter(Boolean).join(' · ');
     if (sub){ CFG.sub = sub; var s = $('tbSub'); if (s) s.textContent = sub; }

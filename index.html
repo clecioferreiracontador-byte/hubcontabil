@@ -2454,16 +2454,20 @@ function balancetePDF(D,tipo,arq){
   var tit='BALANCETE DE VERIFICAÇÃO '+(tipo==='sint'?'SINTÉTICO':'ANALÍTICO')+' DE '+dd(ms[0])+' ATÉ '+dd(ult,true);
   var agora=new Date(),emis=agora.toLocaleDateString('pt-BR')+' '+agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   var nivel=function(c){return c.split('.').length-1;},POR=46,pags=[];
+  var cods=D.periodo.map(function(l){return l[0];}),temFilha={};cods.forEach(function(c){temFilha[c]=cods.some(function(o){return o.length>c.length&&o.indexOf(c)===0;});});
   // paginação por altura: descrição longa quebra em duas linhas e conta em dobro (cabe ~POR linhas simples por página A4)
   var pg=[],uso=0;D.periodo.forEach(function(l){var w=String(l[1]||'').length+(tipo==='anal'?Math.min(nivel(l[0]),6)*2:0)>70?2:1;if(uso+w>POR&&pg.length){pags.push(pg);pg=[];uso=0;}pg.push(l);uso+=w;});
   // assinaturas (cadastro da empresa): ocupam ~10 linhas no fim da última página; sem espaço, vão para uma página nova
-  var AS=window.EMP_ASSIN||null,temAs=!!(AS&&((AS.cli&&AS.cli.nome)||(AS.aud&&(AS.aud.razao||AS.aud.nome))));
+  // assinaturas sempre na última página: cliente (representante, se cadastrado, e a empresa com o CNPJ) e Audicon
+  // (responsável cadastrado em Empresas › Editar; sem cadastro, só o nome do escritório e a linha para assinar)
+  var AS=window.EMP_ASSIN||{},CAD=window.EMP_CAD||{},temAs=true,aud=AS.aud||{},cli=AS.cli||{};
+  var razCli=CAD.razao||emp,cnpjCli=CAD.cnpj||cnpj;
   if(temAs&&uso+10>POR&&pg.length){pags.push(pg);pg=[];uso=0;}
   if(pg.length||!pags.length||temAs)pags.push(pg);
   var linA=function(xs){return xs.filter(function(x){return x&&String(x).trim();}).map(function(x){return '<div>'+E(x)+'</div>';}).join('');};
   var blocoAs=!temAs?'':'<div class="as">'+
-    (AS.cli&&AS.cli.nome?'<div class="asc"><div class="asl"></div>'+linA([AS.cli.nome,AS.cli.cpf?'CPF: '+AS.cli.cpf:'',AS.cli.cargo])+'</div>':'')+
-    (AS.aud&&(AS.aud.razao||AS.aud.nome)?'<div class="asc"><div class="asl"></div>'+linA([AS.aud.razao,[AS.aud.cnpj?'CNPJ: '+AS.aud.cnpj:'',AS.aud.crc].filter(Boolean).join(' '),AS.aud.nome,[AS.aud.cpf?'CPF: '+AS.aud.cpf:'',AS.aud.crcContador].filter(Boolean).join(' ')])+'</div>':'')+
+    '<div class="asc"><div class="asl"></div>'+linA([aud.razao||'Audicon Contadores e Associados Ltda',[aud.cnpj?'CNPJ: '+aud.cnpj:'',aud.crc].filter(Boolean).join(' '),aud.nome||(aud.razao?'':'Responsável técnico'),[aud.cpf?'CPF: '+aud.cpf:'',aud.crcContador].filter(Boolean).join(' ')])+'</div>'+
+    '<div class="asc"><div class="asl"></div>'+linA(cli.nome?[cli.nome,cli.cpf?'CPF: '+cli.cpf:'',cli.cargo,razCli]:[razCli,cnpjCli?'CNPJ: '+cnpjCli:''])+'</div>'+
     '</div>';
   var css='@page{size:A4 portrait;margin:10mm 9mm}*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:#111;background:#e9ebef;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
     '.pg{width:192mm;min-height:277mm;margin:6mm auto;background:#fff;padding:6mm 7mm;box-shadow:0 1px 6px rgba(0,0,0,.18);display:flex;flex-direction:column;page-break-after:always}.pg:last-child{page-break-after:auto}'+
@@ -2478,7 +2482,7 @@ function balancetePDF(D,tipo,arq){
       '<div class="d">Página: '+(pi+1)+' de '+pags.length+'<br>Emissão: '+E(emis)+'</div></div>'+
       '<table><thead><tr><th>Conta</th><th>Descrição</th><th class="n">Saldo anterior</th><th class="n">Débito</th><th class="n">Crédito</th><th class="n">Saldo atual</th></tr></thead><tbody>'+
       L.map(function(l){var nv=nivel(l[0]),pad=tipo==='anal'?Math.min(nv,6)*2.2:Math.min(nv,6)*1.6;
-        return '<tr class="'+(l[6]?'s':'')+(nv===0?' n1':'')+'"><td class="cod">'+E(l[0])+'</td><td style="padding-left:'+(1+pad)+'mm">'+E(l[1])+'</td><td class="n">'+sdc(l[2])+'</td><td class="n">'+n2(l[3])+'</td><td class="n">'+n2(l[4])+'</td><td class="n">'+sdc(l[5])+'</td></tr>';}).join('')+
+        return '<tr class="'+(temFilha[l[0]]?'s':'')+(nv===0?' n1':'')+'"><td class="cod">'+E(l[0])+'</td><td style="padding-left:'+(1+pad)+'mm">'+E(l[1])+'</td><td class="n">'+sdc(l[2])+'</td><td class="n">'+n2(l[3])+'</td><td class="n">'+n2(l[4])+'</td><td class="n">'+sdc(l[5])+'</td></tr>';}).join('')+
       '</tbody></table>'+(pi===pags.length-1?blocoAs:'')+'<div class="rp"><span>'+E(emp)+' · Balancete '+(tipo==='sint'?'sintético':'analítico')+' · '+dd(ms[0])+' a '+dd(ult,true)+'</span><span>Fonte: Audicon Contadores</span></div></div>';
   }).join('');
   var doc='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+E(arq)+'</title><style>'+css+'</style></head><body>'+html+'</body></html>';
@@ -5734,7 +5738,7 @@ window.HubAuthPronto.then(async function(){
 </script>
 <div id="lancModal" onclick="if(event.target===this)fecharLancDRE()"></div>
 <div id="drePainel" aria-hidden="true"></div>
-<script src="empresas/cadastro.js?v=7"></script>
+<script src="empresas/cadastro.js?v=8"></script>
 <script>
 /* abas da Conciliação numa faixa só: arrasta para o lado (mouse ou dedo), roda do mouse também anda para o lado */
 (function(){
