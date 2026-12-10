@@ -43,6 +43,8 @@
 
 ## Últimas alterações
 
+- 2026-12-10 — Clécio Ferreira — **PDF do balancete com fonte mais legível.** Saiu a Courier (monoespaçada do ERP) e entrou Segoe UI/Arial com números tabulares, linhas zebradas e letra um pouco maior. A paginação passou a contar a altura: até 46 linhas por página A4, e descrição longa (que quebra em duas linhas) conta em dobro.
+
 - 2026-12-10 — Clécio Ferreira — **Balancete do cliente também em PDF, sintético ou analítico.** O item do menu virou "Balancete (PDF e Excel)": além de De/Até, o cliente escolhe o tipo (sintético: só as contas de grupo; analítico: todas) e o formato. O PDF segue o layout do balancete de verificação do ERP: cabeçalho com empresa, CNPJ (do subtítulo da empresa), "BALANCETE DE VERIFICAÇÃO SINTÉTICO/ANALÍTICO DE dd/mm/aaaa ATÉ dd/mm/aaaa", página e emissão; colunas Conta, Descrição, Saldo anterior, Débito, Crédito e Saldo atual (saldos com D/C), contas recuadas por nível, grupos em negrito, 52 linhas por página A4. Abre num quadro por cima do Hub com o botão "Salvar em PDF / imprimir".
 
 - 2026-12-10 — Clécio Ferreira — **Balanço: contas de "Outros Passivos Não Circulantes" sempre com nome.** A abertura mostrava a conta sintética 2.2.03.1 da NHD (código-filho sem ponto: 2.2.03.1004) e contas só com o código. Agora entram só as analíticas, pelo mesmo critério de prefixo do resto do balanço, e o nome vem da base, da empresa (`NOMES_CONTAS_NHD` na NHD, `CFG.nomesContas` nas demais), dos balancetes guardados para exportação ou, no admin, do balancete do mês no Book (`completarNomesBal`, que preenche `CONTA_NOMES` e vai para a nuvem ao publicar a base). Sem nenhum desses, usa o nome da conta-mãe.
