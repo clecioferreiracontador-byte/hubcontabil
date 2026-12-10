@@ -451,7 +451,19 @@ const mesLbl = m => m ? MES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4) : '';
 const fimMes = m => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm, 0); return y + '-' + String(mm).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const br = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
 function lsGet(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
-function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function lsSet(k, v){ if (k === LS_REV) OBS_IDX = null; try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+/* Observações fixas: a observação de uma conta passa para os meses seguintes até alguém apagá-la (apagar grava ''
+   naquele mês, o que interrompe a herança dali em diante). Índice conta → [[mês, obs]...] refeito quando rev muda. */
+let OBS_IDX = null, OBS_REF = null;
+function obsHerdada(conta, mes){
+  if (!OBS_IDX || OBS_REF !== rev){ OBS_IDX = {}; OBS_REF = rev;
+    Object.keys(rev).forEach(k => { const i = k.indexOf('|'), m = k.slice(0, i), c = k.slice(i + 1), o = rev[k] && rev[k].obs;
+      if (/^\d{4}-\d{2}$/.test(m) && o !== undefined && c !== '__fech') (OBS_IDX[c] = OBS_IDX[c] || []).push([m, String(o)]); });
+    Object.values(OBS_IDX).forEach(l => l.sort((a, b) => a[0] < b[0] ? -1 : 1)); }
+  const l = OBS_IDX[conta]; if (!l) return null;
+  let r = null; for (const x of l){ if (x[0] >= mes) break; r = x; }
+  return r && r[1].trim() ? { obs: r[1], de: r[0] } : null;
+}
 function salvarPref(){ lsSet(LS_PREF, { mes: mesAtual }); }
 function msg(t, tipo){ const d = document.createElement('div'); d.className = 'msg ' + (tipo || ''); d.innerHTML = t; $('msgs').appendChild(d); setTimeout(() => d.remove(), tipo === 'err' ? 15000 : 8000); }
 function num(v){
@@ -675,7 +687,9 @@ function linhaConta(conta){
   else stAuto = 'pend';
   const st = r.st || stAuto;
   const aviso = fonte !== 'manual' && sv.aviso ? sv.aviso : null;
-  return { conta, c, r, b, suporte, fonte, aviso, nota, dif, difDoBook, razOk, agg, st, stAuto, obs: r.obs !== undefined ? r.obs : (b.obs || (b.status && b.status !== '0' ? b.status : '')) };
+  const obsMes = r.obs !== undefined ? r.obs : (b.obs || (b.status && b.status !== '0' ? b.status : ''));
+  const her = r.obs === undefined && !obsMes ? obsHerdada(conta, mesAtual) : null;
+  return { conta, c, r, b, suporte, fonte, aviso, nota, dif, difDoBook, razOk, agg, st, stAuto, obs: her ? her.obs : obsMes, obsDe: her ? her.de : '' };
 }
 const ST = { ok: ['ok', 'Conciliada'], div: ['bad', 'Divergente'], pend: ['warn', 'Pendente'], just: ['info', 'Justificada'], zero: ['cinza', 'Sem saldo'] };
 
@@ -1028,7 +1042,7 @@ function renderBook(){
       h += `<tr class="res" data-c="${l.conta}">${celConta(l.conta)}<td class="desc"><div class="dsc">${descConta(l)}</div></td><td><b>${fmt(l.c.sa)}</b></td><td>${fmt(l.c.d)}</td><td>${fmt(l.c.c)}</td><td><b>${fmt(l.c.sf)}</b></td>
       <td class="c-raz" title="${l.razOk === null ? 'Razão do mês não importado' : 'Razão: D ' + fmt(l.agg ? l.agg.d : 0) + ' / C ' + fmt(l.agg ? l.agg.c : 0)}">${l.razOk === null ? '' : (l.razOk ? '<span class="dok">✔</span>' : '<span class="dbad">✗</span>')}</td>
       <td class="muted small mes-res${l.alerta ? ' mov-alerta' : ''}" colspan="3">Mês: ${fmt(r2(l.c.d - l.c.c))}${l.alerta ? `<span class="mov-med" title="${esc(l.alerta.txt)}"><span class="ex">!</span>${esc(l.alerta.curto)}</span>` : ''}</td>
-      <td class="obs"><textarea class="obs" rows="1" onchange="setRev('${k}','obs',this.value)" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${esc(l.obs)}</textarea></td>
+      <td class="obs"><textarea class="obs" rows="1"${l.obsDe ? ` title="Observação trazida de ${mesLbl(l.obsDe)}; fica nos próximos meses até ser apagada"` : ''} onchange="setRev('${k}','obs',this.value)" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${esc(l.obs)}</textarea></td>
       </tr>`;
       return;
     }
@@ -1045,7 +1059,7 @@ function renderBook(){
       <td><input type="text" value="${esc(supTxt)}" placeholder="${l.fonte && l.fonte !== 'manual' ? fmt(l.suporte) : '0,00'}" onchange="setRev('${k}','sup',this.value)">${l.fonte && l.fonte !== 'manual' ? `<div class="auto">automático: ${esc(l.fonte)}</div>` : ''}${l.nota ? `<div class="auto" style="color:var(--aud-danger-text)">${esc(l.nota)}</div>` : ''}${l.aviso ? `<div class="auto" style="color:#8a5a00" title="O status do fechamento continua pelo suporte salvo no mês. Se o valor do painel for o certo, digite-o no suporte ou ajuste o painel.">⚠︎ ${esc(l.aviso.fonte)} mostra agora ${fmt(l.aviso.saldo)}</div>` : ''}</td>
       <td class="${isNaN(l.dif) ? '' : (Math.abs(l.dif) < 0.015 ? 'c-ok' : 'dbad')}">${isNaN(l.dif) ? '—' : (Math.abs(l.dif) < 0.015 ? '<span class="okc" title="Sem diferença' + (Math.abs(l.dif) >= 0.005 ? ' (arredondamento de ' + fmt(l.dif) + ')' : '') + '">✓</span>' : fmt(l.dif))}${l.difDoBook ? '<div class="auto">do Book</div>' : ''}</td>
       <td>${stSel}</td>
-      <td class="obs"><textarea class="obs" rows="${Math.min(4, Math.max(1, Math.ceil(String(l.obs || '').length / 48)))}" onchange="setRev('${k}','obs',this.value)" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${esc(l.obs)}</textarea></td>
+      <td class="obs"><textarea class="obs" rows="${Math.min(4, Math.max(1, Math.ceil(String(l.obs || '').length / 48)))}"${l.obsDe ? ` title="Observação trazida de ${mesLbl(l.obsDe)}; fica nos próximos meses até ser apagada"` : ''} onchange="setRev('${k}','obs',this.value)" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${esc(l.obs)}</textarea></td>
       </tr>`;
   });
   $('bkBody').innerHTML = h || '<tr><td colspan="11" class="muted">Nenhuma conta com esses filtros.</td></tr>';
