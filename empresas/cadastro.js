@@ -109,11 +109,12 @@
       camposDados({}, true) +
       '<label class="cad-c">Nome curto no Hub<input class="fs" id="cadCurto" placeholder="ex.: Alfa" oninput="cadIdAuto()"></label>' +
       '<label class="cad-c">Identificador<input class="fs" id="cadId" placeholder="ex.: alfa"' + (editId ? ' disabled' : '') + '></label></div>' +
-      '<h4>2 · Logo</h4><div class="adm-add"><input type="file" id="cadLogoIn" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display:none" onchange="cadLogo(this.files[0]);this.value=\'\'">' +
+      '<h4>2 · Assinaturas</h4><div class="adm-add">' + camposAssin(null) + '</div>' +
+      '<h4>3 · Logo</h4><div class="adm-add"><input type="file" id="cadLogoIn" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display:none" onchange="cadLogo(this.files[0]);this.value=\'\'">' +
       '<button class="fs" type="button" onclick="document.getElementById(\'cadLogoIn\').click()">Escolher logo (PNG, JPG ou SVG)</button>' +
       '<label class="adm-ck"><input type="checkbox" id="cadLogoClaro" onchange="CAD&&(CAD.logoSeloClaro=this.checked)"> logo branca / clara (fica sobre selo azul no modo claro)</label>' +
       '<span id="cadLogoPrev" class="cad-logo"></span></div>' +
-      '<h4>3 · Plano de contas / balancete</h4><div class="adm-add"><input type="file" id="cadPlanoIn" accept=".xlsx,.xls,.xlsm,.csv" multiple style="display:none" onchange="cadPlano(this.files);this.value=\'\'">' +
+      '<h4>4 · Plano de contas / balancete</h4><div class="adm-add"><input type="file" id="cadPlanoIn" accept=".xlsx,.xls,.xlsm,.csv" multiple style="display:none" onchange="cadPlano(this.files);this.value=\'\'">' +
       '<button class="fs" type="button" onclick="document.getElementById(\'cadPlanoIn\').click()">Selecionar arquivo(s) (.xlsx)</button>' +
       '<label class="adm-ck">Mês do balancete <select class="fs" id="cadMes">' + meses + '</select></label>' +
       '<label class="adm-ck">Nível dos grupos <select class="fs" id="cadNivel" onchange="cadSugerir()"><option value="2">2 (ex.: 3.1)</option><option value="3" selected>3 (ex.: 3.1.1)</option><option value="4">4 (ex.: 3.1.1.01)</option></select></label></div>' +
@@ -153,7 +154,7 @@
     EMP_DADOS = {};
     el.innerHTML = '<div class="adm-scroll emp-lista"><table class="adm-t"><thead><tr><th>Empresa (razão social)</th><th>Nome fantasia</th><th>CNPJ</th><th>Cidade / UF</th><th>Regime</th><th>Origem</th><th>Cadastrada em</th><th></th></tr></thead><tbody>' +
       ids.map(function(id){ var e = L[id] || l[id], cad = l[id], fixa = !cad && !(L[id] && L[id].dinamica), d = dadosDe(id, e, cad, D[id]);
-        EMP_DADOS[id] = d;
+        EMP_DADOS[id] = d; if (!AUD_PADRAO && d.assin && d.assin.aud && d.assin.aud.razao) AUD_PADRAO = d.assin.aud;
         return '<tr><td><b>' + esc(d.razao) + '</b><br><span class="emp-fant">' + esc(id) + '</span></td><td>' + esc(d.fantasia || '–') + '</td><td style="white-space:nowrap">' + esc(d.cnpj || '–') + '</td><td>' + esc(d.cidade || '–') + '</td><td>' + esc(d.regime || '–') + '</td><td>' + (fixa ? 'Personalizada' : 'Cadastro do Hub') + '</td><td>' + (cad && cad.em ? new Date(cad.em).toLocaleDateString('pt-BR') : '–') + '</td><td style="white-space:nowrap;text-align:right">' +
           '<button class="fs" type="button" onclick="' + (fixa ? 'abrirDados' : 'abrirCadastro') + '(\'' + id + '\')">Editar</button> ' +
           (HubEmpresa.id === id ? '<span class="emp-aberta">aberta</span>' : '<button class="fs" type="button" onclick="HubEmpresa.trocar(\'' + id + '\')">Abrir</button>') + '</td></tr>'; }).join('') +
@@ -165,7 +166,7 @@
     var sub = (cad && cad.sub) || (window.HubEmpresa && HubEmpresa.id === id && window.CFG ? CFG.sub : '') || (e && e.sub) || '';
     var m = /CNPJ:?\s*([0-9A-Za-z.\/-]{14,18})\s*(?:·\s*(.*))?/.exec(sub);
     var d = { razao: (e && e.nome) || id, fantasia: (cad && cad.fantasia) || '', cnpj: (cad && cad.cnpj) || (m ? m[1] : ''), regime: (cad && cad.regime) || '',
-      cidade: (cad && cad.cidade) || (m ? (m[2] || '') : '') };
+      cidade: (cad && cad.cidade) || (m ? (m[2] || '') : ''), assin: null };
     if (salvo) Object.keys(d).forEach(function(k){ if (salvo[k] !== undefined) d[k] = salvo[k]; });
     return d;
   }
@@ -178,8 +179,49 @@
     $('empBox').innerHTML = '<div class="adm-box cad-box emp-in"><div class="adm-top"><h3>Editar dados · ' + esc(d.razao) + '</h3><button class="fs" type="button" onclick="fecharCadastro()">← Voltar às empresas</button></div>' +
       '<p class="adm-note">Empresa personalizada: aqui mudam só os dados cadastrais. Ao salvar, o CNPJ e a cidade passam a aparecer no topo do Hub dessa empresa.</p>' +
       '<div class="adm-add">' + camposDados(d) + '</div>' +
+      '<h4>Assinaturas</h4><div class="adm-add">' + camposAssin(d.assin) + '</div>' +
       '<div id="cadMsg" class="adm-note"></div><div class="adm-add"><button class="fs adm-pri" type="button" id="cadSalvar" onclick="salvarDados(\'' + id + '\')">Salvar alterações</button></div></div>';
     window.scrollTo(0, 0);
+  }
+  /* assinaturas dos relatórios (balancete em PDF): representante do cliente e responsável técnico da Audicon.
+     Ficam no cadastro da empresa na nuvem (empresas/<id>/dados/cadastro), nunca no código. Os dados da Audicon
+     vêm preenchidos do último cadastro que já os tenha (AUD_PADRAO). */
+  var AUD_PADRAO = null;
+  function cpfLimpo(v){ return String(v || '').replace(/\D/g, '').slice(0, 11); }
+  function cpfFmt(v){ var c = cpfLimpo(v); return c.length === 11 ? c.slice(0, 3) + '.' + c.slice(3, 6) + '.' + c.slice(6, 9) + '-' + c.slice(9) : String(v || '').trim(); }
+  function cpfValido(v){
+    var c = cpfLimpo(v); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
+    for (var t = 9; t < 11; t++){ var sm = 0; for (var i = 0; i < t; i++) sm += +c[i] * (t + 1 - i); if (((sm * 10) % 11) % 10 !== +c[t]) return false; }
+    return true;
+  }
+  function cadCpfMasc(el){ var c = cpfLimpo(el.value), o = c.slice(0, 3);
+    if (c.length > 3) o += '.' + c.slice(3, 6); if (c.length > 6) o += '.' + c.slice(6, 9); if (c.length > 9) o += '-' + c.slice(9); el.value = o; }
+  function camposAssin(a){
+    a = a || {}; var cli = a.cli || {}, aud = a.aud || {};
+    if (!aud.razao && AUD_PADRAO) aud = AUD_PADRAO;
+    var f = function(id, rot, v, ph, extra, cls){ return '<label class="cad-c' + (cls ? ' ' + cls : '') + '">' + rot + '<input class="fs" id="' + id + '" placeholder="' + ph + '" value="' + esc(v || '') + '"' + (extra || '') + '></label>'; };
+    var cpf = ' maxlength="14" oninput="cadCpfMasc(this)"';
+    return '<p class="adm-note" style="flex-basis:100%;margin:0">Saem no fim do balancete em PDF, um campo de assinatura para cada lado.</p>' +
+      f('asCliNome', 'Representante do cliente', cli.nome, 'nome completo do sócio', '', 'cad-l2') +
+      f('asCliCpf', 'CPF do representante', cli.cpf, '000.000.000-00', cpf) +
+      f('asCliCargo', 'Cargo', cli.cargo, 'ex.: Sócio administrador') +
+      f('asAudRazao', 'Escritório (Audicon)', aud.razao, 'ex.: Audicon Contadores e Associados Ltda', '', 'cad-l2') +
+      f('asAudCnpj', 'CNPJ do escritório', aud.cnpj, '00.000.000/0000-00', ' maxlength="18" oninput="cadCnpjMasc(this)"') +
+      f('asAudCrc', 'CRC do escritório', aud.crc, 'ex.: CRC-MG 000.000') +
+      f('asAudNome', 'Contador responsável', aud.nome, 'nome completo', '', 'cad-l2') +
+      f('asAudCpf', 'CPF do contador', aud.cpf, '000.000.000-00', cpf) +
+      f('asAudCrcC', 'CRC do contador', aud.crcContador, 'ex.: CRC-MG 00.000');
+  }
+  /* lê os campos; devolve {assin} ou {erro} */
+  function lerAssin(){
+    if (!$('asCliNome')) return { assin: null };
+    var v = function(id){ return ($(id).value || '').trim(); };
+    var a = { cli: { nome: v('asCliNome'), cpf: cpfFmt(v('asCliCpf')), cargo: v('asCliCargo') },
+      aud: { razao: v('asAudRazao'), cnpj: v('asAudCnpj'), crc: v('asAudCrc'), nome: v('asAudNome'), cpf: cpfFmt(v('asAudCpf')), crcContador: v('asAudCrcC') } };
+    if (a.cli.cpf && !cpfValido(a.cli.cpf)) return { erro: 'CPF do representante do cliente inválido: confira os números.', campo: 'asCliCpf' };
+    if (a.aud.cpf && !cpfValido(a.aud.cpf)) return { erro: 'CPF do contador responsável inválido: confira os números.', campo: 'asAudCpf' };
+    if (a.aud.cnpj && !cnpjValido(a.aud.cnpj)) return { erro: 'CNPJ do escritório inválido: confira os números.', campo: 'asAudCnpj' };
+    return { assin: a };
   }
   function camposDados(d, comIdAuto){
     var oi = comIdAuto ? ' oninput="cadIdAuto()"' : '';
@@ -192,10 +234,12 @@
   async function salvarDados(id){
     var d = { razao: $('cadNome').value.trim(), fantasia: $('cadFant').value.trim(), cnpj: $('cadCnpj').value.trim(), cidade: $('cadSub').value.trim(), regime: $('cadRegime').value, savedAt: new Date().toISOString() };
     if (!d.razao){ cadMsg('Informe a razão social.', 'err'); return; }
+    var la = lerAssin(); if (la.erro){ cadMsg(la.erro, 'err'); $(la.campo).focus(); return; } d.assin = la.assin;
     if (d.cnpj && !cnpjValido(d.cnpj)){ cadMsg('CNPJ inválido: confira os números.', 'err'); $('cadCnpj').focus(); return; }
     var b = $('cadSalvar'); b.disabled = true; cadMsg('Salvando…');
     try {
       await HubAuth.gravarCadastroEmp(id, d);
+      if (d.assin && d.assin.aud && d.assin.aud.razao) AUD_PADRAO = d.assin.aud;
       if (HubEmpresa.id === id) aplicarDados(d);
       $('cadMsg').innerHTML = '✓ Dados de ' + esc(d.razao) + ' salvos.'; $('cadMsg').style.color = 'var(--green2)';
     } catch (e){ cadMsg('⚠︎ ' + (e.code === 'permission-denied' ? 'o seu acesso não permite alterar empresas' : e.message), 'err'); }
@@ -203,6 +247,7 @@
   }
   /* topo do Hub com o CNPJ e a cidade salvos (chamado ao abrir a empresa) */
   function aplicarDados(d){
+    if (d && d.assin) window.EMP_ASSIN = d.assin;   // usado no balancete em PDF
     if (!d || !window.CFG) return;
     var sub = [d.cnpj ? 'CNPJ: ' + d.cnpj : '', d.cidade].filter(Boolean).join(' · ');
     if (sub){ CFG.sub = sub; var s = $('tbSub'); if (s) s.textContent = sub; }
@@ -234,6 +279,9 @@
       $('cadNome').value = c.titulo || ''; $('cadCurto').value = c.curto || ''; $('cadId').value = id;
       $('cadFant').value = c.fantasia || ''; $('cadCnpj').value = c.cnpj || ''; $('cadRegime').value = c.regime || '';
       $('cadSub').value = c.cnpj !== undefined ? (c.cidade || '') : (c.sub || '');   // cadastro antigo: o subtítulo ia inteiro neste campo
+      try { var cs = await HubAuth.lerCadastroEmp(id); if (cs && cs.assin && $('asCliNome')){ var cx = cs.assin.cli || {}, ax = cs.assin.aud || {};
+        $('asCliNome').value = cx.nome || ''; $('asCliCpf').value = cx.cpf || ''; $('asCliCargo').value = cx.cargo || '';
+        if (ax.razao){ $('asAudRazao').value = ax.razao; $('asAudCnpj').value = ax.cnpj || ''; $('asAudCrc').value = ax.crc || ''; $('asAudNome').value = ax.nome || ''; $('asAudCpf').value = ax.cpf || ''; $('asAudCrcC').value = ax.crcContador || ''; } } } catch (e) {}
       CAD.logo = c.logo || ''; CAD.logoSeloClaro = !!c.logoSeloClaro; $('cadLogoClaro').checked = CAD.logoSeloClaro; mostrarLogo();
       CAD.sug = { nivel: c.nivel || 3, dre: c.dre || [], grupos: c.grupos || [], linhas: c.linhas || [] };
       $('cadNivel').value = String(CAD.sug.nivel);
@@ -336,6 +384,7 @@
     if (!titulo){ cadMsg('Informe a razão social da empresa.', 'err'); return; }
     if (cnpj && !cnpjValido(cnpj)){ cadMsg('CNPJ inválido: confira os números.', 'err'); $('cadCnpj').focus(); return; }
     if (!CAD.sug || !CAD.sug.dre.length){ cadMsg('Selecione o plano de contas ou o balancete para classificar os grupos.', 'err'); return; }
+    var la = lerAssin(); if (la.erro){ cadMsg(la.erro, 'err'); $(la.campo).focus(); return; }
     if (!CAD.editando && HubEmpresa.lista[id]){ cadMsg('Já existe uma empresa com o identificador "' + id + '".', 'err'); return; }
     var cfg = { id: id, titulo: titulo, curto: curto, fantasia: fantasia, cnpj: cnpj, regime: regime, cidade: cidade,
       sub: [cnpj ? 'CNPJ ' + cnpj : '', cidade].filter(Boolean).join(' · '), logo: CAD.logo || '', logoSeloClaro: !!CAD.logoSeloClaro,
@@ -343,6 +392,8 @@
     var b = $('cadSalvar'); b.disabled = true; cadMsg('Salvando no Firebase…');
     try {
       cfg = await HubAuth.cadastrarEmpresa(cfg);
+      var dc = { razao: titulo, fantasia: fantasia, cnpj: cnpj, cidade: cidade, regime: regime, assin: la.assin, savedAt: new Date().toISOString() };
+      try { await HubAuth.gravarCadastroEmp(id, dc); if (la.assin && la.assin.aud && la.assin.aud.razao) AUD_PADRAO = la.assin.aud; if (HubEmpresa.id === id) aplicarDados(dc); } catch (e) { console.warn('assinaturas não salvas', e); }
       HubEmpresa.gravarEm(id, 'hubEmpCfg', JSON.stringify(cfg));
       var pend = '';
       if (CAD.cm){ HubEmpresa.gravarEm(id, 'hubImportPendente', JSON.stringify({ mes: +$('cadMes').value, cm: CAD.cm, arquivo: CAD.cmArq })); pend = ' O balancete de ' + MF[+$('cadMes').value] + ' será importado ao abrir a empresa.'; }
@@ -375,6 +426,6 @@
   Object.assign(window, { HUB_TELAS: TELAS, aplicarTelas: aplicarTelas, protegerNavegacao: protegerNavegacao, checksTelas: checksTelas, rotTelas: rotTelas,
     admTelasAbrir: admTelasAbrir, admTelasMudou: admTelasMudou, telasDoForm: telasDoForm,
     empTab: empTab, abrirCadastro: abrirCadastro, fecharCadastro: fecharCadastro, cadIdAuto: cadIdAuto, cadCnpjMasc: cadCnpjMasc, cadLogo: cadLogo, mostrarLogo: mostrarLogo,
-    abrirDados: abrirDados, salvarDados: salvarDados, carregarDadosEmp: carregarDadosEmp, cadPlano: cadPlano, cadSugerir: cadSugerir, cadClassif: cadClassif, cadSalvar: cadSalvar, importarPendente: importarPendente });
+    abrirDados: abrirDados, salvarDados: salvarDados, cadCpfMasc: cadCpfMasc, carregarDadosEmp: carregarDadosEmp, cadPlano: cadPlano, cadSugerir: cadSugerir, cadClassif: cadClassif, cadSalvar: cadSalvar, importarPendente: importarPendente });
   Object.defineProperty(window, 'CAD', { get: function(){ return CAD; }, configurable: true });
 })();
