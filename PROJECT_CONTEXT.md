@@ -43,6 +43,8 @@
 
 ## Últimas alterações
 
+- 2026-12-10 — Clécio Ferreira — **Conciliação bancária: importação mais enxuta, só com os arquivos do mês de fechamento.** Na área "Importação de arquivos", os chips de razão e de extrato mostram só os do mês de fechamento (o do Book, `mesDoHub()`); os de outros meses ficam atrás de "+ N de outros meses". Extratos da mesma conta no mesmo mês viram um chip só ("· N arquivos", movimentos somados), e o "×" remove todos eles (`removerExtratos`). Os dados não mudam, só a exibição.
+
 - 2026-12-10 — Clécio Ferreira — **Balancete em PDF: negrito só nos grupos e assinaturas sempre na última página.** Negrito só para a conta que tem conta-filha na própria listagem (no sintético, o último nível mostrado fica sem negrito, como as analíticas). As assinaturas saem sempre: à esquerda a Audicon (escritório, CNPJ, CRC, contador, CPF e CRC do cadastro da empresa; sem cadastro, só "Audicon Contadores e Associados Ltda" e "Responsável técnico") e à direita o cliente (representante, se cadastrado, e a razão social com o CNPJ do cadastro, `window.EMP_CAD`). Os dados do responsável da Audicon e do cliente são preenchidos em Empresas › Editar e ficam na nuvem, nunca no código.
 
 - 2026-12-10 — Clécio Ferreira — **Botão de ajuda ("?", Fale conosco) dourado no modo noturno.** O azul do botão sumia no fundo escuro; no modo noturno ele fica dourado #CD9A56 com o ícone azul #122A4F (hover #D9AE72). No modo claro continua azul.

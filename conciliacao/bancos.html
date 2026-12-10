@@ -158,6 +158,7 @@ footer{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{background:var(--aud-gray-100);border:1px solid var(--aud-gold-soft);border-radius:999px;padding:3px 10px;font-size:.78rem;color:var(--aud-primary);display:inline-flex;align-items:center;gap:6px}
 .chip button.rm{border:0;background:transparent;cursor:pointer;color:var(--aud-gray-500);font-size:1rem;line-height:1;padding:0 2px;min-height:0}
+.chip-mais{cursor:pointer;background:transparent;border-style:dashed;font:inherit;font-size:.78rem;min-height:0}
 .chip button.rm:hover{color:var(--aud-danger-text);background:transparent}
 .filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
 .filters label{display:flex;flex-direction:column;font-size:.78rem;font-weight:600;color:var(--aud-gray-700);gap:3px;margin:0}
@@ -1285,8 +1286,22 @@ const STATUS = { saldodif: ['bad', 'Saldo diferente'], ok: ['ok', 'Conciliada'],
 function render(){
   // um chip por arquivo de razão (com as contas dele) e um por extrato, cada um com “×” para remover só aquele
   const porArq = {}; Object.values(razao).forEach(C => { const a = C.arquivo || 'razão'; const x = porArq[a] = porArq[a] || { contas: 0, linhas: 0 }; x.contas++; x.linhas += C.linhas.length; });
-  $('chRazao').innerHTML = Object.keys(porArq).map(a => `<span class="chip" title="${esc(a)}">${esc(a.length > 38 ? a.slice(0, 36) + '…' : a)} · ${porArq[a].contas} conta(s) · ${porArq[a].linhas} lanç.<button type="button" class="rm" title="Remover este razão" onclick="removerRazaoArq(decodeURIComponent('${encodeURIComponent(a)}'))">×</button></span>`).join('');
-  $('chExt').innerHTML = extratos.map(e => `<span class="chip" title="${esc(e.arquivo || '')}">${esc(e.banco)} ${esc(e.conta)} · ${e.linhas.length} mov.<button type="button" class="rm" title="Remover este extrato" onclick="removerExtrato('${e.id}')">×</button></span>`).join('');
+  // Só os arquivos do mês de fechamento (o do Book) ficam à vista; os de outros meses ficam atrás de "+ N de outros meses".
+  // Extratos da mesma conta no mesmo mês viram um chip só (com a quantidade de arquivos); o "×" remove todos eles.
+  const mesF = (window.mesDoHub && mesDoHub()) || '';
+  const mesExt = e => { const f = ((e.periodo || '').split('|')[1] || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(f)) return f;
+    const ds = (e.linhas || []).map(l => String(l.data || '').slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)).sort(); return ds.pop() || ''; };
+  const mesRaz = a => { const ms = Object.values(razao).filter(C => (C.arquivo || 'razão') === a).flatMap(C => (C.linhas || []).map(l => String(l.data).slice(0, 7))).filter(m => /^\d{4}-\d{2}$/.test(m)); return [...new Set(ms)]; };
+  const doMes = ms => !mesF || !ms.length || ms.includes(mesF);
+  const chipRaz = a => `<span class="chip" title="${esc(a)}">${esc(a.length > 38 ? a.slice(0, 36) + '…' : a)} · ${porArq[a].contas} conta(s) · ${porArq[a].linhas} lanç.<button type="button" class="rm" title="Remover este razão" onclick="removerRazaoArq(decodeURIComponent('${encodeURIComponent(a)}'))">×</button></span>`;
+  const grupos = {}; extratos.forEach(e => { const m = mesExt(e), k = e.banco + '|' + (e.conta || '') + '|' + m; (grupos[k] = grupos[k] || { banco: e.banco, conta: e.conta || '', mes: m, ex: [] }).ex.push(e); });
+  const chipExt = g => { const mov = g.ex.reduce((t, e) => t + e.linhas.length, 0), n = g.ex.length;
+    return `<span class="chip" title="${esc(g.ex.map(e => e.arquivo || '').filter(Boolean).join('\n'))}">${esc(g.banco)} ${esc(g.conta)}${g.mes && g.mes !== mesF ? ' · ' + esc(g.mes.slice(5, 7) + '/' + g.mes.slice(0, 4)) : ''} · ${mov} mov.${n > 1 ? ' · ' + n + ' arquivos' : ''}<button type="button" class="rm" title="Remover ${n > 1 ? 'estes ' + n + ' extratos' : 'este extrato'}" onclick="removerExtratos('${g.ex.map(e => e.id).join(',')}')">×</button></span>`; };
+  const arqsR = Object.keys(porArq), rV = arqsR.filter(a => doMes(mesRaz(a))), rO = arqsR.filter(a => !doMes(mesRaz(a)));
+  const gs = Object.values(grupos), eV = gs.filter(g => doMes(g.mes ? [g.mes] : [])), eO = gs.filter(g => !doMes(g.mes ? [g.mes] : []));
+  const outros = (lista, fn, id) => !lista.length ? '' : `<button type="button" class="chip chip-mais" onclick="CHIPS_ABERTOS['${id}']=!CHIPS_ABERTOS['${id}'];render()">${CHIPS_ABERTOS[id] ? '− esconder' : '+ ' + lista.length} ${CHIPS_ABERTOS[id] ? 'os de outros meses' : 'de outros meses'}</button>` + (CHIPS_ABERTOS[id] ? lista.map(fn).join('') : '');
+  $('chRazao').innerHTML = rV.map(chipRaz).join('') + outros(rO, chipRaz, 'raz');
+  $('chExt').innerHTML = eV.map(chipExt).join('') + outros(eO, chipExt, 'ext');
   $('tolDias').value = String(cfg.tol);
   const tem = res && res.linhas.length;
   $('confVazio').style.display = tem ? 'none' : ''; $('confBox').style.display = tem ? '' : 'none';
@@ -1420,6 +1435,13 @@ function removerRazaoArq(arq){
   if (!confirm('Remover o razão “' + arq + '”? (os extratos continuam)')) return;
   Object.keys(razao).forEach(k => { if ((razao[k].arquivo || 'razão') === arq) delete razao[k]; });
   salvarDados(); processar();
+}
+const CHIPS_ABERTOS = {};
+function removerExtratos(ids){
+  const l = String(ids).split(','); if (l.length === 1) return removerExtrato(l[0]);
+  const ex = extratos.filter(x => l.includes(x.id)); if (!ex.length) return;
+  if (!confirm('Remover os ' + ex.length + ' extratos de ' + ex[0].banco + ' ' + (ex[0].conta || '') + '? (o razão continua)')) return;
+  extratos = extratos.filter(x => !l.includes(x.id)); salvarDados(); processar();
 }
 function removerExtrato(id){
   const e = extratos.find(x => x.id === id); if (!e) return;
