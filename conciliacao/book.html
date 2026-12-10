@@ -681,6 +681,7 @@ const ST = { ok: ['ok', 'Conciliada'], div: ['bad', 'Divergente'], pend: ['warn'
 
 async function atualizarListas(){
   const ks = (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).map(k => k.slice(10)).sort();
+  if (ks.length) registrarFechamento(null, null, ks[0]);
   raz = await HubDB.getMeta('razao');
   const meses = [...new Set(ks.concat(raz ? Object.keys(raz.agg) : [], LEITURA ? [] : Object.keys(PACS_FB || {})))].sort();
   if (!mesAtual || meses.indexOf(mesAtual) < 0) mesAtual = ks.length ? ks[ks.length - 1] : (meses[meses.length - 1] || '');
@@ -891,8 +892,28 @@ function estadoPeriodo(){
   if (st && typeof st.fechado === 'boolean') return { fechado: st.fechado, manual: true, pct, auto, st };
   return { fechado: auto, manual: false, pct, auto };
 }
+// situação dos meses para o Hub (cadeado ao lado dos meses, para todos os usuários): {ini, meses:{aaaa-mm:{f,p}}, savedAt}.
+// ini = primeiro mês do Book (meses anteriores contam como fechados). Fica em "aud-hub-fech" e, com o admin logado,
+// vai para a nuvem no documento "fechamento" (no máximo uma gravação a cada 20 s).
+const LS_FECH = 'aud-hub-fech'; let FECH_T = null;
+function registrarFechamento(m, e, ini){
+  if (LEITURA) return;
+  const F = lsGet(LS_FECH, { meses: {} }); F.meses = F.meses || {};
+  let mudou = false;
+  if (ini && F.ini !== ini){ F.ini = ini; mudou = true; }
+  if (m && e){ const n = { f: !!e.fechado, p: Math.floor(e.pct || 0) }, a = F.meses[m];
+    if (!a || a.f !== n.f || a.p !== n.p){ F.meses[m] = n; mudou = true; } }
+  if (!mudou) return;
+  F.savedAt = new Date().toISOString(); lsSet(LS_FECH, F);
+  if (HUB && HUB.papel === 'admin' && HUB.gravarDoc){
+    clearTimeout(FECH_T);
+    FECH_T = setTimeout(() => { HUB.gravarDoc('fechamento', lsGet(LS_FECH, F)).catch(err => console.warn('situação dos meses não publicada', err)); }, 20000);
+  }
+  try { if (window.parent && window.parent !== window && window.parent.atualizarCadeadosHub) window.parent.atualizarCadeadosHub(); } catch(err){}
+}
 function atualizarCadeado(){
   const e = estadoPeriodo(), el = $('fechCad');
+  if (bal && mesAtual && K_ULT) registrarFechamento(mesAtual, e);
   if (el){
     const p = Math.floor(e.pct);
     el.className = 'fech-cad ' + (e.fechado ? 'fechado' : 'aberto');

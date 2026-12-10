@@ -498,6 +498,9 @@ html[data-theme="light"] #lalurTableWrap tr.lt-conf td[data-c="dif"]{color:#FFFF
 #lalurTableWrap tr.lt-tg>td:first-child{cursor:pointer;user-select:none}
 #lalurTableWrap tr.lt-tg:hover>td:first-child{text-decoration:underline;text-underline-offset:3px}
 #lalurTableWrap .lt-seta{width:12px;height:12px;margin-right:6px;vertical-align:-1px;flex:0 0 auto}
+.cad-sel{display:inline-flex;align-items:center;margin-left:4px}.cad-mes{display:inline-flex;align-items:center;opacity:.55;vertical-align:-1px}
+.cad-mes .cad-ic{width:12px;height:12px}.cad-mes.a{opacity:.85}.cad-sel .cad-mes .cad-ic{width:14px;height:14px}
+table.dt thead th .cad-mes{margin-right:4px}
 .bx-ov{position:fixed;inset:0;background:rgba(5,12,24,.55);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px}
 .bx-card{background:var(--card,#13243d);color:var(--text,#e8edf5);border:1px solid rgba(201,168,76,.35);border-radius:12px;max-width:460px;width:100%;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 html[data-theme="light"] .bx-card{background:#fff;color:#1c2533;border-color:#d8dee8}
@@ -1653,7 +1656,7 @@ function buildDRE(){
   var subEl=document.getElementById('dSub');
   if(subEl)subEl.textContent='Demonstrativo completo · '+mnLbl+(CFG&&CFG.dreLayout?' · layout da empresa: crédito positivo, débito negativo · % sobre o faturamento líquido'+(DRE_OF&&String(DRE_OF.ano)===String(DRE_ANO)?' · meses "planilha": valores da DRE contábil importada'+(dreTemVisoes()?' ('+(dreSemAjuste()?'SEM ajuste':'COM ajuste')+')':'')+'; os demais, do balancete':''):'');
   var h='<table class="dt"><thead><tr><th>Conta</th>';
-  ci.forEach(function(i){var pl=CFG&&CFG.dreLayout&&dreOfMes(i);h+='<th'+(pl?' title="Valores da DRE contábil importada ('+relEsc(DRE_OF.arquivo||'')+')"':'')+'>'+M[i]+(pl?'<div class="lal-orig pl">planilha</div>':'')+'</th>';});
+  ci.forEach(function(i){var pl=CFG&&CFG.dreLayout&&dreOfMes(i);h+='<th'+(pl?' title="Valores da DRE contábil importada ('+relEsc(DRE_OF.arquivo||'')+')"':'')+'>'+cadHtml(i)+M[i]+(pl?'<div class="lal-orig pl">planilha</div>':'')+'</th>';});
   if(ci.length>1)h+='<th>ANUAL</th>';
   h+='</tr></thead><tbody>';
   var LYT=!!(CFG&&CFG.dreLayout);
@@ -2834,6 +2837,50 @@ function extendArrays(mIdx){
   }
   if(mIdx+1>numMeses)numMeses=mIdx+1;
 }
+/* Cadeado dos meses (fechado / em conciliação), pela situação do Book: documento "fechamento" da nuvem (todos os usuários)
+   ou, no admin, o que o Book acabou de gravar neste navegador (aud-hub-fech), o mais novo. Mês anterior ao primeiro mês
+   do Book conta como fechado; mês do Book sem fechamento, em conciliação. Sem nenhuma informação, não mostra nada. */
+var FECH_REMOTO=null;
+var CAD_SVG={f:'<svg class="cad-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  a:'<svg class="cad-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>'};
+function fechMapa(){
+  var loc=null;try{loc=JSON.parse(localStorage.getItem('aud-hub-fech')||'null');}catch(e){}
+  var r=FECH_REMOTO;if(loc&&loc.ini&&(!r||!r.savedAt||(loc.savedAt||'')>r.savedAt))r=loc;
+  return r&&r.ini?r:null;
+}
+function mesSit(i){
+  var F=fechMapa();if(!F||i===undefined||i===null||isNaN(i))return null;
+  var k=DRE_ANO+'-'+String(+i+1).padStart(2,'0');
+  if(k<F.ini)return {f:true,p:100,antes:true};
+  var x=F.meses&&F.meses[k];return x?{f:!!x.f,p:x.p||0}:{f:false,p:null};
+}
+function cadTit(st){return st.f?(st.antes?'Período fechado (anterior ao Book de conciliação)':'Período fechado: conciliação concluída'):'Período em conciliação'+(st.p!==null&&st.p!==undefined?' ('+st.p+'% conciliado)':'');}
+function cadHtml(i){var st=i<numMeses?mesSit(i):null;if(!st)return '';return '<span class="cad-mes '+(st.f?'f':'a')+'" title="'+cadTit(st)+'">'+CAD_SVG[st.f?'f':'a']+'</span>';}
+// selecionado nos seletores de mês: um mês, ou "todos/período" (aberto se algum mês com dados estiver em conciliação)
+var CAD_SELS={ovMes:1,dMes:1,avMes:1,iMes:1,balMes:1};
+function cadDoSelect(el){
+  var v=el.value,ms=[];
+  if(v==='all'||v==='range'){var de=0,ate=numMeses-1;
+    if(v==='range'){var a=document.getElementById(el.id==='ovMes'?'ovDe':'dDe'),b=document.getElementById(el.id==='ovMes'?'ovAte':'dAte');if(a&&b){de=+a.value;ate=+b.value;}}
+    for(var i=Math.min(de,ate);i<=Math.max(de,ate)&&i<numMeses;i++)ms.push(i);}
+  else ms=[+v];
+  var sts=ms.map(mesSit).filter(Boolean);if(!sts.length)return '';
+  var ab=sts.filter(function(x){return !x.f;}).length,st=ab?{f:false,p:ms.length===1?sts[0].p:null}:{f:true,antes:ms.length===1&&sts[0].antes};
+  var t=ms.length>1?(ab?ab+' '+(ab>1?'meses':'mês')+' do período em conciliação':'Todos os meses do período fechados'):cadTit(st);
+  return '<span class="cad-mes '+(st.f?'f':'a')+'" title="'+t+'">'+CAD_SVG[st.f?'f':'a']+'</span>';
+}
+function atualizarCadeadosHub(){
+  Object.keys(CAD_SELS).forEach(function(id){
+    var el=document.getElementById(id);if(!el)return;
+    var sp=document.getElementById(id+'Cad');
+    if(!sp){sp=document.createElement('span');sp.id=id+'Cad';sp.className='cad-sel';el.insertAdjacentElement('afterend',sp);el.addEventListener('change',atualizarCadeadosHub);
+      ['ovDe','ovAte','dDe','dAte'].forEach(function(x){var e=document.getElementById(x);if(e&&!e.__cad){e.__cad=1;e.addEventListener('change',atualizarCadeadosHub);}});}
+    sp.innerHTML=cadDoSelect(el);
+    // nas opções (texto puro): marca só os meses em conciliação
+    Array.from(el.options).forEach(function(o){if(!/^\d+$/.test(o.value))return;o.textContent=o.textContent.replace(/ · em conciliação$/,'');var st=mesSit(+o.value);if(st&&!st.f&&+o.value<numMeses)o.textContent+=' · em conciliação';});
+  });
+}
+window.addEventListener('storage',function(e){if(e.key&&/aud-hub-fech$/.test(e.key)){atualizarCadeadosHub();if(typeof buildDRE==='function')buildDRE();}});
 function rebuildMonthSelectors(){
   var lastM=M[numMeses-1];
   var monthOpts='',monthOptsShort='';
@@ -2872,6 +2919,7 @@ function rebuildMonthSelectors(){
     if(balMonths.indexOf(balSelMes)===-1)balSelMes=balMonths.length?balMonths[balMonths.length-1]:0;
     balEl.value=balSelMes;
   }
+  atualizarCadeadosHub();
 }
 // Book com a aba "Tributos a Recolher" (Datacom): ao importar o balancete do Book, o histórico de provisões e pagamentos
 // de cada conta da aba vai para o HubDB (meta "tribbook"), e a conciliação Tributos a pagar usa ele como fonte.
@@ -3468,6 +3516,7 @@ async function loadRemoteBase(){
     if(local&&local.savedAt&&remote.savedAt&&local.savedAt>remote.savedAt)return;
     applyBaseState(remote);
     if((CFG&&CFG.icv)){try{var dm=await HubAuth.lerDoc('icvdim');if(dm&&dm.dim)ICV_DIM=dm.dim;}catch(e){}}
+    try{FECH_REMOTO=await HubAuth.lerDoc('fechamento');}catch(e){}
     try{var bxr=await HubAuth.lerDoc('balancetes');var bxl=balExpLer();if(bxr&&bxr.meses&&(!bxl.savedAt||(bxr.savedAt||'')>=bxl.savedAt))localStorage.setItem('hubBalExport',JSON.stringify(bxr));}catch(e){}
     rebuildMonthSelectors();updateOV();buildDRE();buildAV();buildInd();buildBal();
   }catch(err){console.warn('Base indisponível',err);}
