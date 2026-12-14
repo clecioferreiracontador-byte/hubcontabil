@@ -1094,7 +1094,20 @@ $('bkBody').addEventListener('click', e => {
   if (!tr || e.target.closest('a,input,select,textarea,button')) return;
   alternarGrupo(tr.dataset.pre);
 });
-function setRev(k, campo, v){ if (LEITURA || periodoFechado()) return; rev[k] = rev[k] || {}; if (v === '' && campo !== 'obs') delete rev[k][campo]; else rev[k][campo] = v; lsSet(LS_REV, rev); renderBook(); }
+function setRev(k, campo, v){ if (LEITURA || periodoFechado()) return; rev[k] = rev[k] || {}; if (v === '' && campo !== 'obs') delete rev[k][campo]; else rev[k][campo] = v; lsSet(LS_REV, rev); renderMantendo(k.slice(k.indexOf('|') + 1)); }
+/* Redesenha o Book sem sair do lugar: a linha editada volta para a mesma altura da tela e o campo que estava com o
+   cursor (o seguinte, quando a pessoa saiu com Tab) continua com ele. */
+function linhaDaConta(c){ return [...$('bkBody').querySelectorAll('tr')].find(t => t.dataset.c === c || (t.cells[0] && t.cells[0].textContent.trim() === c)); }
+function renderMantendo(conta){
+  const y = window.scrollY, tr0 = conta ? linhaDaConta(conta) : null, top0 = tr0 ? tr0.getBoundingClientRect().top : null;
+  const ae = document.activeElement, trF = ae && ae.closest ? ae.closest('#bkBody tr') : null;
+  const contaF = trF ? (trF.dataset.c || (trF.cells[0] && trF.cells[0].textContent.trim())) : '';
+  const idxF = trF ? [...trF.querySelectorAll('input,select,textarea')].indexOf(ae) : -1;
+  renderBook();
+  const tr1 = conta ? linhaDaConta(conta) : null;
+  if (tr1 && top0 !== null) window.scrollBy(0, tr1.getBoundingClientRect().top - top0); else window.scrollTo(0, y);
+  if (contaF && idxF >= 0){ const t = linhaDaConta(contaF), el = t && t.querySelectorAll('input,select,textarea')[idxF]; if (el) el.focus({ preventScroll: true }); }
+}
 
 // ===================== lançamentos =====================
 async function verLanc(conta){
