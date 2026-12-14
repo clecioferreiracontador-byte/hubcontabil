@@ -235,6 +235,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="hub-db.js?v=7"></script>
+<script src="razao-leitor.js?v=2"></script>
 <script src="recolher.js?v=3"></script>
 <script src="lanc-protheus.js?v=1"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-dctfweb-v1"></script>
@@ -251,11 +252,7 @@ table.pc tr.res td{background:#FFF8E6;font-weight:700;color:var(--aud-primary);b
 table.pc tr.cmp td{font-weight:700}
 table.pc td.ex{font-size:.72rem;color:var(--aud-gray-500);white-space:normal;text-align:left;max-width:360px}
 table.pc .neg{color:var(--aud-danger-text)}
-.upl-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.plano-box{margin-top:12px;border-top:1px solid var(--aud-gray-100);padding-top:10px}
-.plano-box select{padding:3px 6px;font-size:.8rem}
-.lnk{border:0;background:transparent;color:var(--aud-primary);text-decoration:underline;cursor:pointer;padding:0 2px;font-size:.78rem;font-weight:600}
-.lnk:hover{background:transparent;color:var(--aud-primary-dark,#0C182B)}
+.upl-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:#EEF2F8;color:var(--aud-primary);border-radius:999px;padding:2px 4px 2px 10px;font-size:.74rem;font-weight:600}
 .chip button{border:0;background:transparent;padding:0 6px;font-size:.9rem;line-height:1;color:var(--aud-gray-500)}
@@ -288,7 +285,7 @@ table.lanc td .muted.small{font-size:.7rem;line-height:1.2}
 <main class="wrap">
 
 <div class="box">
-  <div class="upl" id="recImport" data-recolher="Importação (recibos e plano de contas da DCTFWeb)">
+  <div class="upl" id="recImport" data-recolher="Importação (recibos e razão da DCTFWeb)">
     <div class="upl-grid">
       <div>
         <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h8v13l-2-1.2-2 1.2-2-1.2-2 1.2zM6 5h4M6 8h4"/></svg>Recibo de entrega da DCTFWeb</h3>
@@ -298,19 +295,13 @@ table.lanc td .muted.small{font-size:.7rem;line-height:1.2}
       </div>
       <div>
         <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h9.5v11H3zM5.5 2.5v11"/></svg>Balancete e razão</h3>
-        <div class="muted small">Vêm do <b>Book de conciliação</b> (não precisa importar de novo aqui). Para conferir os pagamentos do recibo, o razão do <b>mês seguinte</b> também precisa estar no Book.</div>
+        <div class="muted small">Vêm do <b>Book de conciliação</b>. Se o razão do mês ainda não estiver lá, importe aqui o razão da conta da DCTFWeb (Excel do Protheus ou do Sankhya, pode ter vários meses): só as contas da DCTFWeb entram, na mesma base do Book. Para conferir os pagamentos do recibo, importe também o razão do <b>mês seguinte</b>.</div>
+        <div class="paste-actions"><button class="primary" type="button" onclick="$('inRaz').click()">Importar razão da conta (Excel)</button></div>
         <div class="muted small" id="stBase" style="margin-top:6px"></div>
       </div>
-      <div>
-        <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11M5.5 2v13"/></svg>Plano de contas da DCTFWeb</h3>
-        <div class="muted small">Excel ou CSV só com as contas da DCTFWeb: código e descrição, e se quiser uma coluna <b>Papel</b> (DCTFWEB, CP, IRRF, CSRF, PIS, COFINS). Sem essa coluna, o papel vem da descrição. Substitui as contas padrão desta empresa.</div>
-        <div class="paste-actions"><button class="primary" type="button" onclick="$('inPlano').click()">Importar plano (Excel/CSV)</button></div>
-        <div class="small" id="stPlano" style="margin-top:6px"></div>
-      </div>
     </div>
-    <div class="plano-box" id="planoBox" style="display:none"></div>
     <input type="file" id="inRec" accept=".pdf" multiple onchange="importarRecibos([...this.files]);this.value=''">
-    <input type="file" id="inPlano" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="importarPlano(this.files[0]);this.value=''">
+    <input type="file" id="inRaz" accept=".xlsx,.xls,.csv" multiple style="display:none" onchange="importarRazaoConta([...this.files]);this.value=''">
   </div>
   <div class="toolbar" style="margin-top:12px">
     <label>Mês:<select id="selMes" onchange="mesAtual=this.value;render()"></select></label>
@@ -498,159 +489,10 @@ async function configurarEmpresa(){
     (cd ? '' : ' <b>Não achei no balancete uma conta de passivo com “DCTF” na descrição</b>: importe o balancete no Book.') + '</p>';
   if (!cd) msg('Não achei no balancete a conta da DCTFWeb (descrição com “DCTF”). Importe o balancete no Book de conciliação.', 'warn');
 }
-let CONTA_TXT = '2.1.15.1011';   // conta da DCTFWeb escrita hoje nos textos fixos da tela
 function trocarConta(){
-  const de = [...new Set(['2.1.15.1011', CONTA_TXT])].filter(x => x !== C_DCTF);
-  if (de.length){
-    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
-    while ((n = w.nextNode())){
-      if (n.parentElement && n.parentElement.closest('#planoBox,select')) continue;
-      de.forEach(x => { if (n.nodeValue.indexOf(x) >= 0) n.nodeValue = n.nodeValue.split(x).join(C_DCTF); });
-    }
-  }
-  CONTA_TXT = C_DCTF;
-}
-
-// ===================== plano de contas da DCTFWeb (importado) =====================
-// dados.plano = { arquivo, em, contas: [{ c: conta, d: descrição, p: papel }] }
-// papel: dctf (conta da DCTFWeb) · cp/irrf/csrf (contas de origem) · pis/cofins (só informação) · fora
-const PAPEIS = [['dctf', 'Conta da DCTFWeb'], ['cp', 'Origem · contribuição previdenciária'], ['irrf', 'Origem · IRRF'], ['csrf', 'Origem · CSRF'],
-  ['pis', 'PIS a recolher (painel PIS/COFINS)'], ['cofins', 'COFINS a recolher (painel PIS/COFINS)'], ['fora', 'Fora da conciliação']];
-let DEF = null;
-const copia = o => JSON.parse(JSON.stringify(o));
-function guardarPadrao(){
-  DEF = { C_DCTF, UNICA, GR: copia(GR), KG: KG.slice(), INFO: copia(INFO), NOME_C: copia(NOME_C), FONTES: FONTES.slice(), GRUPO: GRUPO.slice(), PUBLICA: PUBLICA.slice(),
-    txt: ['hdSub', 'notaComp', 'notaLanc'].map(i => $(i).innerHTML), nu: [$('notaUnica').style.display, $('notaUnica').innerHTML] };
-}
-function voltarPadrao(){
-  C_DCTF = DEF.C_DCTF; UNICA = DEF.UNICA; GR = copia(DEF.GR); KG = DEF.KG.slice(); INFO = copia(DEF.INFO); NOME_C = copia(DEF.NOME_C);
-  FONTES = DEF.FONTES.slice(); GRUPO = DEF.GRUPO.slice(); TODAS = GRUPO; PUBLICA = DEF.PUBLICA.slice();
-  ['hdSub', 'notaComp', 'notaLanc'].forEach((i, k) => $(i).innerHTML = DEF.txt[k]);
-  $('notaUnica').style.display = DEF.nu[0]; $('notaUnica').innerHTML = DEF.nu[1];
-}
-const nomeEmpresa = () => window.HubEmpresa && HubEmpresa.info && HubEmpresa.info.nome ? HubEmpresa.info.nome : 'NHD Foods';
-function aplicarPlano(){
-  if (!DEF) guardarPadrao();
-  voltarPadrao();
-  const P = dados.plano; if (!P || !P.contas || !P.contas.length) return;
-  const cs = P.contas, d = cs.find(x => x.p === 'dctf'); if (!d) return;
-  C_DCTF = d.c; NOME_C = {}; cs.forEach(x => NOME_C[x.c] = x.d || '');
-  const orig = g => cs.filter(x => x.p === g && x.c !== C_DCTF).map(x => x.c);
-  INFO = {}; const pis = cs.find(x => x.p === 'pis'), cof = cs.find(x => x.p === 'cofins');
-  if (pis) INFO.pis = pis.c; if (cof) INFO.cofins = cof.c;
-  if (!KG3.some(g => orig(g).length)){
-    UNICA = true; GR = { dctf: { nome: 'DCTFWeb (CP + IRRF + CSRF)', fontes: [C_DCTF] } }; KG = ['dctf']; FONTES = [];
-  } else {
-    UNICA = false; GR = {}; KG3.forEach(g => GR[g] = { nome: NOMEG[g], fontes: orig(g) }); KG = KG3.slice(); FONTES = KG.flatMap(g => GR[g].fontes);
-  }
-  GRUPO = [C_DCTF].concat(FONTES); TODAS = GRUPO;
-  PUBLICA = GRUPO.filter(c => c === C_DCTF || !/FOLHA/.test(norm(NOME_C[c])));   // provisões da folha são suporte do painel Fol. Pag.
-  const emp = nomeEmpresa(), lista = cs2 => cs2.map(c => c + ' — ' + (NOME_C[c] || '')).join('; ');
-  $('hdSub').textContent = emp + ' · Plano de contas da DCTFWeb importado: confere o recibo da DCTFWeb com a ' + C_DCTF + ' — ' + NOME_C[C_DCTF] +
-    (FONTES.length ? ' e as ' + FONTES.length + ' contas de origem' : '') + ' no razão do Book de conciliação e aponta as divergências';
-  $('notaComp').textContent = UNICA
-    ? 'Passivo com saldo credor positivo. Pelo plano importado, a DCTFWeb é lançada direto na ' + C_DCTF + ': provisão a crédito e DARF a débito. Não há contas de origem para transferir.'
-    : 'Passivo com saldo credor positivo. Pelo plano importado, as contas de origem (' + lista(FONTES) + ') são transferidas para a ' + C_DCTF + ' no fechamento e o pagamento do DARF baixa a ' + C_DCTF + '.';
-  $('notaLanc').textContent = UNICA
-    ? 'Pelo plano importado não há contas de origem: provisão e pagamento são lançados direto na ' + C_DCTF + '. As diferenças aparecem em “Divergências e o que fazer”.'
-    : 'Leva para a ' + C_DCTF + ' o que ficou nas contas de origem do plano importado: provisões ainda não transferidas e pagamentos de DARF lançados fora da conta da DCTFWeb.';
-  const nu = $('notaUnica'); nu.style.display = '';
-  nu.innerHTML = '<h2>' + esc(emp) + ' — plano de contas da DCTFWeb importado</h2><p>Arquivo <b>' + esc(P.arquivo || '') + '</b>. Conta da DCTFWeb: <b>' + esc(C_DCTF) + ' — ' + esc(NOME_C[C_DCTF]) + '</b>.' +
-    KG3.filter(g => GR[g] && GR[g].fontes.length).map(g => ' ' + NOMEG[g] + ': ' + esc(lista(GR[g].fontes)) + '.').join('') +
-    (UNICA ? ' Sem contas de origem: a conferência é saldo da conta = saldo a pagar do recibo.' : ' As regras R1 a R3 valem com estas contas no lugar das contas padrão.') + '</p>';
-}
-async function contasBalancete(){
-  try {
-    const ks = window.HubDB ? (await HubDB.metaKeys()).filter(k => String(k).indexOf('balancete:') === 0).sort().reverse() : [];
-    for (const k of ks){ const b = await HubDB.getMeta(k); if (b && b.contas) return b.contas; }
-  } catch(e){}
-  return {};
-}
-async function lerPlanilha(f){
-  const buf = await f.arrayBuffer();
-  if (/\.(csv|txt)$/i.test(f.name)){
-    let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch(e){ t = new TextDecoder('windows-1252').decode(buf); }
-    const ls = t.replace(/^\uFEFF/, '').split(/\r?\n/), l0 = ls.find(l => l.trim()) || '';
-    const sep = l0.indexOf(';') >= 0 ? ';' : l0.indexOf('\t') >= 0 ? '\t' : ',';
-    return ls.map(l => l.split(sep).map(x => x.replace(/^"|"$/g, '').trim()));
-  }
-  const wb = XLSX.read(buf, { type: 'array' });
-  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
-}
-const papelDoTexto = s => { const n = norm(s); if (!n) return '';
-  if (/DCTF|UNIFICAD/.test(n)) return 'dctf'; if (/^(CSRF|PCC|CSLL|RETENC)/.test(n)) return 'csrf'; if (/^(IR|IMPOSTO DE RENDA)/.test(n)) return 'irrf';
-  if (/^(CP|INSS|PREVID|CONTRIB)/.test(n)) return 'cp'; if (/^PIS/.test(n)) return 'pis'; if (/^COFINS/.test(n)) return 'cofins'; if (/FORA|IGNOR|NAO|-/.test(n)) return 'fora'; return ''; };
-const papelDaDesc = d => { const n = norm(d);
-  if (/DCTF|TRIBUTOS FEDERAIS UNIFICADOS/.test(n)) return 'dctf';
-  if (/CSRF|PIS.{0,3}COFINS.{0,3}CSLL|\bPCC\b|4[,.]65|(PIS|COFINS|CSLL).*RETID/.test(n)) return 'csrf';
-  if (/IRRF|\bIRF\b|IMPOSTO DE RENDA RETIDO|\bIR\b.*RETID/.test(n)) return 'irrf';
-  if (/INSS|PREVIDENC|\bCPP\b|\bCP\b/.test(n)) return 'cp';
-  if (/^PIS\b|PIS A RECOLHER/.test(n)) return 'pis';
-  if (/^COFINS\b|COFINS A RECOLHER/.test(n)) return 'cofins';
-  return 'fora'; };
-const ehCodigo = v => /^\d[\d.\-\s]*$/.test(String(v).trim()) && dig(v).length >= 4;
-async function importarPlano(f){
-  if (!f) return;
-  let rows;
-  try { rows = await lerPlanilha(f); } catch(e){ msg('Não consegui ler ' + esc(f.name) + ': ' + esc((e && e.message) || e), 'err'); return; }
-  // cabeçalho (opcional): colunas de conta, descrição e papel
-  let ini = 0, cC = -1, cD = -1, cP = -1;
-  for (let i = 0; i < Math.min(rows.length, 10); i++){
-    const r = (rows[i] || []).map(norm);
-    const c = r.findIndex(x => /^(CONTA|CODIGO|COD\b|COD\.|CONTA CONTABIL|CLASSIFICACAO)/.test(x) && !/DESCR|NOME/.test(x));
-    const d = r.findIndex(x => /DESCR|^NOME|TITULO/.test(x)), p = r.findIndex(x => /^(PAPEL|TIPO|GRUPO|FUNCAO|USO)\b/.test(x));
-    if (d >= 0 || p >= 0 || (c >= 0 && !ehCodigo(rows[i][c]))){ ini = i + 1; cC = c; cD = d; cP = p; break; }
-  }
-  const bal = await contasBalancete(), porDig = {};
-  Object.keys(bal).forEach(c => porDig[dig(c)] = c);
-  let cs = [];
-  for (const r of rows.slice(ini)){
-    if (!r || !r.length) continue;
-    const cod = cC >= 0 ? r[cC] : r.find(ehCodigo);
-    if (!cod || !ehCodigo(cod)) continue;
-    const ic = r.indexOf(cod);
-    const desc = String((cD >= 0 ? r[cD] : r.find((x, i) => i !== ic && i !== cP && /[A-Za-zÀ-ú]/.test(String(x)))) || '').trim();
-    const c = porDig[dig(cod)] || String(cod).trim();
-    const pTxt = cP >= 0 ? papelDoTexto(r[cP]) : '';
-    const p = pTxt || (dig(c)[0] === '2' ? papelDaDesc(desc || (bal[c] && bal[c].desc)) : 'fora');
-    if (!cs.some(x => x.c === c)) cs.push({ c, d: desc || (bal[c] && bal[c].desc) || '', p });
-  }
-  // contas sintéticas (código que é início de outro do plano) não entram
-  cs = cs.filter(x => !cs.some(y => y !== x && dig(y.c).length > dig(x.c).length && dig(y.c).indexOf(dig(x.c)) === 0));
-  if (!cs.length){ msg('Não achei contas em ' + esc(f.name) + '. O arquivo precisa ter o código da conta e a descrição.', 'err'); return; }
-  let fora = 0;
-  if (cs.length > 60){ fora = cs.filter(x => x.p === 'fora').length; cs = cs.filter(x => x.p !== 'fora'); }
-  const ds = cs.filter(x => x.p === 'dctf');
-  if (ds.length > 1) ds.slice(1).forEach(x => x.p = 'fora');
-  dados.plano = { arquivo: f.name, em: new Date().toISOString(), contas: cs };
-  salvar(); await render(); $('planoBox').style.display = '';
-  msg('Plano de contas da DCTFWeb importado: ' + cs.length + ' conta(s)' + (fora ? ' (' + fora + ' fora da DCTFWeb ficaram de fora)' : '') + '.' +
-    (ds.length ? '' : ' <b>Não achei a conta da DCTFWeb</b>: escolha o papel “Conta da DCTFWeb” na lista abaixo.'), ds.length ? 'ok' : 'warn');
-}
-function setPapel(i, p){
-  const cs = dados.plano.contas;
-  if (p === 'dctf') cs.forEach(x => { if (x.p === 'dctf') x.p = 'fora'; });
-  cs[i].p = p; salvar(); render();
-}
-function tirarContaPlano(i){ dados.plano.contas.splice(i, 1); if (!dados.plano.contas.length) delete dados.plano; salvar(); render(); }
-function removerPlano(){
-  if (!dados.plano || !confirm('Voltar às contas padrão da DCTFWeb e apagar o plano importado (' + (dados.plano.arquivo || '') + ')?')) return;
-  delete dados.plano; $('planoBox').style.display = 'none'; salvar(); render();
-}
-function verPlano(){ const b = $('planoBox'); b.style.display = b.style.display === 'none' ? '' : 'none'; }
-function renderPlano(){
-  const P = dados.plano;
-  if (!P || !P.contas){
-    $('stPlano').innerHTML = '<span class="muted">Usando as contas padrão' + (UNICA ? ' (conta da DCTFWeb achada pela descrição no balancete)' : ' da ' + esc(nomeEmpresa())) + '.</span>';
-    $('planoBox').innerHTML = ''; $('planoBox').style.display = 'none'; return;
-  }
-  const d = P.contas.find(x => x.p === 'dctf'), nOrig = P.contas.filter(x => KG3.includes(x.p)).length;
-  $('stPlano').innerHTML = '<b>' + esc(P.arquivo) + '</b> · ' + P.contas.length + ' conta(s) · ' + (d ? 'DCTFWeb: ' + esc(d.c) : '<span class="dbad">sem a conta da DCTFWeb</span>') +
-    (nOrig ? ' · ' + nOrig + ' de origem' : '') + '<br><button type="button" class="lnk" onclick="verPlano()">Ver e ajustar</button> · <button type="button" class="lnk" onclick="removerPlano()">Voltar às contas padrão</button>';
-  const op = p => PAPEIS.map(([k, t]) => `<option value="${k}" ${k === p ? 'selected' : ''}>${t}</option>`).join('');
-  $('planoBox').innerHTML = '<div class="tscroll" style="max-height:340px"><table class="pc"><thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th class="left">Papel na conciliação</th><th></th></tr></thead><tbody>' +
-    P.contas.map((x, i) => `<tr><td class="left">${esc(x.c)}${balMes && balMes.contas && !balMes.contas[x.c] ? ' <span class="pill cinza" title="Conta não está no balancete do mês">fora do balancete</span>' : ''}</td><td class="left">${esc(x.d)}</td><td class="left"><select onchange="setPapel(${i},this.value)">${op(x.p)}</select></td><td><button type="button" class="lupa" title="Tirar a conta do plano" aria-label="Tirar a conta do plano" onclick="tirarContaPlano(${i})">×</button></td></tr>`).join('') +
-    '</tbody></table></div>';
+  if (!UNICA) return;
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) if (n.nodeValue.indexOf('2.1.15.1011') >= 0) n.nodeValue = n.nodeValue.split('2.1.15.1011').join(C_DCTF);
 }
 
 // ===================== dados (navegador + Firebase) =====================
@@ -764,6 +606,29 @@ async function carregarMeses(){
   todos.sort();
   $('selMes').innerHTML = todos.slice().reverse().map(m => `<option value="${m}" ${m === mesAtual ? 'selected' : ''}>${mesLbl(m)}${mesesBal.includes(m) ? '' : ' (sem balancete)'}${dados.recibos[m] ? '' : ' · sem recibo'}</option>`).join('');
 }
+// razão da conta importado aqui: só as contas da DCTFWeb (grupo + PIS/COFINS informativos) vão para a base do Book
+async function importarRazaoConta(files){
+  if (!window.HubDB || !window.HubRazaoLeitor){ msg('A leitura do razão não está disponível nesta tela.', 'err'); return; }
+  const alvo = new Set(GRUPO.concat(Object.values(INFO)));
+  for (const f of files){
+    const aviso = document.createElement('div'); aviso.className = 'msg'; aviso.textContent = 'Importando o razão “' + f.name + '”…'; $('msgs').appendChild(aviso);
+    await new Promise(r => setTimeout(r, 30));
+    try {
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+      const { linhas, desc, saTot } = HubRazaoLeitor.ler(wb);
+      if (!linhas.length) throw new Error('não encontrei lançamentos (esperado o razão do Protheus, “Lançamentos Contábeis”, ou do Sankhya, Relatorio_RAZAO_PRINC)');
+      const nossas = linhas.filter(l => alvo.has(l.conta)), outras = [...new Set(linhas.filter(l => !alvo.has(l.conta)).map(l => l.conta))];
+      if (!nossas.length) throw new Error('nenhum lançamento nas contas da DCTFWeb (' + [...alvo].join(', ') + '). Contas no arquivo: ' + outras.slice(0, 6).join(', ') + (outras.length > 6 ? '…' : ''));
+      const contas = new Set(nossas.map(l => l.conta)), so = o => { const r = {}; Object.keys(o || {}).forEach(c => { if (contas.has(c)) r[c] = o[c]; }); return r; };
+      const primeiro = nossas.map(l => l.mes).sort()[0];
+      const r = await HubDB.gravarRazao(nossas, { [primeiro]: so(saTot) }, so(desc), f.name);
+      msg(`Razão “${esc(f.name)}”: ${r.linhas.toLocaleString('pt-BR')} lançamento(s) de ${[...contas].join(', ')} em ${r.meses.map(mesLbl).join(', ')}.` +
+        (outras.length ? ` ${outras.length} outra(s) conta(s) do arquivo ficaram de fora (não são da DCTFWeb).` : ''), 'ok');
+    } catch(e){ msg('Erro ao importar o razão “' + esc(f.name) + '”: ' + esc(e.message), 'err'); }
+    aviso.remove();
+  }
+  assinBase = await assinaturaBase(); await render();
+}
 async function getBal(m){ try { return window.HubDB ? await HubDB.getMeta('balancete:' + m) : null; } catch(e){ return null; } }
 let RAZ = {}, RAZ1 = {}, RAZINFO = null;   // conta -> lançamentos do mês / do mês seguinte
 async function carregarRazao(m){
@@ -855,7 +720,6 @@ function pagamentos(m){
 // ===================== telas =====================
 async function render(){
   await configurarEmpresa();
-  aplicarPlano();
   await carregarMeses();
   balMes = await getBal(mesAtual); await carregarRazao(mesAtual);
   CALC = calcular(mesAtual);
@@ -863,7 +727,7 @@ async function render(){
   $('stTopo').textContent = (balMes ? 'Balancete de ' + mesLbl(mesAtual) + ' carregado do Book' : 'Sem balancete de ' + mesLbl(mesAtual) + ' no Book') + ' · ' + (RAZ.__ok ? 'razão do mês carregado' : 'sem razão do mês') + ' · ' + (RAZ1.__ok ? 'razão de ' + mesLbl(m1) + ' carregado (pagamentos)' : 'sem razão de ' + mesLbl(m1)) + '.';
   $('stBase').innerHTML = $('stTopo').textContent;
   ['titComp', 'titTrib', 'titDiv'].forEach(i => $(i).textContent = '· ' + mesLbl(mesAtual) + ' · data-base ' + br(fimMes(mesAtual)));
-  renderChips(); renderKpis(); renderComp(); renderTrib(); renderDiv(); renderLanc(); renderPag(); renderRec(); renderRazao(); renderPlano(); publicarSuportes(); trocarConta();
+  renderChips(); renderKpis(); renderComp(); renderTrib(); renderDiv(); renderLanc(); renderPag(); renderRec(); renderRazao(); publicarSuportes(); trocarConta();
 }
 function renderChips(){
   const ms = Object.keys(dados.recibos).sort().reverse();
