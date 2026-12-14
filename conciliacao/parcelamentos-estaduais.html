@@ -1195,10 +1195,10 @@ async function pdfToText(file){
   return text;
 }
 
-async function loadPdfIntoCard(cardId, file, msgEl){
+async function loadPdfIntoCard(cardId, file, msgEl, textoLido){
   if (msgEl){ msgEl.className = 'parse-msg pdf-msg'; msgEl.textContent = 'Lendo PDF...'; }
   try {
-    const text = await pdfToText(file);
+    const text = textoLido !== undefined ? textoLido : await pdfToText(file);
     const parsed = parseExtrato(text);
     if (parsed.federal) throw new Error('é um documento de parcelamento federal (RFB/PGFN): carregue no painel de Parcelamentos federais');
     if (parsed.tipoDoc === 'dare'){
@@ -1253,19 +1253,33 @@ async function handleGlobalPdfUpload(ev){
   ev.target.value = '';
   const globalMsg = document.getElementById('globalPdfMsg');
   const erros = [];
-  let okCount = 0;
+  let okCount = 0, nDare = 0;
+  // lê todos antes: extratos, pedidos e termos entram primeiro; os DAREs depois, para acharem o parcelamento já carregado.
+  // PDFs federais (DARF/RFB/PGFN) são só contados e ficam de fora.
+  const lidos = [], federais = [];
   for (const file of files){
     if (globalMsg) { globalMsg.className = 'pdf-msg'; globalMsg.textContent = `Lendo ${file.name}...`; }
-    const r = await loadPdfIntoCard(null, file, null);
-    if (r.ok) okCount++; else erros.push(r.error);
+    let text = '', p = {};
+    try { text = await pdfToText(file); p = parseExtrato(text); } catch(e){ erros.push('Erro ao ler o PDF "' + file.name + '": ' + e.message); continue; }
+    if (p.federal) federais.push(file.name); else lidos.push({ file, text, ordem: p.tipoDoc === 'dare' ? 2 : p.tipoDoc === 'termo' ? 1 : 0, dare: p.tipoDoc === 'dare' });
   }
+  lidos.sort((a, b) => a.ordem - b.ordem);
+  const _alert = window.alert; window.alert = () => {};
+  try {
+    for (const x of lidos){
+      const r = await loadPdfIntoCard(null, x.file, null, x.text);
+      if (r.ok){ okCount++; if (x.dare) nDare++; } else erros.push(r.error);
+    }
+  } finally { window.alert = _alert; }
   if (!globalMsg) return;
+  const fed = federais.length ? ` ${federais.length} PDF(s) federal(is) (RFB/PGFN) ficaram de fora: use o painel de Parcelamentos federais.` : '';
+  const base = `${okCount} PDF(s) lido(s)${nDare ? `, ${nDare} DARE(s) com baixa de parcela` : ''}.${fed}`;
   if (erros.length) {
     globalMsg.className = 'pdf-msg parse-msg err';
-    globalMsg.textContent = `${okCount} de ${files.length} PDF(s) lido(s). ${erros.length} com erro — ${erros[0]}${erros.length > 1 ? ` (+${erros.length - 1} outro(s))` : ''}`;
+    globalMsg.textContent = `${base} ${erros.length} com erro — ${erros[0]}${erros.length > 1 ? ` (+${erros.length - 1} outro(s))` : ''}`;
   } else {
     globalMsg.className = 'pdf-msg parse-msg';
-    globalMsg.textContent = `${okCount} PDF(s) lido(s) e atualizado(s) com sucesso.`;
+    globalMsg.textContent = base;
   }
 }
 
