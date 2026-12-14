@@ -176,3 +176,4 @@ Cadeado dos meses: Book `registrarFechamento(m, e, ini)` (chamado em `atualizarC
 Book em leitura: `recarregarLeitura(forcar)` (conciliacao/book.html) compara `bookversao` com `VERSAO_LIDA` e chama `carregarFirebase()`; disparado por setInterval de 5 min, `visibilitychange` e pelo Hub ao reabrir a aba `bookv` (index.html, `setPage`). `salvarMesPortal` grava `bookversao` depois do `gravarBook`.
 
 - `conciliacao/lanc-protheus.js` — `LancProtheus.csv(lancs, {data, arquivo, cc})`: CSV de lançamentos no layout do importador Audicon do Protheus; usado por pis-cofins, dctfweb, subvencao, bancos (`baixarCsvBancos`) e parcelamentos federais/estaduais (`baixarCsvParc`, `window.LANC_PARC`).
+- `conciliacao/imobilizado.html` — lançamentos da depreciação do mês: `montarLancDep(LANC)` (tabela `#depLancBody`), `baixarCsvDep`, `baixarXlsxDep`; destino por classe `destDe(c)` (`c.dest` adm/custo), contas `cfg.despAdm`/`cfg.despCusto` (padrão NHD em `DESP_DEP_NHD`).

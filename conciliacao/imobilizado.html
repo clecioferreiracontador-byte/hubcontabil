@@ -239,6 +239,7 @@ tr.grp0 td .dsc{color:#CD9A56}
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
 <script src="hub-db.js?v=7"></script>
 <script src="recolher.js?v=3"></script>
+<script src="lanc-protheus.js?v=1"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-imob-v1,aud-imob-cfg-v1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
 <style>tr.subcl td{font-size:.86em;color:var(--aud-muted,#6b7280);border-top:0}</style>
@@ -308,6 +309,16 @@ tr.grp0 td .dsc{color:#CD9A56}
         <thead><tr><th>Classe</th><th>Conta de depreciação acumulada</th><th>Depreciação do mês (controle)</th><th>Já lançada no mês</th><th>Falta lançar</th></tr></thead>
         <tbody id="lancarBody"></tbody><tfoot id="lancarFoot"></tfoot>
       </table></div>
+      <h3 style="margin:14px 0 6px">Lançamentos a fazer</h3>
+      <div class="tscroll"><table class="bk">
+        <thead><tr><th class="left">Classe</th><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead>
+        <tbody id="depLancBody"></tbody><tfoot id="depLancFoot"></tfoot>
+      </table></div>
+      <div class="toolbar" style="margin-top:10px">
+        <button type="button" class="primary" onclick="baixarCsvDep()">Baixar CSV de importação</button>
+        <button type="button" onclick="baixarXlsxDep()">Baixar Excel</button>
+        <span class="muted small">CSV no layout do importador Audicon (separador “;”, ANSI, contas sem pontos). Administrativa ou custo de produção conforme a classe (etapa 4 · Classes e contas).</span>
+      </div>
       <div class="muted small" style="margin-top:6px">Lançamento: débito na despesa de depreciação da classe e crédito na conta de depreciação acumulada. “Já lançada” = créditos menos débitos da conta no balancete do mês.</div>
     </div>
     <div class="box">
@@ -355,10 +366,12 @@ tr.grp0 td .dsc{color:#CD9A56}
     <h2>Classes e contas</h2>
     <div class="muted small" style="margin-bottom:10px">Cada classe do controle é ligada à conta de custo e à conta de depreciação acumulada do balancete. A vida útil é o padrão sugerido ao lançar um bem da classe (pode ser trocada no bem). Vale para todos os meses. Em <b>Conciliar junto com</b>, a classe é tratada como parte da outra (ex.: Ferramentas dentro de Móveis e Utensílios): o custo do controle é comparado com a soma das contas de custo das duas, a depreciação do controle com a conta de depreciação da classe principal, e a conta de depreciação da classe que entra junto fica conciliada pelo próprio saldo.</div>
     <div class="tscroll"><table>
-      <thead><tr><th>Classe</th><th>Conta de custo</th><th>Conta de depreciação acumulada</th><th>Vida útil padrão (meses)</th><th title="Classes que a contabilidade junta numa mesma conciliação (ex.: Ferramentas em Móveis e Utensílios; Equipamentos de informática em Máquinas e Equipamentos)">Conciliar junto com</th><th></th></tr></thead>
+      <thead><tr><th>Classe</th><th>Conta de custo</th><th>Conta de depreciação acumulada</th><th>Vida útil padrão (meses)</th><th title="Conta de despesa em que a depreciação da classe é lançada">Depreciação vai para</th><th title="Classes que a contabilidade junta numa mesma conciliação (ex.: Ferramentas em Móveis e Utensílios; Equipamentos de informática em Máquinas e Equipamentos)">Conciliar junto com</th><th></th></tr></thead>
       <tbody id="clsBody"></tbody>
     </table></div>
-    <div class="toolbar" style="margin-top:10px"><button type="button" onclick="novaClasse()">+ Nova classe</button></div>
+    <div class="toolbar" style="margin-top:10px"><button type="button" onclick="novaClasse()">+ Nova classe</button>
+      <label class="small">Despesa de depreciação administrativa <input type="text" id="despAdm" style="width:120px" placeholder="3.2.01.5003" onchange="setDespDep('despAdm',this.value)"></label>
+      <label class="small">Custo de produção <input type="text" id="despCusto" style="width:120px" placeholder="3.9.02.4003" onchange="setDespDep('despCusto',this.value)"></label></div>
   </div>
   <div class="box">
     <h2>Crédito de PIS/COFINS sobre o imobilizado</h2>
@@ -665,14 +678,55 @@ function renderClasses(){
     <td><input type="text" value="${esc(c.contaAq)}" placeholder="1.2.05.1xxx" onchange="setClasse(${i},'contaAq',this.value)"></td>
     <td><input type="text" value="${esc(c.contaDp)}" placeholder="1.2.05.2xxx" onchange="setClasse(${i},'contaDp',this.value)"></td>
     <td><input type="number" min="0" value="${esc(c.vida)}" onchange="setClasse(${i},'vida',this.value)"></td>
+    <td><select onchange="setClasse(${i},'dest',this.value)"><option value="adm" ${destDe(c) === 'adm' ? 'selected' : ''}>Administrativa</option><option value="custo" ${destDe(c) === 'custo' ? 'selected' : ''}>Custo de produção</option></select></td>
     <td><select onchange="setClasse(${i},'junto',this.value)"><option value="">— separada —</option>${cfg.classes.filter(o => o.classe !== c.classe && !(o.junto && o.junto !== o.classe)).map(o => `<option ${o.classe === c.junto ? 'selected' : ''}>${esc(o.classe)}</option>`).join('')}</select></td>
-    <td><button type="button" class="danger" onclick="tirarClasse(${i})">Remover</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma classe. Importe a planilha ou crie as classes.</td></tr>';
+    <td><button type="button" class="danger" onclick="tirarClasse(${i})">Remover</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhuma classe. Importe a planilha ou crie as classes.</td></tr>';
+}
+// ===================== lançamentos da depreciação do mês =====================
+// Débito na despesa (administrativa ou custo de produção, pela classe principal do grupo) e crédito na depreciação
+// acumulada da classe. Na NHD: Instalações, Móveis e Benfeitorias → 3.2.01.5003 (VR DEPRECIACAO ADM); Máquinas e
+// Veículos → 3.9.02.4003 (VR DEPRECIACAO PRODUCAO), como nos lançamentos do razão.
+const DESP_DEP_NHD = { despAdm: '3.2.01.5003', despCusto: '3.9.02.4003' };
+const destDe = c => c && c.dest ? c.dest : (/MAQUIN|VEICUL|IMPLANT|ARREND|FERRAMENT|PRODU/.test(norm(c && c.classe)) ? 'custo' : 'adm');
+const contaDespDep = t => (cfg[t] || '').trim() || (window.LancProtheus && LancProtheus.ehNhd() ? DESP_DEP_NHD[t] : '');
+function setDespDep(t, v){ cfg[t] = String(v || '').trim(); salvar(); render(); }
+let LANC_DEP = [];
+function montarLancDep(LANC){
+  const mm = mesAtual.slice(5, 7) + '/' + mesAtual.slice(0, 4);
+  LANC_DEP = [];
+  LANC.forEach(x => {
+    const falta = r2(x.ctl - (isNaN(x.feito) ? 0 : x.feito)); if (Math.abs(falta) < 0.01) return;
+    const c0 = classeCfg(x.nome.split(' + ')[0]) || {}, dest = destDe(c0), desp = contaDespDep(dest === 'custo' ? 'despCusto' : 'despAdm');
+    const da = x.conta.split(' + ')[0] || '', v = Math.abs(falta), h = 'VR DEPRECIACAO ' + norm(x.nome.split(' + ')[0]) + ' ' + (dest === 'custo' ? 'PRODUCAO' : 'ADM') + ' ' + mm;
+    // falta negativa = lançado a mais: estorno (débito na depreciação acumulada, crédito na despesa)
+    LANC_DEP.push(falta > 0 ? { nome: x.nome, dest, deb: desp, cred: da, valor: v, hist: h } : { nome: x.nome, dest, deb: da, cred: desp, valor: v, hist: 'ESTORNO ' + h });
+  });
+  const dsc = c => c && balMes && balMes.contas && balMes.contas[c] ? '<div class="muted small">' + esc(balMes.contas[c].desc || '') + '</div>' : '';
+  const cel = c => c ? esc(c) + dsc(c) : '<span class="muted">sem conta</span>';
+  $('depLancBody').innerHTML = LANC_DEP.map(o => `<tr><td class="left"><b>${esc(o.nome)}</b><div class="muted small">${o.dest === 'custo' ? 'custo de produção' : 'administrativa'}</div></td><td class="left">${cel(o.deb)}</td><td class="left">${cel(o.cred)}</td><td>${fmt(o.valor)}</td><td class="left">${esc(o.hist)}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="muted">Nada a lançar: a depreciação do mês já está no balancete.</td></tr>';
+  const t = d => r2(LANC_DEP.filter(o => o.dest === d && !/^ESTORNO/.test(o.hist)).reduce((a, o) => a + o.valor, 0) - LANC_DEP.filter(o => o.dest === d && /^ESTORNO/.test(o.hist)).reduce((a, o) => a + o.valor, 0));
+  $('depLancFoot').innerHTML = LANC_DEP.length ? `<tr><td colspan="3">${LANC_DEP.length} lançamento(s) · administrativa ${fmt(t('adm'))} · custo de produção ${fmt(t('custo'))}</td><td>${fmt(r2(t('adm') + t('custo')))}</td><td></td></tr>` : '';
+  if ($('despAdm')){ $('despAdm').value = cfg.despAdm || ''; $('despAdm').placeholder = contaDespDep('despAdm') || '3.x.xx.xxxx'; $('despCusto').value = cfg.despCusto || ''; $('despCusto').placeholder = contaDespDep('despCusto') || '3.x.xx.xxxx'; }
+}
+function baixarCsvDep(){
+  if (!LANC_DEP.length){ msg('Não há depreciação a lançar no mês.', 'warn'); return; }
+  const r = LancProtheus.csv(LANC_DEP, { data: fimMes(mesAtual), arquivo: 'lancamentos-depreciacao-' + mesAtual + '.csv' });
+  if (r.fora) msg(r.fora + ' lançamento(s) sem conta de despesa ou de depreciação ficaram fora do CSV: preencha em 4 · Classes e contas.', 'warn');
+}
+function baixarXlsxDep(){
+  if (!LANC_DEP.length){ msg('Não há depreciação a lançar no mês.', 'warn'); return; }
+  const dt = br(fimMes(mesAtual)), ds = c => (balMes && balMes.contas && balMes.contas[c] && balMes.contas[c].desc) || '';
+  const rows = [['Classe', 'Tipo', 'Data', 'Conta débito', 'Descrição débito', 'Conta crédito', 'Descrição crédito', 'Valor', 'Histórico']];
+  LANC_DEP.forEach(o => rows.push([o.nome, o.dest === 'custo' ? 'Custo de produção' : 'Administrativa', dt, o.deb, ds(o.deb), o.cred, ds(o.cred), o.valor, o.hist]));
+  const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 28 }, { wch: 18 }, { wch: 11 }, { wch: 14 }, { wch: 30 }, { wch: 14 }, { wch: 30 }, { wch: 14 }, { wch: 50 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lançamentos'); XLSX.writeFile(wb, 'lancamentos-depreciacao-' + mesAtual + '.xlsx');
 }
 function setClasse(i, k, v){
   const c = cfg.classes[i]; if (!c) return;
   if (k === 'classe'){ const novo = v.trim(); if (!novo) return; Object.values(dados).forEach(D => D.bens.forEach(b => { if (b.classe === c.classe) b.classe = novo; })); cfg.classes.forEach(o => { if (o.junto === c.classe) o.junto = novo; }); c.classe = novo; }
   else if (k === 'junto'){ c.junto = v; cfg.classes.forEach(o => { if (o.junto === c.classe) o.junto = v; }); }
-  else if (k === 'vida') c.vida = v === '' ? '' : +v; else c[k] = v.trim();
+  else if (k === 'vida') c.vida = v === '' ? '' : +v; else if (k === 'dest') c.dest = v; else c[k] = v.trim();
   salvar(); render();
 }
 function novaClasse(){ const n = (prompt('Nome da classe (ex.: Equipamentos de Informática)') || '').trim(); if (!n || classeCfg(n)) return; cfg.classes.push({ classe: n, contaAq: '', contaDp: '', vida: '' }); salvar(); render(); }
@@ -850,6 +904,7 @@ async function render(){
     return `<tr><td><b>${esc(x.nome)}</b></td><td>${esc(x.conta) || '<span class="muted">sem conta</span>'}</td><td>${fmt(x.ctl)}</td><td>${balMes ? fmt(isNaN(x.feito) ? 0 : x.feito) : '—'}</td><td class="${Math.abs(falta) < 1 ? 'dok' : 'dbad'}">${Math.abs(falta) < 1 ? '✓ lançada' : fmt(falta)}</td></tr>`
       + x.det.map(d => `<tr class="subcl"><td style="padding-left:22px">↳ ${esc(d.classe)}</td><td></td><td>${fmt(d.daMes)}</td><td></td><td></td></tr>`).join(''); }).join('')
     || '<tr><td colspan="5" class="muted">Sem depreciação no mês.</td></tr>';
+  montarLancDep(LANC);
   const faltaT = r2(tl.ctl - tl.feito);
   $('lancarFoot').innerHTML = `<tr><td colspan="2">TOTAL</td><td>${fmt(r2(tl.ctl))}</td><td>${balMes ? fmt(r2(tl.feito)) : '—'}</td><td>${Math.abs(faltaT) < 1 ? '✓' : fmt(faltaT)}</td></tr>`;
   const contasImob = balMes && balMes.contas ? Object.keys(balMes.contas).filter(ehContaImob) : [];
