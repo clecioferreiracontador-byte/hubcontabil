@@ -190,7 +190,7 @@ footer{display:none}
 </div>
 
 <section class="panel" id="tab-processo">
-<div class="box"><h2>Objetivo</h2><p>Garantir todo mês que os saldos dos <b>parcelamentos estaduais</b> (dívida ativa na PGE e parcelamentos de ICMS na SEFAZ) registrados na contabilidade — valor líquido por natureza, juros Selic a apropriar, curto e longo prazo — sejam iguais aos documentos atualizados de cada parcelamento.</p><p class="muted small">Quando executar: todo mês, no fechamento contábil. Os documentos são lidos neste navegador e nada é enviado para a internet.</p></div><div class="box"><h2>Arquivos necessários (todo mês)</h2><table><thead><tr><th>Arquivo</th><th>De onde vem</th><th>O que deve conter</th></tr></thead><tbody><tr><td><b>Extrato detalhado da dívida ativa</b> e <b>termo de aceite</b> (PDF)</td><td>PGE-SP (portal da dívida ativa)</td><td>Valor consolidado por natureza (imposto, multa, juros, honorários), parcelas e pagamentos.</td></tr><tr><td><b>Pedido de parcelamento de ICMS</b> (PDF)</td><td>SEFAZ-SP (PEP)</td><td>Valores do parcelamento e cronograma de parcelas.</td></tr><tr><td><b>Balancete / razão do mês</b></td><td>Contabilidade</td><td>Saldos das contas de parcelamentos estaduais (curto e longo prazo) e de juros a apropriar.</td></tr></tbody></table></div><div class="box"><h2>Passo a passo</h2><ol class="steps"><li><b>Baixar</b> os documentos atualizados de cada parcelamento.</li><li>Na etapa <b>2 · Conferência</b>, clicar em <b>Carregar PDF(s)</b> e selecionar todos os documentos.</li><li>Escolher a <b>data-base</b> = último dia do mês.</li><li>Conferir o <b>resumo consolidado</b> e a <b>composição do endividamento por natureza</b> (imposto, multa, juros, honorários).</li><li>Conferir a <b>movimentação do mês</b>; diferença indica parcela em análise ou ajuste de cronograma.</li><li>Comparar com o <b>balancete</b> e lançar os juros Selic do período e a reclassificação de longo para curto prazo.</li><li>Gerar o <b>relatório (PDF)</b>, <b>exportar os dados (JSON)</b> e arquivar junto ao fechamento. Marcar o checklist abaixo.</li></ol></div><div class="box"><h2>Regras da conferência</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody><tr><td>R1</td><td><b>Valor líquido contábil</b> = valor das parcelas em aberto na adesão; <b>juros a apropriar</b> = atualização Selic acumulada (saldo líquido × (fator do mês − 1)).</td></tr><tr><td>R2</td><td><b>Saldo líquido por natureza</b> = consolidado na adesão × (saldo líquido ÷ consolidado): cada parcela amortiza todas as naturezas proporcionalmente.</td></tr><tr><td>R3</td><td><b>Curto prazo</b> = próximas até 12 parcelas; <b>longo prazo</b> = demais. Juros a apropriar rateados na mesma proporção.</td></tr><tr><td>R4</td><td>Pedido de parcelamento da SEFAZ sem pagamentos informados: parcelas com vencimento até a data da consulta são presumidas pagas — confirmar no extrato/DARE.</td></tr></tbody></table><p class="muted small" style="margin-top:10px">Fórmulas: Saldo devedor = Saldo da dívida (consolidação) + Juros incidentes acumulados. Curto prazo = próximas até 12 parcelas × valor da parcela. Longo prazo = Saldo devedor − Curto prazo.
+<div class="box"><h2>Objetivo</h2><p>Garantir todo mês que os saldos dos <b>parcelamentos estaduais</b> (dívida ativa na PGE e parcelamentos de ICMS na SEFAZ) registrados na contabilidade — valor líquido por natureza, juros Selic a apropriar, curto e longo prazo — sejam iguais aos documentos atualizados de cada parcelamento.</p><p class="muted small">Quando executar: todo mês, no fechamento contábil. Os documentos são lidos neste navegador e nada é enviado para a internet.</p></div><div class="box"><h2>Arquivos necessários (todo mês)</h2><table><thead><tr><th>Arquivo</th><th>De onde vem</th><th>O que deve conter</th></tr></thead><tbody><tr><td><b>Extrato detalhado da dívida ativa</b> e <b>termo de aceite</b> (PDF)</td><td>PGE-SP (portal da dívida ativa)</td><td>Valor consolidado por natureza (imposto, multa, juros, honorários), parcelas e pagamentos.</td></tr><tr><td><b>Pedido de parcelamento de ICMS</b> (PDF)</td><td>SEFAZ-SP (PEP)</td><td>Valores do parcelamento e cronograma de parcelas.</td></tr><tr><td><b>DARE da parcela do mês</b> (PDF)</td><td>PGE-SP / SEFAZ-SP</td><td>Nº do parcelamento, nº da parcela, vencimento e valor total: dá baixa na parcela do cronograma já carregado. DARF/RFB/PGFN são federais e não entram aqui.</td></tr><tr><td><b>Balancete / razão do mês</b></td><td>Contabilidade</td><td>Saldos das contas de parcelamentos estaduais (curto e longo prazo) e de juros a apropriar.</td></tr></tbody></table></div><div class="box"><h2>Passo a passo</h2><ol class="steps"><li><b>Baixar</b> os documentos atualizados de cada parcelamento.</li><li>Na etapa <b>2 · Conferência</b>, clicar em <b>Carregar PDF(s)</b> e selecionar todos os documentos.</li><li>Escolher a <b>data-base</b> = último dia do mês.</li><li>Conferir o <b>resumo consolidado</b> e a <b>composição do endividamento por natureza</b> (imposto, multa, juros, honorários).</li><li>Conferir a <b>movimentação do mês</b>; diferença indica parcela em análise ou ajuste de cronograma.</li><li>Comparar com o <b>balancete</b> e lançar os juros Selic do período e a reclassificação de longo para curto prazo.</li><li>Gerar o <b>relatório (PDF)</b>, <b>exportar os dados (JSON)</b> e arquivar junto ao fechamento. Marcar o checklist abaixo.</li></ol></div><div class="box"><h2>Regras da conferência</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody><tr><td>R1</td><td><b>Valor líquido contábil</b> = valor das parcelas em aberto na adesão; <b>juros a apropriar</b> = atualização Selic acumulada (saldo líquido × (fator do mês − 1)).</td></tr><tr><td>R2</td><td><b>Saldo líquido por natureza</b> = consolidado na adesão × (saldo líquido ÷ consolidado): cada parcela amortiza todas as naturezas proporcionalmente.</td></tr><tr><td>R3</td><td><b>Curto prazo</b> = próximas até 12 parcelas; <b>longo prazo</b> = demais. Juros a apropriar rateados na mesma proporção.</td></tr><tr><td>R4</td><td>Pedido de parcelamento da SEFAZ sem pagamentos informados: parcelas com vencimento até a data da consulta são presumidas pagas — confirmar no extrato/DARE.</td></tr></tbody></table><p class="muted small" style="margin-top:10px">Fórmulas: Saldo devedor = Saldo da dívida (consolidação) + Juros incidentes acumulados. Curto prazo = próximas até 12 parcelas × valor da parcela. Longo prazo = Saldo devedor − Curto prazo.
   % pago = Amortizações / Dívida consolidada. % a pagar = Saldo da dívida (líquido) / Dívida consolidada (soma 100% com % pago).
   Juros do período = exato quando informado o extrato anterior (Δ juros incidentes); caso contrário, estimativa proporcional ao tempo decorrido desde a consolidação.</p></div><div class="box"><h2>Checklist do fechamento</h2><ul class="cl"><li><label><input type="checkbox"> <span>Documentos de todos os parcelamentos carregados</span></label></li><li><label><input type="checkbox"> <span>Data-base = último dia do mês</span></label></li><li><label><input type="checkbox"> <span>Composição por natureza conferida</span></label></li><li><label><input type="checkbox"> <span>Movimentação do mês sem diferença (ou justificada)</span></label></li><li><label><input type="checkbox"> <span>Saldos CP/LP e juros a apropriar conferidos com o balancete</span></label></li><li><label><input type="checkbox"> <span>Juros Selic do período lançados</span></label></li><li><label><input type="checkbox"> <span>Relatório PDF gerado e dados exportados (JSON)</span></label></li></ul><button class="ghost" id="btnLimparChecklist" type="button">Limpar checklist (novo mês)</button></div>
 </section>
@@ -356,7 +356,45 @@ function parseExtrato(raw){
   if (/EXTRATO DETALHADO/.test(flat) && /PARCELAS EMITIDAS/.test(flat)) return parsePGE(flat);
   if (/TERMO DE ACEITE DO PARCELAMENTO/i.test(flat)) return parseTermo(flat);
   if (/Pedido de Parcelamento de Débitos Fiscais/i.test(flat) && /Acréscimo Financeiro/i.test(flat)) return parseSefaz(flat);
+  if (/Documento de Arrecadação de Receitas Estaduais/i.test(flat) && /DARE/.test(flat)) return parseDare(flat);
+  if (/Receitas Federais|Receita Federal|\bDARF\b|PGFN|Procuradoria-Geral da Fazenda Nacional/i.test(flat)) return { federal: true };
   return {};
+}
+
+// DARE-SP da parcela do mês (PGE ou SEFAZ): número do parcelamento, nº da parcela, vencimento e valor total.
+// Dá baixa na parcela do cronograma já carregado (extrato da PGE ou pedido da SEFAZ).
+function parseDare(flat){
+  const res = { estadual: true, tipoDoc: 'dare' };
+  let m = flat.match(/Número do DARE (\d{12,})/); if (m) res.numeroDare = m[1];
+  m = flat.match(/Data de Vencimento (\d{2}\/\d{2}\/\d{4})/); if (m) res.vencimento = m[1];
+  m = flat.match(/08 - Valor Total R\$ ([\d.,]+)/) || flat.match(/Valor Total R\$ ([\d.,]+)/); if (m) res.valorTotal = toNum(m[1]);
+  m = flat.match(/Emissão: (\d{2}\/\d{2}\/\d{4})/); if (m) res.emissao = m[1];
+  m = flat.match(/Nr\.? ?Parcela: (\d+)/i) || flat.match(/LIQUIDA[CÇ][AÃ]O DA PARCELA (\d+)/i); if (m) res.parcela = parseInt(m[1], 10);
+  m = flat.match(/Número do parcelamento: (\d{6,10}-\d)/i) || flat.match(/(\d{7,10}) 08 - Nº Parcelamento/); if (m) res.parcelamento = m[1];
+  m = flat.match(/Código de Receita – Descrição (\d{3}-\d) (.+?) 02 - /); if (m) res.receita = m[1] + ' ' + m[2].trim();
+  return res;
+}
+// número do parcelamento só com dígitos e sem zeros à esquerda (o DARE traz 009467384; o cartão, 00946738-4)
+const chaveParc = v => String(v || '').replace(/\D/g, '').replace(/^0+/, '');
+// Baixa da parcela pelo DARE: parcela paga no vencimento do DARE pelo valor total (parcela × fator do mês)
+function registrarDare(c, d){
+  const rows = c.parcelasTodas || [], r = rows.find(x => x.n === d.parcela);
+  if (!r) throw new Error('a parcela ' + d.parcela + ' não está no cronograma do parcelamento ' + c.parcelamento + ': carregue o extrato/pedido atualizado');
+  const jaPaga = r.situacao === 'Paga' && !(c.pagamentos || []).some(p => p.presumido && p.data === r.venc) && !r.dare;
+  if (jaPaga) return { jaPaga: true };
+  r.situacao = 'Paga'; r.pgto = d.vencimento; r.am = r.orig; r.dare = d.numeroDare || '';
+  const pags = (c.pagamentos || []).filter(p => p.n !== d.parcela && !(p.presumido && p.data === r.venc));
+  pags.push({ n: d.parcela, data: d.vencimento, valor: d.valorTotal, amort: r.orig, juros: r2(d.valorTotal - r.orig), multa: 0, dare: d.numeroDare || '' });
+  c.pagamentos = pags.sort((a, b) => parseBRDate(a.data) - parseBRDate(b.data));
+  const pend = rows.filter(x => x.situacao !== 'Paga').sort((a, b) => a.n - b.n);
+  c.parcelasPagas = rows.length - pend.length; c.qtdRestante = pend.length;
+  const sd = r2(pend.reduce((a, x) => a + x.orig, 0));
+  c.saldoDivida = fmtBRL(sd); c.amortizacoes = fmtBRL(r2(toNum(c.dividaConsolidada) - sd));
+  c.parcelasFuturas = pend.map(x => ({ vencimento: x.venc, saldoAtualizado: x.orig, situacao: 'A vencer' }));
+  c.valorParcela = pend.length ? fmtBRL(pend[0].orig) : '';
+  if (parseBRDate(d.vencimento) > parseBRDate(c.dataExtrato)) c.dataExtrato = d.vencimento;   // posição passa a ir até a parcela do DARE
+  c.dares = (c.dares || []).filter(x => x.parcela !== d.parcela).concat([{ parcela: d.parcela, numero: d.numeroDare || '', vencimento: d.vencimento, valor: d.valorTotal, emissao: d.emissao || '' }]);
+  return { ok: true };
 }
 
 function parsePGE(flat){
@@ -1096,7 +1134,7 @@ const EXTRACT_KEYS = ['dataConsolidacao','dataExtrato','dividaConsolidada','amor
   'totalParcelas','parcelasPagas','qtdRestante','valorParcela','parcelasFuturas','parcelasTodas','pagamentos','parcelasEmAnalise'];
 
 // Campos próprios dos estaduais (composição, fatores, etc.) — também zerados ao recarregar o extrato
-const EXTRA_KEYS = ['composicao','fatores','debitosSefaz','conferenciaResumo','pagamentoPresumido','estadual','tipoDoc','orgao','situacaoParcelamento'];
+const EXTRA_KEYS = ['composicao','fatores','debitosSefaz','conferenciaResumo','pagamentoPresumido','estadual','tipoDoc','orgao','situacaoParcelamento','dares'];
 const TERMO_KEYS = ['termoDeferido','solicitante','inscricaoEstadual','cdas'];
 
 function applyParsedToCard(c, parsed){
@@ -1162,6 +1200,17 @@ async function loadPdfIntoCard(cardId, file, msgEl){
   try {
     const text = await pdfToText(file);
     const parsed = parseExtrato(text);
+    if (parsed.federal) throw new Error('é um documento de parcelamento federal (RFB/PGFN): carregue no painel de Parcelamentos federais');
+    if (parsed.tipoDoc === 'dare'){
+      if (!parsed.parcelamento || !parsed.parcela || isNaN(parsed.valorTotal)) throw new Error('DARE sem número do parcelamento, nº da parcela ou valor total');
+      const alvo = (cardId ? cards.find(x => x.id === cardId) : null) || cards.find(x => chaveParc(x.parcelamento) === chaveParc(parsed.parcelamento));
+      if (!alvo) throw new Error('o parcelamento ' + parsed.parcelamento + ' não está no controle estadual: carregue antes o extrato da PGE ou o pedido da SEFAZ dele');
+      const rr = registrarDare(alvo, parsed);
+      render();
+      const el = document.getElementById('msg-' + alvo.id);
+      if (el){ el.className = 'parse-msg'; el.textContent = rr.jaPaga ? `A parcela ${parsed.parcela} já estava paga no extrato; DARE "${file.name}" não alterou nada.` : `DARE "${file.name}": parcela ${parsed.parcela} baixada em ${parsed.vencimento} por R$ ${fmtBRL(parsed.valorTotal)}. Confira o pagamento no banco/razão.`; }
+      return { ok: true };
+    }
     const reconhecido = parsed.tipoDoc === 'termo' ? !!parsed.parcelamento : parsed.dividaConsolidada !== undefined;
     if (!reconhecido) {
       throw new Error('formato não reconhecido (esperado: extrato detalhado ou termo de aceite da PGE-SP, ou pedido de parcelamento de ICMS da SEFAZ-SP)');
