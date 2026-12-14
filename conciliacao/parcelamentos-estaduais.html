@@ -1273,6 +1273,12 @@ async function handleGlobalPdfUpload(ev){
   } finally { window.alert = _alert; }
   if (!globalMsg) return;
   const fed = federais.length ? ` ${federais.length} PDF(s) federal(is) (RFB/PGFN) ficaram de fora: use o painel de Parcelamentos federais.` : '';
+  const faltam = [...new Set(erros.map(e => (e.match(/o parcelamento (\S+) não está no controle/) || [])[1]).filter(Boolean))];
+  if (faltam.length){
+    globalMsg.className = 'pdf-msg parse-msg err';
+    globalMsg.textContent = `${okCount} PDF(s) lido(s).${fed} ${faltam.length} parcelamento(s) estadual(is) ainda não estão no controle (${faltam.join(', ')}): o DARE só dá baixa na parcela, quem cria o parcelamento é o extrato detalhado da PGE ou o pedido da SEFAZ. Carregue esses documentos (junto com os DAREs ou antes deles).` + (erros.some(e => !/não está no controle/.test(e)) ? ` Outros erros: ${erros.find(e => !/não está no controle/.test(e))}` : '');
+    return;
+  }
   const base = `${okCount} PDF(s) lido(s)${nDare ? `, ${nDare} DARE(s) com baixa de parcela` : ''}.${fed}`;
   if (erros.length) {
     globalMsg.className = 'pdf-msg parse-msg err';
