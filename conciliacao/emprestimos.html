@@ -177,6 +177,7 @@ tr.pago td{color:var(--aud-gray-500)}tr.mes td{background:#fbf3e8}
 <div class="toolbar">
   <button class="primary so-processo" onclick="document.getElementById('inArq').click()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4zM9.5 1.5V4H12M6 7.5h4M6 10h4"/></svg>Carregar cronogramas e circularizações</button>
   <button class="so-processo" onclick="abrirEtapa('detalhe');novaBullet()">+ Operação de pagamento único</button>
+  <button class="so-processo" onclick="abrirEtapa('conferencia');novoItem()">+ Item a tratar</button>
   <button onclick="exportJSON()">Exportar dados (JSON)</button>
   <button class="so-processo" onclick="document.getElementById('inJson').click()">Importar dados (JSON)</button>
   <button onclick="exportExcel()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5"/></svg>Exportar conciliação (Excel)</button>
@@ -213,9 +214,12 @@ tr.pago td{color:var(--aud-gray-500)}tr.mes td{background:#fbf3e8}
   <div id="circSolta"></div>
 </div>
 <div class="summary"><h2>Contas contábeis <span id="balChip" class="tag"></span></h2>
-  <div style="overflow-x:auto"><table><thead><tr><th>Conta</th><th class="left">Descrição</th><th>Esperado pelos contratos</th><th>Contábil (balancete)</th><th>Diferença</th><th>Situação</th></tr></thead><tbody id="ccBody"></tbody><tfoot id="ccFoot"></tfoot></table></div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Conta</th><th class="left">Descrição</th><th>Esperado pelos contratos</th><th>Contábil (balancete)</th><th>Itens a tratar</th><th>Diferença</th><th>Situação</th></tr></thead><tbody id="ccBody"></tbody><tfoot id="ccFoot"></tfoot></table></div>
   <div id="movMes" class="muted small" style="margin-top:8px"></div>
 </div>
+<div class="summary"><h2>Itens a tratar (fora da conciliação)</h2>
+  <p class="muted small">Lançamento que está na conta mas não pertence a nenhum contrato e ainda vai ser tratado. Fica fora do cálculo dos ajustes e aparece aqui até ser resolvido.</p>
+  <div id="itemForm"></div><div id="itensBox" style="overflow-x:auto"></div></div>
 <div class="summary"><h2>Lançamentos de ajuste sugeridos</h2><div id="lancBox"></div></div>
 </section>
 
@@ -255,8 +259,10 @@ function dataCel(v){
 }
 function msg(t, erro){ const m = document.getElementById('msg'); m.textContent = t; m.style.color = erro ? 'var(--aud-danger-text)' : 'var(--aud-success)'; }
 
+function itensDe(k, base){ return (st.itens || []).filter(i => i.conta === k && (!base || i.data <= base)); }
+function somaItens(k, base){ return r2(itensDe(k, base).reduce((x, i) => x + (i.nat === 'D' ? i.valor : -i.valor), 0)); }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
-function load(){ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.contratos){ st = s; st.cfg = Object.assign({ cp: '2.1.02.1001', jcp: '2.1.02.1002', lp: '2.2.02.1001', jlp: '2.2.02.1002', desp: '3.3.02.2001' }, s.cfg || {}); st.circ = s.circ || []; } } catch(e){} }
+function load(){ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.contratos){ st = s; st.cfg = Object.assign({ cp: '2.1.02.1001', jcp: '2.1.02.1002', lp: '2.2.02.1001', jlp: '2.2.02.1002', desp: '3.3.02.2001' }, s.cfg || {}); st.circ = s.circ || []; st.itens = s.itens || []; } } catch(e){} }
 
 // ---------- leitura de cronogramas em Excel ----------
 // uma aba por contrato: acha a linha de cabeçalho com "venc" e as colunas de parcela, valor, principal e juros
@@ -451,7 +457,7 @@ function render(){
   const ctB = document.getElementById('ctBody'), ctF = document.getElementById('ctFoot');
   if (!competencia || !st.contratos.length){
     ctB.innerHTML = `<tr><td colspan="10" class="left muted">${st.contratos.length ? 'Escolha a data-base.' : 'Nenhum contrato: carregue os cronogramas na etapa 1 · Processo mensal.'}</td></tr>`;
-    ctF.innerHTML = ''; ['ccBody', 'ccFoot', 'lancBox', 'circSolta', 'movMes'].forEach(i => document.getElementById(i).innerHTML = ''); publicar(null); save(); return;
+    ctF.innerHTML = ''; ['ccBody', 'ccFoot', 'lancBox', 'circSolta', 'movMes'].forEach(i => document.getElementById(i).innerHTML = ''); renderItens(competencia); publicar(null); save(); return;
   }
   const base = competencia; document.getElementById('baseChip').textContent = 'posição em ' + isoToBr(base);
   const T = { princ: 0, juros: 0, valor: 0, cp: 0, lp: 0, mes: 0, circ: 0, jc: 0 };
@@ -469,14 +475,15 @@ function render(){
   const E = contasEsperadas(base);
   const linhas = [[C.cp, 'Empréstimos CP (parcelas com juros)', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP (parcelas com juros)', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]];
   document.getElementById('balChip').textContent = bal ? 'balancete de ' + base.slice(5, 7) + '/' + base.slice(0, 4) + ' do Book' : 'sem balancete do mês no Book';
-  const dif = {}; let te = 0, tc = 0;
+  const dif = {}; let te = 0, tc = 0, ti = 0;
   document.getElementById('ccBody').innerHTML = linhas.map(([k, n, esp]) => {
-    const b = sfConta(k), ct = b ? r2(b.sf) : NaN, df = r2(esp - ct); dif[k] = df; te += esp; tc += ct;
-    return `<tr><td>${esc(k)}</td><td class="left">${n}</td><td>${fmt(esp)}</td><td>${fmt(ct)}</td><td>${isNaN(ct) ? '—' : fmt(df)}</td><td class="${isNaN(ct) ? '' : Math.abs(df) < 0.5 ? 'st-ok' : 'st-dif'}">${isNaN(ct) ? 'sem saldo' : Math.abs(df) < 0.5 ? 'OK' : 'Diferença'}</td></tr>`;
+    const b = sfConta(k), ct = b ? r2(b.sf) : NaN, it = somaItens(k, base), df = r2(esp - (ct - it)); dif[k] = df; te += esp; tc += ct; ti += it;
+    return `<tr><td>${esc(k)}</td><td class="left">${n}</td><td>${fmt(esp)}</td><td>${fmt(ct)}</td><td>${it ? fmt(it) : '—'}</td><td>${isNaN(ct) ? '—' : fmt(df)}</td><td class="${isNaN(ct) ? '' : Math.abs(df) < 0.5 ? 'st-ok' : 'st-dif'}">${isNaN(ct) ? 'sem saldo' : Math.abs(df) < 0.5 ? 'OK' : 'Diferença'}</td></tr>`;
   }).join('');
-  document.getElementById('ccFoot').innerHTML = `<tr><td>Líquido</td><td class="left">passivo de empréstimos</td><td>${fmt(te)}</td><td>${fmt(tc)}</td><td>${isNaN(tc) ? '—' : fmt(te - tc)}</td><td></td></tr>`;
+  document.getElementById('ccFoot').innerHTML = `<tr><td>Líquido</td><td class="left">passivo de empréstimos</td><td>${fmt(te)}</td><td>${fmt(tc)}</td><td>${ti ? fmt(ti) : '—'}</td><td>${isNaN(tc) ? '—' : fmt(r2(te - (tc - ti)))}</td><td></td></tr>`;
+  renderItens(base);
   const bcp = sfConta(C.cp);
-  document.getElementById('movMes').innerHTML = 'Valores com sinal do balancete: devedor positivo, credor negativo. ' +
+  document.getElementById('movMes').innerHTML = 'Valores com sinal do balancete: devedor positivo, credor negativo. Diferença = esperado − (contábil − itens a tratar). ' +
     `Parcelas vencidas no mês pelos contratos: <b>${fmt(E.mesV)}</b> (juros ${fmt(E.mesJ)})` + (bcp ? ` · débitos do mês em ${esc(C.cp)}: <b>${fmt(bcp.d)}</b>` + (Math.abs(r2(bcp.d) - r2(E.mesV)) >= 0.5 ? ' <span class="dif-bad">não batem: parcela paga fora do cronograma ou não baixada</span>' : ' <span class="dif-ok">batem</span>') : '');
 
   // lançamentos
@@ -508,6 +515,25 @@ function renderContratos(){
     <div class="paste-actions"><span class="muted small">${esc(c.arquivo || '')}</span><button class="danger" onclick="excluir('${c.id}')">Excluir contrato</button></div></div></div>`;
   }).join('') || '<p class="muted">Nenhum contrato ainda.</p>';
 }
+function renderItens(base){
+  const L = (st.itens || []).slice().sort((a, b) => a.data < b.data ? -1 : 1);
+  document.getElementById('itensBox').innerHTML = L.length ? `<table><thead><tr><th>Conta</th><th>Data</th><th>Valor</th><th>D/C</th><th class="left">Histórico</th><th class="left">Tratativa</th><th></th></tr></thead><tbody>${L.map(i => `<tr${base && i.data > base ? ' class="muted"' : ''}><td>${esc(i.conta)}</td><td>${isoToBr(i.data)}</td><td>${fmt(i.valor)}</td><td>${i.nat}</td><td class="left">${esc(i.hist)}</td><td class="left"><input type="text" value="${esc(i.obs || '')}" placeholder="o que fazer / status" onchange="editarItem('${i.id}',this.value)"></td><td><button class="ghost" onclick="tirarItem('${i.id}')">Tratado</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted small">Nenhum item a tratar.</p>';
+}
+function novoItem(){
+  document.getElementById('itemForm').innerHTML = `<div class="grid">
+    <div><label>Conta</label><input type="text" id="i_conta" value="${esc(st.cfg.cp)}"></div><div><label>Data do lançamento</label><input type="date" id="i_data"></div>
+    <div><label>Valor</label><input type="text" id="i_valor"></div><div><label>Natureza na conta</label><select id="i_nat"><option value="C">Crédito</option><option value="D">Débito</option></select></div>
+    <div><label>Histórico</label><input type="text" id="i_hist"></div><div><label>Tratativa</label><input type="text" id="i_obs"></div></div>
+    <div class="paste-actions"><button class="primary" onclick="salvarItem()">Incluir</button><button class="ghost" onclick="document.getElementById('itemForm').innerHTML=''">Cancelar</button></div>`;
+}
+function salvarItem(){
+  const g = id => document.getElementById(id).value, v = num(g('i_valor'));
+  if (!g('i_conta').trim() || !g('i_data') || isNaN(v) || v <= 0){ alert('Preencha conta, data e valor.'); return; }
+  (st.itens = st.itens || []).push({ id: 'i' + Date.now(), conta: g('i_conta').trim(), data: g('i_data'), valor: r2(v), nat: g('i_nat'), hist: g('i_hist').trim().toUpperCase(), obs: g('i_obs').trim() });
+  document.getElementById('itemForm').innerHTML = ''; save(); render();
+}
+function editarItem(id, v){ const i = st.itens.find(x => x.id === id); if (i){ i.obs = v.trim(); save(); } }
+function tirarItem(id){ if (!confirm('Item tratado? Ele sai da lista e volta a contar na conciliação.')) return; st.itens = st.itens.filter(x => x.id !== id); save(); render(); }
 function novaBullet(){
   document.getElementById('bulletBox').innerHTML = `<div class="box"><h2>Operação de pagamento único</h2><p class="muted small">Para operação liquidada de uma vez no vencimento (ex.: termo caixa). O valor no vencimento vai para a conta de empréstimos e a diferença para juros a apropriar.</p><div class="grid">
     <div><label>Nome</label><input type="text" id="b_nome" placeholder="TERMO CAIXA XP"></div><div><label>Banco / credor</label><input type="text" id="b_cred"></div><div><label>Nº do contrato</label><input type="text" id="b_num"></div>
@@ -542,7 +568,8 @@ function publicar(E){
   Object.keys(sup).forEach(k => { if (sup[k].fonte === 'Empréstimos') delete sup[k]; });
   if (E && competencia && st.contratos.length){
     const C = st.cfg, det = st.contratos.length + ' contrato(s) pelo cronograma';
-    sup[C.cp] = { fonte: 'Empréstimos', saldo: -r2(E.cpV), data: competencia, detalhe: det + ' · parcelas a vencer em até 12 meses' };
+    const it = somaItens(C.cp, competencia);
+    sup[C.cp] = { fonte: 'Empréstimos', saldo: -r2(E.cpV), data: competencia, detalhe: det + ' · parcelas a vencer em até 12 meses' + (it ? ' · item a tratar na conta: ' + fmt(it) : '') };
     sup[C.jcp] = { fonte: 'Empréstimos', saldo: r2(E.cpJ), data: competencia, detalhe: det + ' · juros das parcelas de curto prazo' };
     sup[C.lp] = { fonte: 'Empréstimos', saldo: -r2(E.lpV), data: competencia, detalhe: det + ' · parcelas a vencer depois de 12 meses' };
     sup[C.jlp] = { fonte: 'Empréstimos', saldo: r2(E.lpJ), data: competencia, detalhe: det + ' · juros das parcelas de longo prazo' };
@@ -553,7 +580,7 @@ function publicar(E){
 // ---------- exportações ----------
 function baixar(nome, blob){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 function exportJSON(){ baixar('emprestimos-audicon.json', new Blob([JSON.stringify(st, null, 2)], { type: 'application/json' })); }
-async function importJSON(f){ if (!f) return; try { const s = JSON.parse(await f.text()); if (!s.contratos) throw 0; st = s; st.circ = s.circ || []; save(); render(); msg('Dados importados.'); } catch(e){ msg('Arquivo JSON inválido.', true); } }
+async function importJSON(f){ if (!f) return; try { const s = JSON.parse(await f.text()); if (!s.contratos) throw 0; st = s; st.circ = s.circ || []; st.itens = s.itens || []; save(); render(); msg('Dados importados.'); } catch(e){ msg('Arquivo JSON inválido.', true); } }
 function exportExcel(){
   if (!competencia){ alert('Escolha a data-base.'); return; }
   const base = competencia, wb = XLSX.utils.book_new(), C = st.cfg;
@@ -561,7 +588,10 @@ function exportExcel(){
   st.contratos.forEach(c => { const p = posicao(c, base), ci = circDe(c, base); a1.push([c.nome, c.credor, c.numero, p.n, p.princ, p.juros, p.valor, p.cpV, p.lpV, p.mesV, ci ? ci.saldo : '', ci ? r2(ci.saldo - p.princ) : '']); });
   const E = contasEsperadas(base), dif = {};
   a1.push([], ['Conta', 'Descrição', 'Esperado', 'Contábil', 'Diferença']);
-  [[C.cp, 'Empréstimos CP', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]].forEach(([k, n, e]) => { const b = sfConta(k), ct = b ? r2(b.sf) : ''; dif[k] = b ? r2(e - ct) : NaN; a1.push([k, n, r2(e), ct, b ? dif[k] : '']); });
+  a1[a1.length - 1] = ['Conta', 'Descrição', 'Esperado', 'Contábil', 'Itens a tratar', 'Diferença'];
+  [[C.cp, 'Empréstimos CP', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]].forEach(([k, n, e]) => { const b = sfConta(k), ct = b ? r2(b.sf) : '', it = somaItens(k, base); dif[k] = b ? r2(e - (ct - it)) : NaN; a1.push([k, n, r2(e), ct, it, b ? dif[k] : '']); });
+  const IT = (st.itens || []).filter(i => i.data <= base);
+  if (IT.length){ a1.push([], ['Itens a tratar (fora da conciliação)'], ['Conta', 'Data', 'Valor', 'D/C', 'Histórico', 'Tratativa']); IT.forEach(i => a1.push([i.conta, isoToBr(i.data), i.valor, i.nat, i.hist, i.obs || ''])); }
   if (bal && !Object.values(dif).some(isNaN)){ a1.push([], ['Débito', 'Crédito', 'Valor', 'Histórico']); const LL = sugerirLancamentos(dif, base); if (LL.aviso) a1.push([LL.aviso]); LL.forEach(l => a1.push([l.deb, l.cred, l.v, l.h])); }
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a1), 'Conciliacao');
   st.contratos.forEach(c => { const rows = [['Parcela', 'Vencimento', 'Valor', 'Principal', 'Juros']].concat((c.parcelas || []).map(q => [q.n, isoToBr(q.venc), q.valor, q.princ, q.juros])); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), c.nome.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31)); });
