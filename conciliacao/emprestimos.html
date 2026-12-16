@@ -150,6 +150,7 @@ footer{display:none}
 <script src="hub-db.js?v=7"></script>
 <script src="recolher.js?v=3"></script>
 <script src="mes-hub.js?v=3" data-dados="audicon-emprestimos-v1"></script>
+<script src="lanc-protheus.js?v=1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}
 td.st-ok{color:var(--aud-success);font-weight:700}td.st-dif{color:var(--aud-danger-text);font-weight:700}
 .sched{max-height:340px;overflow:auto;margin-top:10px}.sched table{font-size:.8rem}
@@ -239,7 +240,7 @@ tr.pago td{color:var(--aud-gray-500)}tr.mes td{background:#fbf3e8}
 <script>
 const KEY = 'audicon-emprestimos-v1', BASE_KEY = 'audicon-emprestimos-base';
 let st = { contratos: [], circ: [], cfg: { cp: '2.1.02.1001', jcp: '2.1.02.1002', lp: '2.2.02.1001', jlp: '2.2.02.1002', desp: '3.3.02.2001' } };
-let competencia = '', bal = null;
+let competencia = '', bal = null, LANC_EMP = [];
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
 
 // ---------- utilitários ----------
@@ -488,10 +489,11 @@ function render(){
 
   // lançamentos
   const lb = document.getElementById('lancBox');
+  LANC_EMP = [];
   if (!bal || Object.keys(dif).some(k => isNaN(dif[k]))) lb.innerHTML = '<p class="muted">Importe o balancete do mês no Book de conciliação para calcular os ajustes.</p>';
   else {
-    const L = sugerirLancamentos(dif, base);
-    lb.innerHTML = (L.aviso ? `<p class="note">${esc(L.aviso)}</p>` : '') + (L.length ? `<table class="lanc"><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody>${L.map(l => `<tr><td class="left">${esc(l.deb)}</td><td class="left">${esc(l.cred)}</td><td>${fmt(l.v)}</td><td class="left">${esc(l.h)}</td></tr>`).join('')}</tbody></table><p class="muted small">Calculados pelas diferenças das quatro contas. Depois de lançar, reimporte o balancete no Book.</p>` : (L.aviso ? '' : '<p class="note exact">As quatro contas batem com os contratos: nenhum ajuste.</p>'));
+    const L = sugerirLancamentos(dif, base); LANC_EMP = L;
+    lb.innerHTML = (L.aviso ? `<p class="note">${esc(L.aviso)}</p>` : '') + (L.length ? `<table class="lanc"><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody>${L.map(l => `<tr><td class="left">${esc(l.deb)}</td><td class="left">${esc(l.cred)}</td><td>${fmt(l.v)}</td><td class="left">${esc(l.h)}</td></tr>`).join('')}</tbody></table><p class="muted small">Calculados pelas diferenças das quatro contas. Depois de lançar, reimporte o balancete no Book.</p><div class="paste-actions"><button class="primary" onclick="baixarCsvProtheus()">Baixar CSV de importação (Protheus)</button><button onclick="baixarXlsxLanc()">Baixar Excel</button></div>` : (L.aviso ? '' : '<p class="note exact">As quatro contas batem com os contratos: nenhum ajuste.</p>'));
   }
   publicar(E);
   save();
@@ -575,6 +577,21 @@ function publicar(E){
     sup[C.jlp] = { fonte: 'Empréstimos', saldo: r2(E.lpJ), data: competencia, detalhe: det + ' · juros das parcelas de longo prazo' };
   }
   try { localStorage.setItem('aud-hub-suportes', JSON.stringify(sup)); } catch(x){}
+}
+
+// ---------- lançamentos para o Protheus (mesmo layout do PIS/COFINS: lanc-protheus.js) ----------
+function baixarCsvProtheus(){
+  if (!LANC_EMP.length || !competencia){ msg('Não há lançamentos a fazer.', true); return; }
+  const r = LancProtheus.csv(LANC_EMP.map(l => ({ deb: l.deb, cred: l.cred, valor: l.v, hist: l.h })), { data: competencia, arquivo: 'lancamentos-emprestimos-' + competencia.slice(0, 7) + '.csv' });
+  msg(r.linhas + ' lançamento(s) no CSV.' + (r.fora ? ' ' + r.fora + ' sem as duas contas ficaram fora (conta a definir).' : ''), !!r.fora);
+}
+function baixarXlsxLanc(){
+  if (!LANC_EMP.length || !competencia){ msg('Não há lançamentos a fazer.', true); return; }
+  const desc = k => (bal && bal.contas && bal.contas[k] && bal.contas[k].desc) || '';
+  const rows = [['Data', 'Conta débito', 'Descrição débito', 'Conta crédito', 'Descrição crédito', 'Valor', 'Histórico']];
+  LANC_EMP.forEach(l => rows.push([isoToBr(competencia), l.deb, desc(l.deb), l.cred, desc(l.cred), l.v, l.h.toUpperCase()]));
+  const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 11 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 70 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lançamentos'); XLSX.writeFile(wb, 'lancamentos-emprestimos-' + competencia.slice(0, 7) + '.xlsx');
 }
 
 // ---------- exportações ----------
