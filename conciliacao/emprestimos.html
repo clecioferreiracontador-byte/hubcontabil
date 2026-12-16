@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<script src="../empresa.js?v=7"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Empréstimos e Financiamentos Audicon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tema Audicon (mesmo padrão da Conferência de Faturamento): azul #122A4F, dourado #CD9A56, Red Hat Display */
+:root{
+  --aud-primary:#122A4F; --aud-primary-dark:#0C182B; --aud-secondary:#CD9A56; --aud-secondary-hover:#B5833F;
+  --aud-text:#231F20; --aud-white:#FFFFFF; --aud-gray-100:#F1F1F1; --aud-gray-500:#69727D; --aud-gray-700:#33373D;
+  --aud-gold-soft:rgba(205,154,86,.55);
+  --aud-success:#04751A; --aud-warning:#F5AD00; --aud-info:#46CECD; --aud-danger:#FF0016; --aud-danger-text:#B0000F;
+  --aud-radius:.5rem;
+  --font:"Red Hat Display","Segoe UI",Calibri,Arial,sans-serif;
+  /* nomes usados pelo código dos painéis */
+  --page-bg:var(--aud-gray-100); --panel:#fff; --panel-2:#F7F8FA; --border:#e1e4e8;
+  --text:var(--aud-text); --muted:var(--aud-gray-500); --accent:var(--aud-primary); --accent-2:var(--aud-secondary);
+  --good:var(--aud-success); --warn:#8A5A00; --bad:var(--aud-danger-text); --bad-border:#f5b5bb;
+  --btn-bg:#fff; --textarea-bg:#fff; --textarea-border:#c5cbd3;
+  --results-bg:#F7F8FA; --results-border:#e1e4e8; --item-bg:#fff; --item-border:#e1e4e8; --badge-bg:var(--aud-gray-100);
+  --radius:var(--aud-radius);
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--aud-gray-100);color:var(--aud-text);font-family:var(--font);font-weight:400;line-height:1.5}
+h1,h2,h3,h4{font-weight:600;color:var(--aud-primary);margin:0}
+.wrap{width:100%;margin:0 auto;padding:0 16px}
+@media (min-width:576px){.wrap{max-width:540px}}
+@media (min-width:768px){.wrap{max-width:720px}}
+@media (min-width:992px){.wrap{max-width:960px}}
+@media (min-width:1200px){.wrap{max-width:1140px}}
+@media (min-width:1400px){.wrap{max-width:1320px}}
+/* cabeçalho */
+header.top{background:var(--aud-primary);color:var(--aud-white);padding:10px 0 9px;border-bottom:3px solid var(--aud-secondary)}
+header.top .eyebrow{color:var(--aud-secondary);font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:1px}
+header.top h1{color:var(--aud-white);font-size:clamp(1.05rem,.95rem + .45vw,1.3rem);line-height:1.25}
+header.top p{margin:2px 0 0;font-size:.78rem;color:#dbe3ef}
+/* menu de etapas (hambúrguer abaixo de 992px) */
+nav.tabs{background:var(--aud-primary-dark);position:sticky;top:0;z-index:10;box-shadow:0 2px 6px rgba(5,11,20,.25)}
+nav.tabs .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+nav.tabs .brand{color:var(--aud-white);font-weight:600;font-size:.875rem;padding:12px 0}
+nav.tabs .toggler{display:inline-flex;border:1px solid var(--aud-gold-soft);background:transparent;color:var(--aud-white);border-radius:var(--aud-radius);padding:6px 10px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+nav.tabs .menu{display:none;width:100%;flex-direction:column;padding-bottom:8px}
+nav.tabs .menu.open{display:flex}
+nav.tabs .menu button{border:0;border-left:3px solid transparent;background:transparent;color:var(--aud-white);padding:10px 12px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;text-align:left;border-radius:0}
+nav.tabs .menu button:hover{color:var(--aud-secondary);filter:none}
+nav.tabs .menu button[aria-selected="true"]{color:var(--aud-secondary);border-left-color:var(--aud-secondary)}
+@media (min-width:992px){
+  nav.tabs .toggler{display:none}
+  nav.tabs .menu{display:flex;flex-direction:row;width:auto;padding-bottom:0;gap:4px}
+  nav.tabs .menu button{border-left:0;border-bottom:3px solid transparent;padding:14px 16px;text-align:center}
+  nav.tabs .menu button[aria-selected="true"]{border-bottom-color:var(--aud-secondary)}
+}
+main{padding-top:24px;padding-bottom:40px}
+@media (min-width:992px){main{padding-top:32px;padding-bottom:56px}}
+section.panel{display:none}
+section.panel.active{display:block}
+/* cartões: blocos da página (.box, .summary) e cartões de cada cota/parcelamento (.card) */
+.box,.summary{background:var(--aud-white);border:0;border-radius:var(--aud-radius);padding:20px;margin-bottom:20px;box-shadow:0 .125rem .5rem rgba(18,42,79,.12);overflow-x:auto}
+.box h2,.summary h2{margin:0 0 12px;font-size:clamp(1.15rem,1rem + .6vw,1.4rem);color:var(--aud-primary);padding-bottom:8px;border-bottom:2px solid var(--aud-gold-soft)}
+.box h3{margin:14px 0 6px;font-size:1rem;color:var(--aud-primary)}
+.summary h2 .tag{font-size:.8rem!important;font-weight:500!important;color:var(--aud-gray-500)!important;margin-left:6px}
+.summary h2 select{font-size:.85rem!important}
+.muted{color:var(--aud-gray-500)}
+.small{font-size:.85rem}
+/* barra de ações */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toolbar label{display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem!important;font-weight:600;color:var(--aud-gray-700)!important}
+.toolbar select{width:auto!important}
+.pdf-msg{font-size:.85rem;margin-left:4px}
+/* botões: principal dourado com texto azul; demais brancos com borda azul */
+button{cursor:pointer;border:1px solid var(--aud-primary);background:var(--aud-white);color:var(--aud-primary);padding:8px 14px;border-radius:var(--aud-radius);font:inherit;font-size:.8125rem;font-weight:600;line-height:1.3}
+button:hover{background:var(--aud-primary);color:var(--aud-white)}
+button.primary{background:var(--aud-secondary);border-color:var(--aud-secondary);color:var(--aud-primary)}
+button.primary:hover{background:var(--aud-secondary-hover);border-color:var(--aud-secondary-hover);color:var(--aud-primary)}
+button.ghost{border-color:#c5cbd3;color:var(--aud-gray-700)}
+button.ghost:hover{background:var(--aud-gray-100);color:var(--aud-primary)}
+button.danger{color:var(--aud-danger-text);border-color:var(--bad-border);background:var(--aud-white)}
+button.danger:hover{background:#FFE3E6;color:var(--aud-danger-text)}
+:focus-visible{outline:3px solid var(--aud-secondary);outline-offset:2px}
+input[type=file]{display:none}
+/* tabelas: cabeçalho azul, total com linha dourada */
+table{border-collapse:collapse;width:100%;font-size:.875rem}
+th,td{padding:7px 9px;text-align:right;border-bottom:1px solid #e1e4e8;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child,td.left,th.left{text-align:left}
+thead th{background:var(--aud-primary);color:var(--aud-white);font-weight:600;font-size:.8rem}
+tfoot td{font-weight:700;background:var(--aud-gray-100);border-top:2px solid var(--aud-secondary)}
+tbody tr:hover td{background:#fbf3e8}
+/* cartão de cada cota / parcelamento */
+.card{background:var(--aud-white);border:0;border-radius:var(--aud-radius);margin-bottom:16px;overflow:hidden;box-shadow:0 .125rem .5rem rgba(18,42,79,.12)}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--aud-white);padding:12px 18px;border-left:5px solid var(--aud-secondary);border-bottom:1px solid #e1e4e8;cursor:pointer}
+.card-head .title{font-weight:600;font-size:1rem;color:var(--aud-primary)}
+.card-head .title .tag{font-weight:500;color:var(--aud-gray-500);font-size:.8rem;margin-left:8px}
+.card-body{padding:18px;display:none}
+.card.open .card-body{display:block}
+.card-head .chev{transition:transform .15s;color:var(--aud-secondary)}
+.card.open .card-head .chev{transform:rotate(90deg)}
+.paste-box{margin-bottom:14px}
+.paste-box textarea{width:100%;min-height:90px;font-family:Consolas,monospace;font-size:.75rem;border:2px dashed var(--aud-gold-soft);border-radius:var(--aud-radius);padding:10px;resize:vertical;background:#fff;color:var(--aud-text)}
+.paste-actions{display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap}
+.parse-msg{font-size:.85rem;color:var(--aud-success)}
+.parse-msg.err{color:var(--aud-danger-text)}
+fieldset{border:1px solid #e1e4e8;border-radius:var(--aud-radius);margin:0 0 14px;padding:12px 14px}
+legend{font-size:.8rem;font-weight:600;color:var(--aud-primary);padding:0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px}
+label{display:block;font-size:.78rem;font-weight:600;color:var(--aud-gray-700);margin-bottom:3px}
+input[type=text],input[type=date],input[type=number],select{width:100%;font:inherit;font-size:.9rem;padding:7px 9px;border:1px solid #c5cbd3;border-radius:var(--aud-radius);background:var(--aud-white);color:var(--aud-text)}
+select:focus,input:focus{outline:none;border-color:var(--aud-secondary)}
+input[readonly]{background:#F7F8FA}
+/* resultados (indicadores no estilo KPI) */
+.results{background:#F7F8FA;border:1px solid #e1e4e8;border-radius:var(--aud-radius);padding:14px 16px}
+.results h3{font-size:.95rem;margin:0 0 10px;color:var(--aud-primary)}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px}
+.rgrid .item{background:var(--aud-white);border:1px solid #e1e4e8;border-top:4px solid var(--aud-secondary);border-radius:var(--aud-radius);padding:8px 10px}
+.rgrid .item .lbl{font-size:.75rem;color:var(--aud-gray-500)}
+.rgrid .item .val{font-size:1rem;font-weight:700;margin-top:2px;color:var(--aud-text)}
+.rgrid .item.hi{border-top-color:var(--aud-primary)}
+.rgrid .item.hi .val{color:var(--aud-primary)}
+/* notas e etiquetas */
+.note{font-size:.8rem;margin-top:10px;padding:8px 12px;border-radius:var(--aud-radius);background:#FFF8E6;border-left:4px solid var(--aud-warning);color:var(--aud-text)}
+.note.exact{background:#EAF6EC;border-left-color:var(--aud-success);color:#0b4f1a}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap;background:var(--aud-gray-100);color:var(--aud-primary);margin-left:6px}
+.badge.ok{background:var(--aud-success);color:var(--aud-white)}
+.badge.warn{background:var(--aud-warning);color:var(--aud-text)}
+.dif-ok{color:var(--aud-success);font-weight:700}
+.dif-bad{color:var(--aud-danger-text);font-weight:700}
+.conc-inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px;margin-bottom:12px}
+/* roteiro (etapa 1) */
+ol.steps{padding-left:22px;margin:6px 0}
+ol.steps li{margin:8px 0}
+ul.cl{padding-left:0;margin:6px 0}
+ul.cl li{list-style:none;margin:6px 0}
+ul.cl label{display:flex;gap:8px;align-items:flex-start;font-size:.9rem;font-weight:400;color:var(--aud-text)}
+.box table td,.box table th{white-space:normal;text-align:left}
+footer{display:none}
+@media (max-width:575px){html{font-size:15px}.box,.summary{padding:14px}}
+@media print{
+  header.top,nav.tabs,.toolbar,.card-head button,.paste-actions,.paste-box{display:none!important}
+  body{background:#fff}.box,.summary,.card{box-shadow:none}
+  section.panel{display:block!important}
+}
+</style>
+<script src="vendor/pdfjs/pdf.min.js"></script>
+<script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="hub-db.js?v=7"></script>
+<script src="recolher.js?v=3"></script>
+<script src="mes-hub.js?v=3" data-dados="audicon-emprestimos-v1"></script>
+<style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}
+td.st-ok{color:var(--aud-success);font-weight:700}td.st-dif{color:var(--aud-danger-text);font-weight:700}
+.sched{max-height:340px;overflow:auto;margin-top:10px}.sched table{font-size:.8rem}
+tr.pago td{color:var(--aud-gray-500)}tr.mes td{background:#fbf3e8}
+.lanc td{white-space:normal}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="eyebrow">Audicon Contadores · Controladoria</div>
+  <h1>Conciliação de Empréstimos e Financiamentos — Contratos x Circularização x Razão</h1>
+  <p>NHD Foods · Cronogramas dos contratos e cartas de circularização confrontados com as contas de empréstimos (curto e longo prazo) e de juros a apropriar</p>
+</div></header>
+<nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
+  <span class="brand">Empréstimos e financiamentos</span>
+  <button type="button" class="toggler" id="navToggle" aria-expanded="false" aria-controls="menuAbas" aria-label="Alternar menu">☰ Menu</button>
+  <div class="menu" id="menuAbas" role="tablist">
+    <button type="button" role="tab" aria-selected="false" data-tab="processo">1 · Processo mensal</button>
+    <button type="button" role="tab" aria-selected="true" data-tab="conferencia">2 · Conferência</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="detalhe">3 · Contratos</button>
+  </div>
+</div></nav>
+<main class="wrap">
+<div class="box">
+<div class="toolbar">
+  <button class="primary so-processo" onclick="document.getElementById('inArq').click()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4zM9.5 1.5V4H12M6 7.5h4M6 10h4"/></svg>Carregar cronogramas e circularizações</button>
+  <button class="so-processo" onclick="abrirEtapa('detalhe');novaBullet()">+ Operação de pagamento único</button>
+  <button onclick="exportJSON()">Exportar dados (JSON)</button>
+  <button class="so-processo" onclick="document.getElementById('inJson').click()">Importar dados (JSON)</button>
+  <button onclick="exportExcel()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5"/></svg>Exportar conciliação (Excel)</button>
+  <label>Data-base: <select id="baseSelect" onchange="setBase(this.value)"></select></label>
+  <span class="pdf-msg" id="msg"></span>
+  <input type="file" id="inArq" accept=".pdf,.xlsx,.xls,.csv" multiple onchange="carregarArquivos(this.files);this.value=''">
+  <input type="file" id="inJson" accept="application/json" onchange="importJSON(this.files[0]);this.value=''">
+</div>
+<p class="muted small" data-recolher="Como carregar os arquivos" style="margin:10px 0 0">Selecione de uma vez os cronogramas (Excel, uma aba por contrato, com colunas de vencimento, parcela, principal e juros; ou o PDF de parcelas do Safra) e as cartas de circularização (PDF do Itaú e posição do contrato do Safra). Contrato já cadastrado é atualizado pelo nome da aba ou pelo número. Os arquivos são lidos neste navegador e os dados ficam salvos só nele.</p>
+</div>
+
+<section class="panel" id="tab-processo">
+<div class="box"><h2>Objetivo</h2><p>Garantir todo mês que as contas de <b>empréstimos</b> (2.1.02.1001 e 2.2.02.1001, parcelas a pagar com juros) e de <b>juros a apropriar</b> (2.1.02.1002 e 2.2.02.1002) sejam iguais ao cronograma dos contratos, e que o saldo de cada contrato bata com a carta de circularização do banco.</p></div>
+<div class="box"><h2>Arquivos necessários</h2><table><thead><tr><th>Arquivo</th><th>De onde vem</th><th>Quando</th></tr></thead><tbody>
+<tr><td><b>Cronograma de cada contrato</b> (Excel ou PDF)</td><td>Banco / financeiro</td><td>Na contratação e quando houver renegociação</td></tr>
+<tr><td><b>Carta de circularização</b> (PDF)</td><td>Itaú (carta de auditoria) e Safra (posição do contrato)</td><td>Todo mês, com data-base no último dia do mês</td></tr>
+<tr><td><b>Balancete do mês</b></td><td>Importado no Book de conciliação</td><td>Todo mês</td></tr></tbody></table></div>
+<div class="box"><h2>Passo a passo</h2><ol class="steps">
+<li>Carregue os cronogramas na primeira vez (botão acima). Operação sem parcelas, como o termo caixa, entra por <b>+ Operação de pagamento único</b>.</li>
+<li>Na etapa <b>3 · Contratos</b>, confira o nome, o banco e o <b>número do contrato</b> de cada um: é por ele que a circularização se liga ao contrato.</li>
+<li>Todo mês, carregue as cartas de circularização e escolha a data-base (último dia do mês).</li>
+<li>Na <b>2 · Conferência</b>: o saldo de cada contrato na carta deve ser o principal a pagar mais os juros corridos; as quatro contas devem bater com o esperado pelos contratos.</li>
+<li>Havendo diferença, lance os ajustes sugeridos (histórico em caixa alta) e reimporte o balancete no Book.</li></ol></div>
+<div class="box"><h2>Regras</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
+<tr><td>R1</td><td>Parcela a vencer = vencimento depois da data-base. Curto prazo = vence em até 12 meses da data-base; longo prazo = depois disso.</td></tr>
+<tr><td>R2</td><td>2.1.02.1001 / 2.2.02.1001 = valor das parcelas a vencer (principal + juros). 2.1.02.1002 / 2.2.02.1002 = juros dessas parcelas (devedora, redutora do passivo).</td></tr>
+<tr><td>R3</td><td>Juros apropriados quando a parcela vence (débito em despesa, crédito em juros a apropriar).</td></tr>
+<tr><td>R4</td><td>Circularização = principal a pagar + juros corridos até a data-base. A diferença para o principal do cronograma são os juros por competência ainda não vencidos.</td></tr></tbody></table></div>
+</section>
+
+<section class="panel active" id="tab-conferencia">
+<div class="summary"><h2>Contratos na data-base <span id="baseChip" class="tag"></span></h2>
+  <div style="overflow-x:auto"><table><thead><tr><th>Contrato</th><th>Parcelas a vencer</th><th>Principal a pagar</th><th>Juros futuros</th><th>Parcelas a pagar</th><th>Curto prazo</th><th>Longo prazo</th><th>Vencidas no mês</th><th>Circularização</th><th>Juros corridos (circ. − principal)</th></tr></thead><tbody id="ctBody"></tbody><tfoot id="ctFoot"></tfoot></table></div>
+  <div id="circSolta"></div>
+</div>
+<div class="summary"><h2>Contas contábeis <span id="balChip" class="tag"></span></h2>
+  <div style="overflow-x:auto"><table><thead><tr><th>Conta</th><th class="left">Descrição</th><th>Esperado pelos contratos</th><th>Contábil (balancete)</th><th>Diferença</th><th>Situação</th></tr></thead><tbody id="ccBody"></tbody><tfoot id="ccFoot"></tfoot></table></div>
+  <div id="movMes" class="muted small" style="margin-top:8px"></div>
+</div>
+<div class="summary"><h2>Lançamentos de ajuste sugeridos</h2><div id="lancBox"></div></div>
+</section>
+
+<section class="panel" id="tab-detalhe">
+<div class="box"><h2>Contas e despesa</h2><div class="grid">
+  <div><label>Empréstimos CP</label><input type="text" id="cfg_cp" onchange="setCfg('cp',this.value)"></div>
+  <div><label>Juros a apropriar CP</label><input type="text" id="cfg_jcp" onchange="setCfg('jcp',this.value)"></div>
+  <div><label>Empréstimos LP</label><input type="text" id="cfg_lp" onchange="setCfg('lp',this.value)"></div>
+  <div><label>Juros a apropriar LP</label><input type="text" id="cfg_jlp" onchange="setCfg('jlp',this.value)"></div>
+  <div><label>Despesa de juros</label><input type="text" id="cfg_desp" onchange="setCfg('desp',this.value)"></div>
+</div></div>
+<div id="bulletBox"></div>
+<div id="cards"></div>
+</section>
+</main>
+
+<script>
+const KEY = 'audicon-emprestimos-v1', BASE_KEY = 'audicon-emprestimos-base';
+let st = { contratos: [], circ: [], cfg: { cp: '2.1.02.1001', jcp: '2.1.02.1002', lp: '2.2.02.1001', jlp: '2.2.02.1002', desp: '3.3.02.2001' } };
+let competencia = '', bal = null;
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
+
+// ---------- utilitários ----------
+const r2 = v => Math.round((v || 0) * 100) / 100;
+const fmt = v => (v === null || v === undefined || isNaN(v)) ? '—' : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = v => { if (typeof v === 'number') return v; if (v === null || v === undefined) return NaN; const s = String(v).replace(/R\$|\s/g, ''); if (!s) return NaN; return parseFloat(s.indexOf(',') >= 0 ? s.replace(/\./g, '').replace(',', '.') : s); };
+const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const uid = () => 'e' + Math.random().toString(36).slice(2, 9);
+const chave = s => String(s || '').replace(/\D/g, '').replace(/^0+/, '');
+const brToIso = s => { const m = String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+const isoToBr = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
+function maisUmAno(iso){ const y = +iso.slice(0, 4) + 1, m = iso.slice(5, 7); const ult = new Date(y, +m, 0).getDate(); return y + '-' + m + '-' + String(Math.min(+iso.slice(8, 10), ult)).padStart(2, '0'); }
+function dataCel(v){
+  if (v instanceof Date) return v.getFullYear() + '-' + String(v.getMonth() + 1).padStart(2, '0') + '-' + String(v.getDate()).padStart(2, '0');
+  if (typeof v === 'number' && v > 20000 && v < 80000){ const d = XLSX.SSF.parse_date_code(v); return d.y + '-' + String(d.m).padStart(2, '0') + '-' + String(d.d).padStart(2, '0'); }
+  return brToIso(v);
+}
+function msg(t, erro){ const m = document.getElementById('msg'); m.textContent = t; m.style.color = erro ? 'var(--aud-danger-text)' : 'var(--aud-success)'; }
+
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
+function load(){ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.contratos){ st = s; st.cfg = Object.assign({ cp: '2.1.02.1001', jcp: '2.1.02.1002', lp: '2.2.02.1001', jlp: '2.2.02.1002', desp: '3.3.02.2001' }, s.cfg || {}); st.circ = s.circ || []; } } catch(e){} }
+
+// ---------- leitura de cronogramas em Excel ----------
+// uma aba por contrato: acha a linha de cabeçalho com "venc" e as colunas de parcela, valor, principal e juros
+function lerCronogramaAba(rows){
+  const norm = s => String(s === null || s === undefined ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+  for (let h = 0; h < Math.min(rows.length, 30); h++){
+    const cab = (rows[h] || []).map(norm);
+    const iV = cab.findIndex(c => /VENC/.test(c));
+    if (iV < 0) continue;
+    const ach = re => cab.findIndex((c, i) => i !== iV && re.test(c));
+    const iN = ach(/^(N|NO|N[º°O]|PARC|PARCELA|PARCELAS|SEQ)\b/);
+    const iP = ach(/PRINCIPAL|AMORTIZ/), iJ = ach(/^JUROS/), iT = ach(/PRESTAC|VALOR PARCELA|^TOTAL$|VALOR DA PARCELA|^PARCELA \(R\$\)/);
+    if (iP < 0 && iT < 0) continue;
+    const ps = [];
+    for (let r = h + 1; r < rows.length; r++){
+      const L = rows[r] || [], venc = dataCel(L[iV]);
+      if (!venc) continue;
+      const princ = iP >= 0 ? num(L[iP]) : NaN, jur = iJ >= 0 ? num(L[iJ]) : NaN;
+      let valor = iT >= 0 ? num(L[iT]) : NaN;
+      if (isNaN(valor)) valor = (princ || 0) + (jur || 0);
+      if (isNaN(valor) || valor <= 0) continue;
+      ps.push({ n: iN >= 0 && !isNaN(num(L[iN])) ? num(L[iN]) : ps.length + 1, venc, valor: r2(valor), princ: r2(isNaN(princ) ? valor - (jur || 0) : princ), juros: r2(isNaN(jur) ? valor - princ : jur) });
+    }
+    if (ps.length >= 2) return ps;
+  }
+  return null;
+}
+// valor da parcela no arquivo e a soma principal + juros nem sempre batem (arredondamento): a contabilidade segue o valor da parcela
+function gravarContrato(nome, parcelas, arquivo, numero, credor){
+  const semAc = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  let c = st.contratos.find(x => (numero && chave(x.numero) === chave(numero)) || x.nome.toUpperCase() === nome.toUpperCase());
+  if (!c && numero && credor){ const cs = st.contratos.filter(x => !x.numero && semAc(x.nome).indexOf(semAc(credor)) >= 0 && (!/CPR/.test(nome) || /CPR/.test(x.nome))); if (cs.length === 1){ c = cs[0]; c.numero = numero; } }
+  if (!c){ c = { id: uid(), nome, credor: credor || '', numero: numero || '', obs: '' }; st.contratos.push(c); }
+  c.parcelas = parcelas.sort((a, b) => a.venc < b.venc ? -1 : 1); c.arquivo = arquivo;
+  if (numero && !c.numero) c.numero = numero; if (credor && !c.credor) c.credor = credor;
+  return c;
+}
+async function lerExcel(f){
+  const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+  const lidos = [];
+  wb.SheetNames.forEach(nm => {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: null });
+    const ps = lerCronogramaAba(rows);
+    if (!ps) return;
+    let nome = /^(table|page|sheet|planilha|plan)\s*\d*/i.test(nm) ? f.name.replace(/\.[^.]+$/, '') : nm;
+    if (lidos.some(x => x.nome === nome)) return;     // a mesma tabela repetida em outra aba
+    lidos.push(gravarContrato(nome.toUpperCase().trim(), ps, f.name));
+  });
+  return lidos;
+}
+
+// ---------- leitura de PDFs ----------
+async function pdfTexto(f){
+  const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+  let t = '';
+  for (let i = 1; i <= pdf.numPages; i++){ const c = await (await pdf.getPage(i)).getTextContent(); t += c.items.map(x => x.str).join(' ') + '\n'; }
+  return t.replace(/\s+/g, ' ');
+}
+const MOEDA = /-?R\$\s*-?\s*([\d.]+,\d{2})/g;
+function lerPdf(t, nomeArq){
+  // Itaú: carta de circularização (Informações para Auditoria)
+  if (/Informa[çc][õo]es para Auditoria|Information for Audit/i.test(t)){
+    const mb = t.match(/(?:Data-Base|Calendar Month):\s*(\d{2})\/(\d{4})/i); if (!mb) throw new Error('carta do Itaú sem data-base');
+    const data = mb[2] + '-' + mb[1] + '-' + String(new Date(+mb[2], +mb[1], 0).getDate()).padStart(2, '0');
+    const sec = t.split(/Opera[çc][õo]es de Cr[ée]dito\s*\/\s*C[âa]mbio|Exchange Operations/i)[1] || '';
+    const fim = sec.search(/Cess[ãa]o de Cr[ée]dito|Credit Assignment/i);
+    const corpo = fim > 0 ? sec.slice(0, fim) : sec;
+    const limpo = corpo.replace(/Produto|Product|Contrato|Contract|Data Abertura|Open Date|Data Vencimento|Expiration Date|Saldo|Balance/g, ' ');
+    // texto na ordem da linha: produto, contrato, abertura, vencimento e saldo
+    const ops = [], rl = /([A-ZÇÃÕÉÍÓÚÂÊ][A-ZÇÃÕÉÍÓÚÂÊ0-9 .\/-]{2,60}?)\s+(\d{9,20})\s+\d{2}\/\d{2}\/\d{4}\s+\d{2}\/\d{2}\/\d{4}\s+R\$\s*([\d.]+,\d{2})/g;
+    let m; while ((m = rl.exec(limpo))) ops.push({ produto: m[1].trim(), contrato: m[2], saldo: num(m[3]) });
+    if (ops.length) return { tipo: 'circ', itens: ops.map(o => ({ banco: 'Itaú', produto: o.produto, contrato: o.contrato, data, saldo: o.saldo })) };
+    const re = /([A-ZÇÃÕÉÍÓÚÂÊ][A-ZÇÃÕÉÍÓÚÂÊ0-9 .\/-]{2,60}?)\s+(\d{9,20})\s+(\d{2}\/\d{2}\/\d{4})/g;
+    while ((m = re.exec(limpo))) ops.push({ produto: m[1].replace(/^(Total)\s*/gi, '').trim(), contrato: m[2] });
+    let vals = []; const rv = /R\$\s*([\d.]+,\d{2})/g; while ((m = rv.exec(corpo))) vals.push(num(m[1]));
+    // a carta traz um saldo por operação e o total no fim; no layout em que os saldos vêm todos depois (texto do PDF fora de ordem) pega os da última sequência
+    if (!ops.length) throw new Error('carta do Itaú sem operações de crédito');
+    if (vals.length > ops.length) vals = vals.slice(vals.length - ops.length - 1, vals.length - 1);
+    if (vals.length < ops.length){ const todos = []; const rt = /R\$\s*([\d.]+,\d{2})/g; while ((m = rt.exec(t))) todos.push(num(m[1])); for (let i = 0; i + ops.length < todos.length; i++){ const s = todos.slice(i, i + ops.length); if (Math.abs(s.reduce((a, b) => a + b, 0) - todos[i + ops.length]) < 0.02){ vals = s; break; } } }
+    if (vals.length < ops.length) throw new Error('não achei os saldos das operações na carta do Itaú');
+    return { tipo: 'circ', itens: ops.map((o, i) => ({ banco: 'Itaú', produto: o.produto, contrato: o.contrato, data, saldo: vals[i] })) };
+  }
+  // Safra: posição do contrato (Saldo Devedor Total)
+  // (a ordem do texto muda conforme o leitor: rótulos antes ou depois dos valores)
+  if (/Saldo Devedor Total/i.test(t) && /CONTRATO:/i.test(t)){
+    const ct = (t.match(/CONTRATO:\s*(\d{5,})/i) || t.match(/LTDA\s+\d{3,5}\s+(\d{5,})/i) || [])[1];
+    const dt = t.match(/(\d{2}\/\d{2}\/\d{4})\s+\d+,\d+\s+-?R\$/);
+    const vs = []; let m; const rv = /R\$\s*-?\s*([\d.]+,\d{2})/g; while ((m = rv.exec(t))) vs.push(num(m[1]));
+    if (!ct || !dt || vs.length < 3) throw new Error('posição do Safra sem contrato, data ou saldo devedor');
+    const tot = Math.max.apply(null, vs), resto = vs.filter(v => v !== tot);
+    const prod = /CPR/i.test(t) ? 'CPR' : 'Contrato';
+    return { tipo: 'circ', itens: [{ banco: 'Safra', produto: prod, contrato: ct, data: brToIso(dt[1]), saldo: tot, principal: Math.max.apply(null, resto), juros: Math.min.apply(null, resto) }] };
+  }
+  // Safra: cronograma de parcelas (Seq Dt Vencto Prazo Principal Juros Parcela)
+  if (/Seq\s+Dt\s*Vencto/i.test(t)){
+    const ct = (t.match(/Contrato:\s*(\d+)/i) || [])[1] || '';
+    const ps = [], re = /(\d{1,3})\s+(\d{2}\/\d{2}\/\d{4})\s+[\d.]+\s+([\d.]+(?:,\d{2})?)\s+([\d.]+,\d{2})\s+([\d.]+,\d{2})/g; let m;
+    while ((m = re.exec(t))) ps.push({ n: +m[1], venc: brToIso(m[2]), princ: num(m[3]) || 0, juros: num(m[4]), valor: num(m[5]) });
+    if (ps.length < 2) throw new Error('cronograma sem parcelas legíveis');
+    return { tipo: 'crono', nome: 'CPR SAFRA' + (ct ? ' ' + ct : ''), numero: ct, credor: 'Safra', parcelas: ps };
+  }
+  if (/Receita Federal|PGFN|DARF/i.test(t)) throw new Error('documento federal: não é de empréstimo');
+  throw new Error('não reconheci o documento (carta do Itaú, posição ou cronograma do Safra)');
+}
+function gravarCirc(it, arq){
+  st.circ = st.circ.filter(x => !(chave(x.contrato) === chave(it.contrato) && x.data === it.data));
+  st.circ.push(Object.assign({ id: uid(), arquivo: arq }, it));
+}
+async function carregarArquivos(files){
+  const fs = Array.from(files || []); if (!fs.length) return;
+  let nc = 0, ni = 0; const erros = [], datas = new Set();
+  // cronogramas antes das cartas, para a carta já achar o contrato
+  const ord = fs.slice().sort((a, b) => (/\.pdf$/i.test(a.name) ? 1 : 0) - (/\.pdf$/i.test(b.name) ? 1 : 0));
+  for (const f of ord){
+    try {
+      if (/\.pdf$/i.test(f.name)){
+        const r = lerPdf(await pdfTexto(f), f.name);
+        if (r.tipo === 'crono'){ gravarContrato(r.nome, r.parcelas, f.name, r.numero, r.credor); nc++; }
+        else r.itens.forEach(it => { gravarCirc(it, f.name); ni++; datas.add(it.data); });
+      } else { const l = await lerExcel(f); if (!l.length) throw new Error('nenhuma aba com cronograma (vencimento + principal/juros)'); nc += l.length; }
+    } catch(e){ erros.push(f.name + ': ' + e.message); }
+  }
+  // circularização de contrato ainda sem número: liga pelo nome do produto/banco
+  st.circ.forEach(ci => vincularAuto(ci));
+  save();
+  if (datas.size === 1 && !competencia) setBase([...datas][0]);
+  msg(`${nc} cronograma(s) e ${ni} saldo(s) de circularização lido(s).` + (erros.length ? ' Com erro: ' + erros.join(' | ') : ''), !!erros.length && !nc && !ni);
+  render();
+}
+function vincularAuto(ci){
+  if (st.contratos.some(c => c.numero && chave(c.numero) === chave(ci.contrato))) return;
+  const p = (ci.produto || '').toUpperCase(), b = (ci.banco || '').toUpperCase().replace('Ú', 'U');
+  const cands = st.contratos.filter(c => !c.numero).filter(c => {
+    const n = c.nome.toUpperCase();
+    if (/AUTOBANK|VE[IÍ]CULO|CAMINH/.test(p)) return /CAMINH|VEICUL|AUTOBANK/.test(n);
+    if (/CPR/.test(p)) return /CPR/.test(n) && n.indexOf(b) >= 0;
+    return n.indexOf(b) >= 0 && n.indexOf(p.split(' ')[0]) >= 0;
+  });
+  if (cands.length === 1){ cands[0].numero = ci.contrato; if (!cands[0].credor) cands[0].credor = ci.banco; }
+}
+
+// ---------- cálculo ----------
+function posicao(c, base){
+  const corte = maisUmAno(base), mesIni = base.slice(0, 8) + '01';
+  const o = { n: 0, princ: 0, juros: 0, valor: 0, cpV: 0, cpJ: 0, lpV: 0, lpJ: 0, mesV: 0, mesJ: 0 };
+  (c.parcelas || []).forEach(p => {
+    if (p.venc > base){ o.n++; o.princ += p.princ; o.juros += p.juros; o.valor += p.valor;
+      if (p.venc <= corte){ o.cpV += p.valor; o.cpJ += p.juros; } else { o.lpV += p.valor; o.lpJ += p.juros; } }
+    else if (p.venc >= mesIni){ o.mesV += p.valor; o.mesJ += p.juros; }
+  });
+  Object.keys(o).forEach(k => o[k] = r2(o[k]));
+  return o;
+}
+const circDe = (c, base) => c.numero ? st.circ.find(x => chave(x.contrato) === chave(c.numero) && x.data === base) : null;
+function contasEsperadas(base){
+  const t = { cpV: 0, cpJ: 0, lpV: 0, lpJ: 0, mesV: 0, mesJ: 0 };
+  st.contratos.forEach(c => { const p = posicao(c, base); Object.keys(t).forEach(k => t[k] += p[k]); });
+  return t;
+}
+const sfConta = cod => { const x = bal && bal.contas ? bal.contas[cod] : null; return x ? x : null; };
+
+// diferenças (devedor positivo) → lançamentos: juros do período, juros a apropriar que faltam, LP → CP e juros LP → CP
+function sugerirLancamentos(dif, base){
+  const C = st.cfg, L = [], d = Object.assign({}, dif), mes = isoToBr(base).slice(3);
+  const lanc = (deb, cred, v, h) => { v = r2(v); if (v < 0.01) return; L.push({ deb, cred, v, h });
+    if (d[deb] !== undefined) d[deb] -= v; if (d[cred] !== undefined) d[cred] += v; };
+  const soma = d[C.cp] + d[C.lp] + d[C.jcp] + d[C.jlp];
+  if (soma < -0.009) lanc(C.desp, C.jcp, -soma, 'APROPRIACAO DE JUROS DAS PARCELAS VENCIDAS ATE ' + mes + ' - EMPRESTIMOS E FINANCIAMENTOS');
+  else if (soma > 0.009) lanc(C.cp, '(conta a definir)', soma, 'BAIXA DE PARCELA PAGA NAO CONTABILIZADA - EMPRESTIMOS (CONFERIR)');
+  const bruto = d[C.cp] + d[C.lp];
+  if (bruto < -0.009) lanc(C.jcp, C.cp, -bruto, 'REGISTRO DE JUROS A APROPRIAR DE CONTRATO - EMPRESTIMOS');
+  else if (bruto > 0.009) lanc(C.cp, C.jcp, bruto, 'ESTORNO DE JUROS A APROPRIAR - EMPRESTIMOS (CONFERIR)');
+  if (d[C.lp] > 0.009) lanc(C.lp, C.cp, d[C.lp], 'TRANSF. LONGO PARA CURTO PRAZO - PARCELAS ATE ' + isoToBr(maisUmAno(base)) + ' - EMPRESTIMOS');
+  else if (d[C.lp] < -0.009) lanc(C.cp, C.lp, -d[C.lp], 'TRANSF. CURTO PARA LONGO PRAZO - EMPRESTIMOS');
+  if (d[C.jlp] < -0.009) lanc(C.jcp, C.jlp, -d[C.jlp], 'TRANSF. JUROS A APROPRIAR LONGO PARA CURTO PRAZO - EMPRESTIMOS');
+  else if (d[C.jlp] > 0.009) lanc(C.jlp, C.jcp, d[C.jlp], 'TRANSF. JUROS A APROPRIAR CURTO PARA LONGO PRAZO - EMPRESTIMOS');
+  return L;
+}
+
+// ---------- tela ----------
+function render(){
+  const C = st.cfg; ['cp', 'jcp', 'lp', 'jlp', 'desp'].forEach(k => { const el = document.getElementById('cfg_' + k); if (el) el.value = C[k]; });
+  montarBases();
+  renderContratos();
+  const ctB = document.getElementById('ctBody'), ctF = document.getElementById('ctFoot');
+  if (!competencia || !st.contratos.length){
+    ctB.innerHTML = `<tr><td colspan="10" class="left muted">${st.contratos.length ? 'Escolha a data-base.' : 'Nenhum contrato: carregue os cronogramas na etapa 1 · Processo mensal.'}</td></tr>`;
+    ctF.innerHTML = ''; ['ccBody', 'ccFoot', 'lancBox', 'circSolta', 'movMes'].forEach(i => document.getElementById(i).innerHTML = ''); publicar(null); save(); return;
+  }
+  const base = competencia; document.getElementById('baseChip').textContent = 'posição em ' + isoToBr(base);
+  const T = { princ: 0, juros: 0, valor: 0, cp: 0, lp: 0, mes: 0, circ: 0, jc: 0 };
+  ctB.innerHTML = st.contratos.map(c => {
+    const p = posicao(c, base), ci = circDe(c, base), jc = ci ? r2(ci.saldo - p.princ) : NaN;
+    T.princ += p.princ; T.juros += p.juros; T.valor += p.valor; T.cp += p.cpV; T.lp += p.lpV; T.mes += p.mesV; if (ci){ T.circ += ci.saldo; T.jc += jc; }
+    return `<tr><td class="left"><b>${esc(c.nome)}</b><br><span class="muted small">${esc(c.credor)} ${c.numero ? '· ' + esc(c.numero) : '· sem nº do contrato'}</span></td><td>${p.n}</td><td>${fmt(p.princ)}</td><td>${fmt(p.juros)}</td><td>${fmt(p.valor)}</td><td>${fmt(p.cpV)}</td><td>${fmt(p.lpV)}</td><td>${fmt(p.mesV)}</td><td>${ci ? fmt(ci.saldo) : '<span class="muted">sem carta</span>'}</td><td>${ci ? fmt(jc) : '—'}</td></tr>`;
+  }).join('');
+  ctF.innerHTML = `<tr><td class="left">Total</td><td></td><td>${fmt(T.princ)}</td><td>${fmt(T.juros)}</td><td>${fmt(T.valor)}</td><td>${fmt(T.cp)}</td><td>${fmt(T.lp)}</td><td>${fmt(T.mes)}</td><td>${fmt(T.circ)}</td><td>${fmt(T.jc)}</td></tr>`;
+  // cartas da data-base sem contrato ligado
+  const soltas = st.circ.filter(x => x.data === base && !st.contratos.some(c => c.numero && chave(c.numero) === chave(x.contrato)));
+  document.getElementById('circSolta').innerHTML = soltas.length ? '<div class="note">Circularização sem contrato no controle: ' + soltas.map(x => `<b>${esc(x.banco)} ${esc(x.produto)} ${esc(x.contrato)}</b> (${fmt(x.saldo)}) <select onchange="vincular('${x.id}',this.value)"><option value="">ligar ao contrato…</option>${st.contratos.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select>`).join(' · ') + '</div>' : '';
+
+  // contas
+  const E = contasEsperadas(base);
+  const linhas = [[C.cp, 'Empréstimos CP (parcelas com juros)', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP (parcelas com juros)', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]];
+  document.getElementById('balChip').textContent = bal ? 'balancete de ' + base.slice(5, 7) + '/' + base.slice(0, 4) + ' do Book' : 'sem balancete do mês no Book';
+  const dif = {}; let te = 0, tc = 0;
+  document.getElementById('ccBody').innerHTML = linhas.map(([k, n, esp]) => {
+    const b = sfConta(k), ct = b ? r2(b.sf) : NaN, df = r2(esp - ct); dif[k] = df; te += esp; tc += ct;
+    return `<tr><td>${esc(k)}</td><td class="left">${n}</td><td>${fmt(esp)}</td><td>${fmt(ct)}</td><td>${isNaN(ct) ? '—' : fmt(df)}</td><td class="${isNaN(ct) ? '' : Math.abs(df) < 0.5 ? 'st-ok' : 'st-dif'}">${isNaN(ct) ? 'sem saldo' : Math.abs(df) < 0.5 ? 'OK' : 'Diferença'}</td></tr>`;
+  }).join('');
+  document.getElementById('ccFoot').innerHTML = `<tr><td>Líquido</td><td class="left">passivo de empréstimos</td><td>${fmt(te)}</td><td>${fmt(tc)}</td><td>${isNaN(tc) ? '—' : fmt(te - tc)}</td><td></td></tr>`;
+  const bcp = sfConta(C.cp);
+  document.getElementById('movMes').innerHTML = 'Valores com sinal do balancete: devedor positivo, credor negativo. ' +
+    `Parcelas vencidas no mês pelos contratos: <b>${fmt(E.mesV)}</b> (juros ${fmt(E.mesJ)})` + (bcp ? ` · débitos do mês em ${esc(C.cp)}: <b>${fmt(bcp.d)}</b>` + (Math.abs(r2(bcp.d) - r2(E.mesV)) >= 0.5 ? ' <span class="dif-bad">não batem: parcela paga fora do cronograma ou não baixada</span>' : ' <span class="dif-ok">batem</span>') : '');
+
+  // lançamentos
+  const lb = document.getElementById('lancBox');
+  if (!bal || Object.keys(dif).some(k => isNaN(dif[k]))) lb.innerHTML = '<p class="muted">Importe o balancete do mês no Book de conciliação para calcular os ajustes.</p>';
+  else {
+    const L = sugerirLancamentos(dif, base);
+    lb.innerHTML = L.length ? `<table class="lanc"><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody>${L.map(l => `<tr><td class="left">${esc(l.deb)}</td><td class="left">${esc(l.cred)}</td><td>${fmt(l.v)}</td><td class="left">${esc(l.h)}</td></tr>`).join('')}</tbody></table><p class="muted small">Calculados pelas diferenças das quatro contas. Depois de lançar, reimporte o balancete no Book.</p>` : '<p class="note exact">As quatro contas batem com os contratos: nenhum ajuste.</p>';
+  }
+  publicar(E);
+  save();
+}
+function renderContratos(){
+  const base = competencia;
+  document.getElementById('cards').innerHTML = st.contratos.map(c => {
+    const p = base ? posicao(c, base) : null;
+    const tortas = (c.parcelas || []).filter(q => Math.abs(r2(q.valor - q.princ - q.juros)) >= 0.01);
+    const aviso = tortas.length ? `<p class="note">Em ${tortas.length} parcela(s) o valor difere de principal + juros (parcelas ${tortas.map(q => q.n).join(', ')}; líquido ${fmt(r2(tortas.reduce((x, q) => x + q.valor - q.princ - q.juros, 0)))}). A conta de empréstimos usa o valor da parcela e a de juros a apropriar usa a coluna de juros: peça ao banco o cronograma oficial.</p>` : '';
+    return `<div class="card${c.open ? ' open' : ''}"><div class="card-head" onclick="abrir('${c.id}')"><div class="title">${esc(c.nome)}<span class="tag">${esc(c.credor)} ${c.numero ? '· nº ' + esc(c.numero) : ''} · ${(c.parcelas || []).length} parcelas${p ? ' · ' + p.n + ' a vencer' : ''}</span></div><span class="chev">›</span></div>
+    <div class="card-body"><div class="grid">
+      <div><label>Nome</label><input type="text" value="${esc(c.nome)}" onchange="editar('${c.id}','nome',this.value)"></div>
+      <div><label>Banco / credor</label><input type="text" value="${esc(c.credor)}" onchange="editar('${c.id}','credor',this.value)"></div>
+      <div><label>Nº do contrato (liga a circularização)</label><input type="text" value="${esc(c.numero)}" onchange="editar('${c.id}','numero',this.value)"></div>
+      <div><label>Observação</label><input type="text" value="${esc(c.obs)}" onchange="editar('${c.id}','obs',this.value)"></div>
+    </div>${aviso}
+    <div class="sched"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Principal</th><th>Juros</th><th class="left">Situação</th></tr></thead><tbody>${(c.parcelas || []).map(q => {
+      const sit = !base ? '' : q.venc <= base ? (q.venc >= base.slice(0, 8) + '01' ? 'vencida no mês' : 'vencida') : q.venc <= maisUmAno(base) ? 'curto prazo' : 'longo prazo';
+      return `<tr class="${sit === 'vencida' ? 'pago' : sit === 'vencida no mês' ? 'mes' : ''}"><td>${q.n}</td><td>${isoToBr(q.venc)}</td><td>${fmt(q.valor)}</td><td>${fmt(q.princ)}</td><td>${fmt(q.juros)}</td><td class="left">${sit}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="paste-actions"><span class="muted small">${esc(c.arquivo || '')}</span><button class="danger" onclick="excluir('${c.id}')">Excluir contrato</button></div></div></div>`;
+  }).join('') || '<p class="muted">Nenhum contrato ainda.</p>';
+}
+function novaBullet(){
+  document.getElementById('bulletBox').innerHTML = `<div class="box"><h2>Operação de pagamento único</h2><p class="muted small">Para operação liquidada de uma vez no vencimento (ex.: termo caixa). O valor no vencimento vai para a conta de empréstimos e a diferença para juros a apropriar.</p><div class="grid">
+    <div><label>Nome</label><input type="text" id="b_nome" placeholder="TERMO CAIXA XP"></div><div><label>Banco / credor</label><input type="text" id="b_cred"></div><div><label>Nº do contrato</label><input type="text" id="b_num"></div>
+    <div><label>Valor liberado</label><input type="text" id="b_lib"></div><div><label>Vencimento</label><input type="date" id="b_venc"></div><div><label>Valor no vencimento</label><input type="text" id="b_tot"></div></div>
+    <div class="paste-actions"><button class="primary" onclick="salvarBullet()">Incluir</button><button class="ghost" onclick="document.getElementById('bulletBox').innerHTML=''">Cancelar</button></div></div>`;
+}
+function salvarBullet(){
+  const g = id => document.getElementById(id).value, lib = num(g('b_lib')), tot = num(g('b_tot')), venc = g('b_venc'), nome = g('b_nome').trim().toUpperCase();
+  if (!nome || isNaN(lib) || isNaN(tot) || !venc || tot < lib){ alert('Preencha nome, valor liberado, vencimento e valor no vencimento (maior que o liberado).'); return; }
+  gravarContrato(nome, [{ n: 1, venc, valor: r2(tot), princ: r2(lib), juros: r2(tot - lib) }], 'digitado', g('b_num').trim(), g('b_cred').trim());
+  document.getElementById('bulletBox').innerHTML = ''; save(); render();
+}
+function abrir(id){ const c = st.contratos.find(x => x.id === id); c.open = !c.open; save(); renderContratos(); }
+function editar(id, k, v){ const c = st.contratos.find(x => x.id === id); c[k] = k === 'nome' ? v.toUpperCase() : v.trim(); save(); render(); }
+function excluir(id){ if (!confirm('Excluir este contrato do controle?')) return; st.contratos = st.contratos.filter(x => x.id !== id); save(); render(); }
+function vincular(cid, contratoId){ const ci = st.circ.find(x => x.id === cid), c = st.contratos.find(x => x.id === contratoId); if (ci && c){ c.numero = ci.contrato; if (!c.credor) c.credor = ci.banco; save(); render(); } }
+function setCfg(k, v){ st.cfg[k] = v.trim(); save(); carregarBal().then(render); }
+
+// ---------- data-base e balancete do Book ----------
+function montarBases(){
+  const s = document.getElementById('baseSelect'), hoje = new Date(), ops = [];
+  for (let i = 0; i < 30; i++){ const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 0); ops.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); }
+  st.circ.forEach(x => { if (ops.indexOf(x.data) < 0) ops.push(x.data); }); ops.sort().reverse();
+  s.innerHTML = '<option value="">— escolha —</option>' + ops.map(o => `<option value="${o}"${o === competencia ? ' selected' : ''}>Fechamento ${o.slice(5, 7)}/${o.slice(0, 4)} (${isoToBr(o)})</option>`).join('');
+}
+async function carregarBal(){ bal = null; if (!window.HubDB || !competencia) return; try { bal = await HubDB.getMeta('balancete:' + competencia.slice(0, 7)); } catch(e){} }
+function setBase(v){ competencia = v || ''; try { localStorage.setItem(BASE_KEY, competencia); } catch(e){} carregarBal().then(render); }
+
+// ---------- suporte para o Book (saldo esperado das quatro contas) ----------
+function publicar(E){
+  let sup = {}; try { sup = JSON.parse(localStorage.getItem('aud-hub-suportes') || '{}'); } catch(x){}
+  Object.keys(sup).forEach(k => { if (sup[k].fonte === 'Empréstimos') delete sup[k]; });
+  if (E && competencia && st.contratos.length){
+    const C = st.cfg, det = st.contratos.length + ' contrato(s) pelo cronograma';
+    sup[C.cp] = { fonte: 'Empréstimos', saldo: -r2(E.cpV), data: competencia, detalhe: det + ' · parcelas a vencer em até 12 meses' };
+    sup[C.jcp] = { fonte: 'Empréstimos', saldo: r2(E.cpJ), data: competencia, detalhe: det + ' · juros das parcelas de curto prazo' };
+    sup[C.lp] = { fonte: 'Empréstimos', saldo: -r2(E.lpV), data: competencia, detalhe: det + ' · parcelas a vencer depois de 12 meses' };
+    sup[C.jlp] = { fonte: 'Empréstimos', saldo: r2(E.lpJ), data: competencia, detalhe: det + ' · juros das parcelas de longo prazo' };
+  }
+  try { localStorage.setItem('aud-hub-suportes', JSON.stringify(sup)); } catch(x){}
+}
+
+// ---------- exportações ----------
+function baixar(nome, blob){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+function exportJSON(){ baixar('emprestimos-audicon.json', new Blob([JSON.stringify(st, null, 2)], { type: 'application/json' })); }
+async function importJSON(f){ if (!f) return; try { const s = JSON.parse(await f.text()); if (!s.contratos) throw 0; st = s; st.circ = s.circ || []; save(); render(); msg('Dados importados.'); } catch(e){ msg('Arquivo JSON inválido.', true); } }
+function exportExcel(){
+  if (!competencia){ alert('Escolha a data-base.'); return; }
+  const base = competencia, wb = XLSX.utils.book_new(), C = st.cfg;
+  const a1 = [['NHD FOODS - CONCILIACAO DE EMPRESTIMOS E FINANCIAMENTOS - ' + isoToBr(base)], [], ['Contrato', 'Banco', 'Nº', 'Parcelas a vencer', 'Principal a pagar', 'Juros futuros', 'Parcelas a pagar', 'Curto prazo', 'Longo prazo', 'Vencidas no mês', 'Circularização', 'Juros corridos']];
+  st.contratos.forEach(c => { const p = posicao(c, base), ci = circDe(c, base); a1.push([c.nome, c.credor, c.numero, p.n, p.princ, p.juros, p.valor, p.cpV, p.lpV, p.mesV, ci ? ci.saldo : '', ci ? r2(ci.saldo - p.princ) : '']); });
+  const E = contasEsperadas(base), dif = {};
+  a1.push([], ['Conta', 'Descrição', 'Esperado', 'Contábil', 'Diferença']);
+  [[C.cp, 'Empréstimos CP', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]].forEach(([k, n, e]) => { const b = sfConta(k), ct = b ? r2(b.sf) : ''; dif[k] = b ? r2(e - ct) : NaN; a1.push([k, n, r2(e), ct, b ? dif[k] : '']); });
+  if (bal && !Object.values(dif).some(isNaN)){ a1.push([], ['Débito', 'Crédito', 'Valor', 'Histórico']); sugerirLancamentos(dif, base).forEach(l => a1.push([l.deb, l.cred, l.v, l.h])); }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a1), 'Conciliacao');
+  st.contratos.forEach(c => { const rows = [['Parcela', 'Vencimento', 'Valor', 'Principal', 'Juros']].concat((c.parcelas || []).map(q => [q.n, isoToBr(q.venc), q.valor, q.princ, q.juros])); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), c.nome.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31)); });
+  XLSX.writeFile(wb, 'conciliacao-emprestimos-' + base.slice(0, 7) + '.xlsx');
+}
+
+// ---------- início ----------
+load();
+(async function(){
+  let salvo = null; try { salvo = localStorage.getItem(BASE_KEY); } catch(e){}
+  const mHub = window.mesDoHub ? mesDoHub() : '';
+  competencia = mHub ? fimDoMesHub(mHub) : (salvo || '');
+  await carregarBal(); render();
+})();
+if (window.aoMudarMesHub) aoMudarMesHub(m => setBase(fimDoMesHub(m)));
+</script>
+<script>
+(function(){
+  var KEY = location.pathname.split('/').pop() + ':etapa';
+  function abrir(t){
+    document.querySelectorAll('nav.tabs button[data-tab]').forEach(function(b){ b.setAttribute('aria-selected', b.getAttribute('data-tab') === t ? 'true' : 'false'); });
+    document.querySelectorAll('section.panel').forEach(function(s){ s.classList.toggle('active', s.id === 'tab-' + t); });
+    try { sessionStorage.setItem(KEY, t); } catch(e){}
+    var m = document.getElementById('menuAbas'); if (m) m.classList.remove('open');
+  }
+  window.abrirEtapa = abrir;
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(function(b){ b.addEventListener('click', function(){ abrir(b.getAttribute('data-tab')); }); });
+  var tg = document.getElementById('navToggle');
+  if (tg) tg.addEventListener('click', function(){ var m = document.getElementById('menuAbas'); var o = m.classList.toggle('open'); tg.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+  var salvo = null; try { salvo = sessionStorage.getItem(KEY); } catch(e){}
+  abrir(salvo || 'conferencia');
+})();
+</script>
+</body>
+</html>
