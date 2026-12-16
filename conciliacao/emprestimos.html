@@ -423,12 +423,19 @@ function sugerirLancamentos(dif, base){
   const C = st.cfg, L = [], d = Object.assign({}, dif), mes = isoToBr(base).slice(3);
   const lanc = (deb, cred, v, h) => { v = r2(v); if (v < 0.01) return; L.push({ deb, cred, v, h });
     if (d[deb] !== undefined) d[deb] -= v; if (d[cred] !== undefined) d[cred] += v; };
-  const soma = d[C.cp] + d[C.lp] + d[C.jcp] + d[C.jlp];
-  if (soma < -0.009) lanc(C.desp, C.jcp, -soma, 'APROPRIACAO DE JUROS DAS PARCELAS VENCIDAS ATE ' + mes + ' - EMPRESTIMOS E FINANCIAMENTOS');
-  else if (soma > 0.009) lanc(C.cp, '(conta a definir)', soma, 'BAIXA DE PARCELA PAGA NAO CONTABILIZADA - EMPRESTIMOS (CONFERIR)');
-  const bruto = d[C.cp] + d[C.lp];
-  if (bruto < -0.009) lanc(C.jcp, C.cp, -bruto, 'REGISTRO DE JUROS A APROPRIAR DE CONTRATO - EMPRESTIMOS');
-  else if (bruto > 0.009) lanc(C.cp, C.jcp, bruto, 'ESTORNO DE JUROS A APROPRIAR - EMPRESTIMOS (CONFERIR)');
+  const soma = d[C.cp] + d[C.lp] + d[C.jcp] + d[C.jlp], bruto0 = d[C.cp] + d[C.lp];
+  // contábil com mais dívida líquida que os contratos: falta contrato no controle ou parcela paga sem baixa.
+  // Não sugere lançamento para isso (sairia uma baixa sem contrapartida e um estorno de juros que não existem); só avisa.
+  if (soma > 0.009){
+    L.aviso = `O contábil tem ${fmt(r2(soma))} de dívida líquida a mais que os contratos do controle (${fmt(r2(bruto0))} em parcelas a pagar). ` +
+      'Antes de lançar, confira na etapa 3 · Contratos se falta algum contrato (por exemplo, uma operação de pagamento único, como o termo caixa) ou se há parcela paga sem baixa no razão. ' +
+      'Os ajustes de juros só são calculados quando todos os contratos estão no controle; abaixo ficam só as transferências entre longo e curto prazo.';
+  } else {
+    if (soma < -0.009) lanc(C.desp, C.jcp, -soma, 'APROPRIACAO DE JUROS DAS PARCELAS VENCIDAS ATE ' + mes + ' - EMPRESTIMOS E FINANCIAMENTOS');
+    const bruto = d[C.cp] + d[C.lp];
+    if (bruto < -0.009) lanc(C.jcp, C.cp, -bruto, 'REGISTRO DE JUROS A APROPRIAR DE CONTRATO - EMPRESTIMOS');
+    else if (bruto > 0.009) lanc(C.cp, C.jcp, bruto, 'ESTORNO DE JUROS A APROPRIAR - EMPRESTIMOS (CONFERIR)');
+  }
   if (d[C.lp] > 0.009) lanc(C.lp, C.cp, d[C.lp], 'TRANSF. LONGO PARA CURTO PRAZO - PARCELAS ATE ' + isoToBr(maisUmAno(base)) + ' - EMPRESTIMOS');
   else if (d[C.lp] < -0.009) lanc(C.cp, C.lp, -d[C.lp], 'TRANSF. CURTO PARA LONGO PRAZO - EMPRESTIMOS');
   if (d[C.jlp] < -0.009) lanc(C.jcp, C.jlp, -d[C.jlp], 'TRANSF. JUROS A APROPRIAR LONGO PARA CURTO PRAZO - EMPRESTIMOS');
@@ -477,7 +484,7 @@ function render(){
   if (!bal || Object.keys(dif).some(k => isNaN(dif[k]))) lb.innerHTML = '<p class="muted">Importe o balancete do mês no Book de conciliação para calcular os ajustes.</p>';
   else {
     const L = sugerirLancamentos(dif, base);
-    lb.innerHTML = L.length ? `<table class="lanc"><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody>${L.map(l => `<tr><td class="left">${esc(l.deb)}</td><td class="left">${esc(l.cred)}</td><td>${fmt(l.v)}</td><td class="left">${esc(l.h)}</td></tr>`).join('')}</tbody></table><p class="muted small">Calculados pelas diferenças das quatro contas. Depois de lançar, reimporte o balancete no Book.</p>` : '<p class="note exact">As quatro contas batem com os contratos: nenhum ajuste.</p>';
+    lb.innerHTML = (L.aviso ? `<p class="note">${esc(L.aviso)}</p>` : '') + (L.length ? `<table class="lanc"><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody>${L.map(l => `<tr><td class="left">${esc(l.deb)}</td><td class="left">${esc(l.cred)}</td><td>${fmt(l.v)}</td><td class="left">${esc(l.h)}</td></tr>`).join('')}</tbody></table><p class="muted small">Calculados pelas diferenças das quatro contas. Depois de lançar, reimporte o balancete no Book.</p>` : (L.aviso ? '' : '<p class="note exact">As quatro contas batem com os contratos: nenhum ajuste.</p>'));
   }
   publicar(E);
   save();
@@ -555,7 +562,7 @@ function exportExcel(){
   const E = contasEsperadas(base), dif = {};
   a1.push([], ['Conta', 'Descrição', 'Esperado', 'Contábil', 'Diferença']);
   [[C.cp, 'Empréstimos CP', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]].forEach(([k, n, e]) => { const b = sfConta(k), ct = b ? r2(b.sf) : ''; dif[k] = b ? r2(e - ct) : NaN; a1.push([k, n, r2(e), ct, b ? dif[k] : '']); });
-  if (bal && !Object.values(dif).some(isNaN)){ a1.push([], ['Débito', 'Crédito', 'Valor', 'Histórico']); sugerirLancamentos(dif, base).forEach(l => a1.push([l.deb, l.cred, l.v, l.h])); }
+  if (bal && !Object.values(dif).some(isNaN)){ a1.push([], ['Débito', 'Crédito', 'Valor', 'Histórico']); const LL = sugerirLancamentos(dif, base); if (LL.aviso) a1.push([LL.aviso]); LL.forEach(l => a1.push([l.deb, l.cred, l.v, l.h])); }
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a1), 'Conciliacao');
   st.contratos.forEach(c => { const rows = [['Parcela', 'Vencimento', 'Valor', 'Principal', 'Juros']].concat((c.parcelas || []).map(q => [q.n, isoToBr(q.venc), q.valor, q.princ, q.juros])); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), c.nome.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31)); });
   XLSX.writeFile(wb, 'conciliacao-emprestimos-' + base.slice(0, 7) + '.xlsx');
