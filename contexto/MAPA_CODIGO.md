@@ -191,3 +191,4 @@ Book em leitura: `recarregarLeitura(forcar)` (conciliacao/book.html) compara `bo
 - Estado em `CONC_KEY` (`audicon-consorcios-conciliacao-v1`): `descritivo {'aaaa-mm': texto}` e `lancSug {'aaaa-mm': [{id,data,deb,cred,valor,hist}]}`; mês = `mesDescritivo()` (data-base ou 'extrato').
 - Funções: `setDescritivo`, `renderDescritivo`, `novoLanc`, `setLanc`, `tirarLanc`, `renderLancs`, `baixarLancCsv` (LancProtheus.csv, data por linha), `baixarLancXlsx` (SheetJS). `render()` chama os dois renders.
 - Relatório PDF: seções "Descritivo dos lançamentos" e "Lançamentos sugeridos" antes de "Notas e premissas".
+- Partes: campo `grupo` em cada lançamento; `gruposLanc(L)` agrupa na ordem da primeira aparição e é usado na tabela (título + subtotal), no CSV, no Excel e no PDF; mudar a parte reordena `lancSug[mes]`.

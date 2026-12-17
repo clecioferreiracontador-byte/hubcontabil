@@ -237,10 +237,10 @@ footer{display:none}
 
 <div class="summary" id="lancPanel">
   <h2>Lançamentos sugeridos <span id="lancChip" class="tag" style="font-weight:500; font-size:12px; color:var(--muted);"></span></h2>
-  <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Partidas simples do mês da data-base, cada uma com a sua data. O arquivo para o Protheus sai no layout do importador (contas só com dígitos, histórico em caixa alta, centro de custo nas contas de resultado).</div>
+  <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Partidas simples do mês da data-base, cada uma com a sua data. Use a coluna <b>Parte</b> para separar os lançamentos em etapas (ex.: “1 - Baixa do veículo vendido”): cada parte aparece com título e subtotal. O arquivo para o Protheus sai no layout do importador (contas só com dígitos, histórico em caixa alta, centro de custo nas contas de resultado).</div>
   <div style="overflow-x:auto;">
-    <table style="min-width:860px">
-      <thead><tr><th style="width:110px">Data</th><th style="width:130px">Conta débito</th><th style="width:130px">Conta crédito</th><th style="width:130px">Valor</th><th>Histórico</th><th style="width:40px"></th></tr></thead>
+    <table style="min-width:1000px">
+      <thead><tr><th style="width:150px">Parte</th><th style="width:110px">Data</th><th style="width:130px">Conta débito</th><th style="width:130px">Conta crédito</th><th style="width:130px">Valor</th><th>Histórico</th><th style="width:40px"></th></tr></thead>
       <tbody id="lancBody"></tbody><tfoot id="lancFoot"></tfoot>
     </table>
   </div>
@@ -605,39 +605,57 @@ function renderDescritivo(){
 function lancsMes(){ const k = mesDescritivo(); return lancSug[k] || (lancSug[k] = []); }
 function dataPadraoLanc(){ return competencia ? competencia.slice(8, 10) + '/' + competencia.slice(5, 7) + '/' + competencia.slice(0, 4) : ''; }
 function descConta(c){ const k = String(c || '').trim(), C = balConsorcio && balConsorcio.contas; return (C && C[k] && C[k].desc) || ''; }
-function novoLanc(){ lancsMes().push({ id: 'l' + Date.now().toString(36), data: dataPadraoLanc(), deb: '', cred: '', valor: 0, hist: '' }); save(); renderLancs(); }
+function novoLanc(){ const L = lancsMes(), ult = L[L.length - 1]; L.push({ id: 'l' + Date.now().toString(36), grupo: ult ? (ult.grupo || '') : '', data: dataPadraoLanc(), deb: '', cred: '', valor: 0, hist: '' }); save(); renderLancs(); }
 function tirarLanc(id){ const k = mesDescritivo(); lancSug[k] = lancsMes().filter(l => l.id !== id); if (!lancSug[k].length) delete lancSug[k]; save(); renderLancs(); }
 function setLanc(id, campo, v){
   const l = lancsMes().find(x => x.id === id); if (!l) return;
   l[campo] = campo === 'valor' ? toNum(v) : campo === 'hist' ? String(v).toUpperCase() : String(v).trim();
+  if (campo === 'grupo'){ const k = mesDescritivo(), arr = lancsMes(); lancSug[k] = gruposLanc(arr).reduce((a, g) => a.concat(g.itens), []); }
   save(); renderLancs();
 }
 function renderLancs(){
   const tb = document.getElementById('lancBody'); if (!tb) return;
   const L = lancSug[mesDescritivo()] || [];
   const chip = document.getElementById('lancChip'); if (chip) chip.textContent = L.length ? L.length + ' lançamento(s)' : '';
-  tb.innerHTML = L.length ? L.map(l => `<tr>
+  const linha = l => `<tr>
+    <td><input type="text" value="${esc(l.grupo || '')}" onchange="setLanc('${l.id}','grupo',this.value)" placeholder="ex.: 1 - Baixa"></td>
     <td><input type="text" value="${esc(l.data)}" onchange="setLanc('${l.id}','data',this.value)" placeholder="dd/mm/aaaa"></td>
     <td><input type="text" value="${esc(l.deb)}" onchange="setLanc('${l.id}','deb',this.value)" title="${esc(descConta(l.deb))}"><div class="small muted">${esc(descConta(l.deb))}</div></td>
     <td><input type="text" value="${esc(l.cred)}" onchange="setLanc('${l.id}','cred',this.value)" title="${esc(descConta(l.cred))}"><div class="small muted">${esc(descConta(l.cred))}</div></td>
     <td><input type="text" value="${fmtBRL(l.valor)}" onchange="setLanc('${l.id}','valor',this.value)" style="text-align:right"></td>
     <td><input type="text" value="${esc(l.hist)}" onchange="setLanc('${l.id}','hist',this.value)" style="text-transform:uppercase"></td>
-    <td><button class="ghost" type="button" title="Tirar lançamento" onclick="tirarLanc('${l.id}')" style="padding:2px 8px">×</button></td></tr>`).join('')
-    : '<tr><td colspan="6" class="muted">Nenhum lançamento sugerido neste mês. Use “+ Lançamento”.</td></tr>';
+    <td><button class="ghost" type="button" title="Tirar lançamento" onclick="tirarLanc('${l.id}')" style="padding:2px 8px">×</button></td></tr>`;
+  const temGrupo = L.some(l => (l.grupo || '').trim());
+  let html = '';
+  if (!L.length) html = '<tr><td colspan="7" class="muted">Nenhum lançamento sugerido neste mês. Use “+ Lançamento”.</td></tr>';
+  else if (!temGrupo) html = L.map(linha).join('');
+  else {
+    gruposLanc(L).forEach(g => {
+      html += `<tr><td colspan="7" style="background:var(--aud-gray-100); color:var(--aud-primary); font-weight:700; padding-top:10px;">${esc(g.nome || 'Sem parte')} <span class="small muted" style="font-weight:500">· ${g.itens.length} lançamento(s) · ${fmtBRL(g.total)}</span></td></tr>`;
+      html += g.itens.map(linha).join('');
+    });
+  }
+  tb.innerHTML = html;
   const tot = L.reduce((a, l) => a + (Number(l.valor) || 0), 0);
-  document.getElementById('lancFoot').innerHTML = L.length ? `<tr><td colspan="3"><b>Total</b></td><td style="text-align:right"><b>${fmtBRL(tot)}</b></td><td colspan="2"></td></tr>` : '';
+  document.getElementById('lancFoot').innerHTML = L.length ? `<tr><td colspan="4"><b>Total</b></td><td style="text-align:right"><b>${fmtBRL(tot)}</b></td><td colspan="2"></td></tr>` : '';
+}
+/* agrupa na ordem em que cada parte aparece pela primeira vez */
+function gruposLanc(L){
+  const ord = [], m = {};
+  L.forEach(l => { const k = (l.grupo || '').trim(); if (!m[k]){ m[k] = { nome: k, itens: [], total: 0 }; ord.push(m[k]); } m[k].itens.push(l); m[k].total += Number(l.valor) || 0; });
+  return ord;
 }
 function lancMsg(t, erro){ const e = document.getElementById('lancMsg'); if (e){ e.textContent = t; e.style.color = erro ? 'var(--aud-danger-text)' : 'var(--muted)'; } }
 function baixarLancCsv(){
   const L = lancSug[mesDescritivo()] || []; if (!L.length){ lancMsg('Não há lançamentos neste mês.', true); return; }
-  const r = LancProtheus.csv(L.map(l => ({ deb: l.deb, cred: l.cred, valor: l.valor, hist: l.hist, data: l.data })), { data: competencia, arquivo: 'lancamentos-consorcios-' + mesDescritivo() + '.csv' });
+  const r = LancProtheus.csv(gruposLanc(L).reduce((a, g) => a.concat(g.itens), []).map(l => ({ deb: l.deb, cred: l.cred, valor: l.valor, hist: l.hist, data: l.data })), { data: competencia, arquivo: 'lancamentos-consorcios-' + mesDescritivo() + '.csv' });
   lancMsg(r.linhas + ' lançamento(s) no CSV.' + (r.fora ? ' ' + r.fora + ' sem as duas contas ou sem valor ficaram fora.' : ''), !!r.fora);
 }
 function baixarLancXlsx(){
   const L = lancSug[mesDescritivo()] || []; if (!L.length){ lancMsg('Não há lançamentos neste mês.', true); return; }
-  const rows = [['Data', 'Conta débito', 'Descrição débito', 'Conta crédito', 'Descrição crédito', 'Valor', 'Histórico']];
-  L.forEach(l => rows.push([l.data, l.deb, descConta(l.deb), l.cred, descConta(l.cred), Number(l.valor) || 0, String(l.hist || '').toUpperCase()]));
-  const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 11 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 80 }];
+  const rows = [['Parte', 'Data', 'Conta débito', 'Descrição débito', 'Conta crédito', 'Descrição crédito', 'Valor', 'Histórico']];
+  gruposLanc(L).reduce((a, g) => a.concat(g.itens), []).forEach(l => rows.push([l.grupo || '', l.data, l.deb, descConta(l.deb), l.cred, descConta(l.cred), Number(l.valor) || 0, String(l.hist || '').toUpperCase()]));
+  const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 34 }, { wch: 11 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 80 }];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lançamentos'); XLSX.writeFile(wb, 'lancamentos-consorcios-' + mesDescritivo() + '.xlsx');
   lancMsg(L.length + ' lançamento(s) no Excel.');
 }
@@ -1199,8 +1217,10 @@ function gerarRelatorioPDF(){
   const LP = lancSug[mesDescritivo()] || [];
   if (LP.length){
     secao('Lançamentos sugeridos');
-    tabela(['Data', 'Débito', 'Crédito', 'Valor', 'Histórico'], LP.map(l => [l.data, l.deb, l.cred, pdfN(Number(l.valor) || 0), String(l.hist || '').toUpperCase()]),
-      ['TOTAL', '', '', pdfN(LP.reduce((a, l) => a + (Number(l.valor) || 0), 0)), ''], { columnStyles: { 0: { cellWidth: 52 }, 1: { cellWidth: 58 }, 2: { cellWidth: 58 }, 3: { cellWidth: 66 } } });
+    const comG = LP.some(l => (l.grupo || '').trim()), corpo = [];
+    gruposLanc(LP).forEach(g => { if (comG) corpo.push([{ content: (g.nome || 'Sem parte') + '  (' + pdfN(g.total) + ')', colSpan: 5, styles: { fontStyle: 'bold', fillColor: [234, 238, 245], textColor: [18, 42, 79] } }]); g.itens.forEach(l => corpo.push([l.data, l.deb, l.cred, pdfN(Number(l.valor) || 0), String(l.hist || '').toUpperCase()])); });
+    tabela(['Data', 'Débito', 'Crédito', 'Valor', 'Histórico'], corpo,
+      ['TOTAL', '', '', pdfN(LP.reduce((a, l) => a + (Number(l.valor) || 0), 0)), ''], { columnStyles: { 0: { cellWidth: 52 }, 1: { cellWidth: 58, halign: 'left' }, 2: { cellWidth: 58, halign: 'left' }, 3: { cellWidth: 66 }, 4: { halign: 'left' } } });
   }
   secao('Notas e premissas');
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(40, 45, 60);
