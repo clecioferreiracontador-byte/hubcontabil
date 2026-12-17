@@ -186,3 +186,8 @@ Book em leitura: `recarregarLeitura(forcar)` (conciliacao/book.html) compara `bo
 
 ## conciliacao/parcelamentos-federais.html — PGFN (SISPAR)
 `parseExtrato(raw)` desvia para `parseSispar(raw)` quando `ehSispar(raw)` (texto com "Saldo Devedor com Juros", "Negocia" e "Presta"). `parseSispar` tira acentos, lê os rótulos e as linhas por tabulação (prestações: nº de 4 dígitos, 10 colunas; pagamentos: item + data), monta `parcelasTodas` (Quitada → "Paga", `pgto`/`am` casados pela ordem dos pagamentos), `parcelasFuturas` (valor originário × saldo com juros ÷ sem juros) e `pagamentos` (`amort` = valor originário da prestação). `textoDeArquivo(file)` lê .txt/.html (UTF-8, ANSI ou acento quebrado). `loadPdfIntoCard` usa o texto quando o arquivo é .txt/.htm.
+
+## conciliacao/consorcios.html — descritivo e lançamentos sugeridos
+- Estado em `CONC_KEY` (`audicon-consorcios-conciliacao-v1`): `descritivo {'aaaa-mm': texto}` e `lancSug {'aaaa-mm': [{id,data,deb,cred,valor,hist}]}`; mês = `mesDescritivo()` (data-base ou 'extrato').
+- Funções: `setDescritivo`, `renderDescritivo`, `novoLanc`, `setLanc`, `tirarLanc`, `renderLancs`, `baixarLancCsv` (LancProtheus.csv, data por linha), `baixarLancXlsx` (SheetJS). `render()` chama os dois renders.
+- Relatório PDF: seções "Descritivo dos lançamentos" e "Lançamentos sugeridos" antes de "Notas e premissas".

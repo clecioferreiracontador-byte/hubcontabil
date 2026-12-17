@@ -148,6 +148,8 @@ footer{display:none}
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="vendor/jspdf/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf/jspdf.plugin.autotable.min.js"></script>
+<script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="lanc-protheus.js?v=1"></script>
 <script src="hub-db.js?v=7"></script>
 <script src="recolher.js?v=3"></script>
 <script src="mes-hub.js?v=3" data-dados="audicon-consorcios-v1,audicon-consorcios-conciliacao-v1"></script>
@@ -227,6 +229,29 @@ footer{display:none}
   <div id="concBody"></div>
 </div>
 
+<div class="summary" id="descPanel">
+  <h2>Descritivo dos lançamentos <span id="descChip" class="tag" style="font-weight:500; font-size:12px; color:var(--muted);"></span></h2>
+  <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Texto livre do mês da data-base: o que lançar, contas, cálculos e o que falta conferir. Fica guardado com a conciliação, vai no JSON exportado e sai no relatório PDF.</div>
+  <textarea id="descTxt" rows="16" style="width:100%; font-family:inherit; font-size:13px; line-height:1.45; resize:vertical;" placeholder="ex.: uso da carta contemplada, baixa de veículo dado na troca, contas e valores de cada lançamento..." oninput="setDescritivo(this.value)"></textarea>
+</div>
+
+<div class="summary" id="lancPanel">
+  <h2>Lançamentos sugeridos <span id="lancChip" class="tag" style="font-weight:500; font-size:12px; color:var(--muted);"></span></h2>
+  <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Partidas simples do mês da data-base, cada uma com a sua data. O arquivo para o Protheus sai no layout do importador (contas só com dígitos, histórico em caixa alta, centro de custo nas contas de resultado).</div>
+  <div style="overflow-x:auto;">
+    <table style="min-width:860px">
+      <thead><tr><th style="width:110px">Data</th><th style="width:130px">Conta débito</th><th style="width:130px">Conta crédito</th><th style="width:130px">Valor</th><th>Histórico</th><th style="width:40px"></th></tr></thead>
+      <tbody id="lancBody"></tbody><tfoot id="lancFoot"></tfoot>
+    </table>
+  </div>
+  <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+    <button class="ghost" type="button" onclick="novoLanc()">+ Lançamento</button>
+    <button class="primary" type="button" onclick="baixarLancCsv()">Arquivo Protheus (CSV)</button>
+    <button class="ghost" type="button" onclick="baixarLancXlsx()">Excel</button>
+    <span id="lancMsg" style="font-size:12px; color:var(--muted); align-self:center;"></span>
+  </div>
+</div>
+
 <div class="summary" id="movPanel" style="display:none;">
   <h2>Movimentação no mês <span id="movChip" class="tag" style="font-weight:500; font-size:12px; color:var(--muted);"></span></h2>
   <div style="overflow-x:auto;">
@@ -263,6 +288,8 @@ const CONC_KEY = 'audicon-consorcios-conciliacao-v1';
 const BASE_KEY = 'audicon-consorcios-base';
 const THEME_KEY = 'audicon-consorcios-tema';
 let cards = [];
+let lancSug = {};       // { 'aaaa-mm': [{ id, data (dd/mm/aaaa), deb, cred, valor, hist }] }
+let descritivo = {};    // { 'aaaa-mm': texto livre dos lançamentos do mês }
 let conc = {};          // { 'aaaa-mm-dd': {saldoAnterior, debitos, creditos, saldoFinal, passivoCP, passivoLP} }
 let concCfg = { contaAtivo: '1.2.02.1002 - CONSÓRCIOS', contaCP: '2.1.02.1003 - CONSÓRCIO (CP)', contaLP: '2.2.02.1003 - CONSÓRCIO (LP)', passivo: 'contempladas' };
 let anoComposicao = new Date().getFullYear();
@@ -564,7 +591,60 @@ function situacao(v){
   return 'Não contemplada';
 }
 
+// ---------- descritivo dos lançamentos (por mês da data-base) ----------
+function mesDescritivo(){ return competencia ? competencia.slice(0, 7) : 'extrato'; }
+function setDescritivo(t){ const k = mesDescritivo(); if (String(t).trim()) descritivo[k] = t; else delete descritivo[k]; save(); }
+function renderDescritivo(){
+  const ta = document.getElementById('descTxt'), chip = document.getElementById('descChip'); if (!ta) return;
+  const k = mesDescritivo();
+  if (document.activeElement !== ta || ta.dataset.mes !== k){ ta.value = descritivo[k] || ''; ta.dataset.mes = k; }
+  if (chip) chip.textContent = k === 'extrato' ? 'posição do extrato' : MESES[+k.slice(5, 7) - 1] + '/' + k.slice(0, 4);
+}
+
+// ---------- lançamentos sugeridos (por mês da data-base) ----------
+function lancsMes(){ const k = mesDescritivo(); return lancSug[k] || (lancSug[k] = []); }
+function dataPadraoLanc(){ return competencia ? competencia.slice(8, 10) + '/' + competencia.slice(5, 7) + '/' + competencia.slice(0, 4) : ''; }
+function descConta(c){ const k = String(c || '').trim(), C = balConsorcio && balConsorcio.contas; return (C && C[k] && C[k].desc) || ''; }
+function novoLanc(){ lancsMes().push({ id: 'l' + Date.now().toString(36), data: dataPadraoLanc(), deb: '', cred: '', valor: 0, hist: '' }); save(); renderLancs(); }
+function tirarLanc(id){ const k = mesDescritivo(); lancSug[k] = lancsMes().filter(l => l.id !== id); if (!lancSug[k].length) delete lancSug[k]; save(); renderLancs(); }
+function setLanc(id, campo, v){
+  const l = lancsMes().find(x => x.id === id); if (!l) return;
+  l[campo] = campo === 'valor' ? toNum(v) : campo === 'hist' ? String(v).toUpperCase() : String(v).trim();
+  save(); renderLancs();
+}
+function renderLancs(){
+  const tb = document.getElementById('lancBody'); if (!tb) return;
+  const L = lancSug[mesDescritivo()] || [];
+  const chip = document.getElementById('lancChip'); if (chip) chip.textContent = L.length ? L.length + ' lançamento(s)' : '';
+  tb.innerHTML = L.length ? L.map(l => `<tr>
+    <td><input type="text" value="${esc(l.data)}" onchange="setLanc('${l.id}','data',this.value)" placeholder="dd/mm/aaaa"></td>
+    <td><input type="text" value="${esc(l.deb)}" onchange="setLanc('${l.id}','deb',this.value)" title="${esc(descConta(l.deb))}"><div class="small muted">${esc(descConta(l.deb))}</div></td>
+    <td><input type="text" value="${esc(l.cred)}" onchange="setLanc('${l.id}','cred',this.value)" title="${esc(descConta(l.cred))}"><div class="small muted">${esc(descConta(l.cred))}</div></td>
+    <td><input type="text" value="${fmtBRL(l.valor)}" onchange="setLanc('${l.id}','valor',this.value)" style="text-align:right"></td>
+    <td><input type="text" value="${esc(l.hist)}" onchange="setLanc('${l.id}','hist',this.value)" style="text-transform:uppercase"></td>
+    <td><button class="ghost" type="button" title="Tirar lançamento" onclick="tirarLanc('${l.id}')" style="padding:2px 8px">×</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="muted">Nenhum lançamento sugerido neste mês. Use “+ Lançamento”.</td></tr>';
+  const tot = L.reduce((a, l) => a + (Number(l.valor) || 0), 0);
+  document.getElementById('lancFoot').innerHTML = L.length ? `<tr><td colspan="3"><b>Total</b></td><td style="text-align:right"><b>${fmtBRL(tot)}</b></td><td colspan="2"></td></tr>` : '';
+}
+function lancMsg(t, erro){ const e = document.getElementById('lancMsg'); if (e){ e.textContent = t; e.style.color = erro ? 'var(--aud-danger-text)' : 'var(--muted)'; } }
+function baixarLancCsv(){
+  const L = lancSug[mesDescritivo()] || []; if (!L.length){ lancMsg('Não há lançamentos neste mês.', true); return; }
+  const r = LancProtheus.csv(L.map(l => ({ deb: l.deb, cred: l.cred, valor: l.valor, hist: l.hist, data: l.data })), { data: competencia, arquivo: 'lancamentos-consorcios-' + mesDescritivo() + '.csv' });
+  lancMsg(r.linhas + ' lançamento(s) no CSV.' + (r.fora ? ' ' + r.fora + ' sem as duas contas ou sem valor ficaram fora.' : ''), !!r.fora);
+}
+function baixarLancXlsx(){
+  const L = lancSug[mesDescritivo()] || []; if (!L.length){ lancMsg('Não há lançamentos neste mês.', true); return; }
+  const rows = [['Data', 'Conta débito', 'Descrição débito', 'Conta crédito', 'Descrição crédito', 'Valor', 'Histórico']];
+  L.forEach(l => rows.push([l.data, l.deb, descConta(l.deb), l.cred, descConta(l.cred), Number(l.valor) || 0, String(l.hist || '').toUpperCase()]));
+  const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 11 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 80 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lançamentos'); XLSX.writeFile(wb, 'lancamentos-consorcios-' + mesDescritivo() + '.xlsx');
+  lancMsg(L.length + ' lançamento(s) no Excel.');
+}
+
 function render(){
+  renderDescritivo();
+  renderLancs();
   const vs = cards.map(viewCard);
   const rs = vs.map(computeCard);
 
@@ -999,20 +1079,20 @@ async function handleGlobalPdfUpload(ev){
 function save(){
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
-    localStorage.setItem(CONC_KEY, JSON.stringify({ conc, concCfg }));
+    localStorage.setItem(CONC_KEY, JSON.stringify({ conc, concCfg, descritivo, lancSug }));
   } catch(e){}
 }
 function load(){
   try {
     const raw = localStorage.getItem(STORAGE_KEY); if (raw) cards = JSON.parse(raw);
     const rc = localStorage.getItem(CONC_KEY);
-    if (rc){ const o = JSON.parse(rc); conc = o.conc || {}; concCfg = Object.assign(concCfg, o.concCfg || {}); }
+    if (rc){ const o = JSON.parse(rc); conc = o.conc || {}; concCfg = Object.assign(concCfg, o.concCfg || {}); descritivo = o.descritivo || {}; lancSug = o.lancSug || {}; }
     competencia = localStorage.getItem(BASE_KEY);
     if (competencia === null) competencia = '';
   } catch(e){ competencia = competencia || ''; }
 }
 function baixar(nome, blob){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click(); }
-function exportJSON(){ baixar('consorcios-audicon.json', new Blob([JSON.stringify({ cards, conc, concCfg }, null, 2)], { type: 'application/json' })); }
+function exportJSON(){ baixar('consorcios-audicon.json', new Blob([JSON.stringify({ cards, conc, concCfg, descritivo, lancSug }, null, 2)], { type: 'application/json' })); }
 function importJSON(ev){
   const file = ev.target.files[0]; ev.target.value = ''; if (!file) return;
   const rd = new FileReader();
@@ -1020,7 +1100,7 @@ function importJSON(ev){
     try {
       const d = JSON.parse(rd.result);
       if (Array.isArray(d)) cards = d;
-      else { cards = d.cards || []; conc = d.conc || {}; concCfg = Object.assign(concCfg, d.concCfg || {}); }
+      else { cards = d.cards || []; conc = d.conc || {}; concCfg = Object.assign(concCfg, d.concCfg || {}); descritivo = d.descritivo || {}; lancSug = d.lancSug || {}; }
       render();
     } catch(e){ alert('Arquivo inválido.'); }
   };
@@ -1105,6 +1185,23 @@ function gerarRelatorioPDF(){
     'Passivo esperado: ' + (concCfg.passivo === 'todas' ? 'saldo a pagar de todas as cotas.' : concCfg.passivo === 'contempladas' ? 'saldo a pagar apenas das cotas contempladas até a data-base.' : 'não considerado (controle extracontábil).')
   ];
   dados.filter(d => d.v.contemplada).forEach(d => notas.push(nomeCota(d.c, d.i) + ': contemplada em ' + d.c.dataContemplacao + ', crédito disponível R$ ' + fmtBRL(toNum(d.c.creditoDisponivel)) + '. Ao usar o crédito, baixar o ativo de consórcio contra o imobilizado e registrar o saldo devedor no passivo.'));
+  const desc = (descritivo[mesDescritivo()] || '').trim();
+  if (desc){
+    secao('Descritivo dos lançamentos');
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(40, 45, 60);
+    desc.split(/\r?\n/).forEach(par => {
+      const l = par.trim() ? doc.splitTextToSize(par, W - 2 * M) : [''];
+      if (y + l.length * 11 > H - 50){ doc.addPage(); y = M; }
+      doc.text(l, M, y + 8); y += l.length * 11 + (par.trim() ? 2 : 0);
+    });
+    y += 6;
+  }
+  const LP = lancSug[mesDescritivo()] || [];
+  if (LP.length){
+    secao('Lançamentos sugeridos');
+    tabela(['Data', 'Débito', 'Crédito', 'Valor', 'Histórico'], LP.map(l => [l.data, l.deb, l.cred, pdfN(Number(l.valor) || 0), String(l.hist || '').toUpperCase()]),
+      ['TOTAL', '', '', pdfN(LP.reduce((a, l) => a + (Number(l.valor) || 0), 0)), ''], { columnStyles: { 0: { cellWidth: 52 }, 1: { cellWidth: 58 }, 2: { cellWidth: 58 }, 3: { cellWidth: 66 } } });
+  }
   secao('Notas e premissas');
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(40, 45, 60);
   notas.forEach(n => { const l = doc.splitTextToSize('- ' + n, W - 2 * M); if (y + l.length * 11 > H - 50){ doc.addPage(); y = M; } doc.text(l, M, y + 8); y += l.length * 11 + 3; });
