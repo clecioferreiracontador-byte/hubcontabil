@@ -147,6 +147,8 @@ footer{display:none}
 </style>
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="vendor/jspdf/jspdf.umd.min.js"></script>
+<script src="vendor/jspdf/jspdf.plugin.autotable.min.js"></script>
 <script src="hub-db.js?v=7"></script>
 <script src="recolher.js?v=3"></script>
 <script src="mes-hub.js?v=3" data-dados="audicon-emprestimos-v1"></script>
@@ -182,6 +184,7 @@ tr.pago td{color:var(--aud-gray-500)}tr.mes td{background:#fbf3e8}
   <button onclick="exportJSON()">Exportar dados (JSON)</button>
   <button class="so-processo" onclick="document.getElementById('inJson').click()">Importar dados (JSON)</button>
   <button onclick="exportExcel()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5"/></svg>Exportar conciliação (Excel)</button>
+  <button onclick="gerarRelatorioPDF()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4zM9.5 1.5V4H12M6 8h4M6 10.5h4M6 13h2"/></svg>Gerar relatório (PDF)</button>
   <label>Data-base: <select id="baseSelect" onchange="setBase(this.value)"></select></label>
   <span class="pdf-msg" id="msg"></span>
   <input type="file" id="inArq" accept=".pdf,.xlsx,.xls,.csv" multiple onchange="carregarArquivos(this.files);this.value=''">
@@ -613,6 +616,106 @@ function exportExcel(){
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a1), 'Conciliacao');
   st.contratos.forEach(c => { const rows = [['Parcela', 'Vencimento', 'Valor', 'Principal', 'Juros']].concat((c.parcelas || []).map(q => [q.n, isoToBr(q.venc), q.valor, q.princ, q.juros])); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), c.nome.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31)); });
   XLSX.writeFile(wb, 'conciliacao-emprestimos-' + base.slice(0, 7) + '.xlsx');
+}
+
+// ---------- relatório PDF da conciliação do mês (mesmo padrão dos relatórios de parcelamentos e consórcios) ----------
+function gerarRelatorioPDF(){
+  if (!window.jspdf || !window.jspdf.jsPDF){ alert('A biblioteca de PDF não foi carregada (pasta "vendor\\jspdf").'); return; }
+  if (!competencia){ alert('Escolha a data-base.'); return; }
+  if (!st.contratos.length){ alert('Nenhum contrato no controle.'); return; }
+  const base = competencia, C = st.cfg;
+  const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  if (typeof doc.autoTable !== 'function'){ alert('O complemento de tabelas do PDF não foi carregado (vendor\\jspdf).'); return; }
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 36;
+  const AZUL = [18, 42, 79], CINZA = [90, 100, 115];
+  const N = v => (v === undefined || v === null || v === '' || isNaN(v)) ? '-' : fmt(v);
+  const emp = window.HubEmpresa && HubEmpresa.info ? HubEmpresa.info.nome : '';
+  let y = M;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(20, 30, 50);
+  doc.text('Conciliação de empréstimos e financiamentos', M, y + 12); y += 26;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...CINZA);
+  if (emp){ doc.text('Empresa: ' + emp, M, y + 8); y += 13; }
+  doc.text('Data-base: ' + isoToBr(base) + '   |   Curto prazo: parcelas com vencimento até ' + isoToBr(maisUmAno(base)) + '   |   ' + (bal ? 'Balancete de ' + base.slice(5, 7) + '/' + base.slice(0, 4) : 'Sem balancete do mês') + '   |   Valores em R$', M, y + 8); y += 13;
+  doc.setDrawColor(...AZUL); doc.setLineWidth(1.2); doc.line(M, y + 4, W - M, y + 4); y += 16;
+  const secao = t => { if (y > H - 130){ doc.addPage(); y = M; } doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(20, 30, 50); doc.text(t, M, y + 8); y += 14; };
+  const texto = (t, tam) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(tam || 8.5); doc.setTextColor(40, 45, 60); const l = doc.splitTextToSize(t, W - 2 * M); if (y + l.length * 11 > H - 50){ doc.addPage(); y = M; } doc.text(l, M, y + 8); y += l.length * 11 + 4; };
+  const tabela = (head, body, foot, o) => {
+    o = o || {}; const cs = {}; head.forEach((_, i) => { cs[i] = { halign: i === 0 ? 'left' : 'right' }; });
+    doc.autoTable({ startY: y, head: [head], body, foot: foot ? [foot] : undefined, theme: 'grid', margin: { left: M, right: M, bottom: 44 },
+      styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 3.2, lineColor: [205, 210, 220], lineWidth: 0.4, textColor: [25, 30, 45] },
+      headStyles: { fillColor: AZUL, textColor: 255, halign: 'center', fontStyle: 'bold' },
+      footStyles: { fillColor: [232, 237, 246], textColor: [15, 20, 35], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [247, 249, 252] }, columnStyles: Object.assign(cs, o.columnStyles || {}), showFoot: 'lastPage',
+      didParseCell: o.didParseCell });
+    y = doc.lastAutoTable.finalY + 18;
+  };
+
+  // 1. contratos
+  const T = { princ: 0, juros: 0, valor: 0, cp: 0, lp: 0, mes: 0, circ: 0, jc: 0 };
+  const rows1 = st.contratos.map(c => {
+    const p = posicao(c, base), ci = circDe(c, base), jc = ci ? r2(ci.saldo - p.princ) : NaN;
+    T.princ += p.princ; T.juros += p.juros; T.valor += p.valor; T.cp += p.cpV; T.lp += p.lpV; T.mes += p.mesV; if (ci){ T.circ += ci.saldo; T.jc += jc; }
+    return [c.nome + '\n' + (c.credor || '') + (c.numero ? ' - ' + c.numero : ''), p.n, N(p.princ), N(p.juros), N(p.valor), N(p.cpV), N(p.lpV), N(p.mesV), ci ? N(ci.saldo) : 'sem carta', ci ? N(jc) : '-'];
+  });
+  secao('1. Contratos na data-base');
+  tabela(['Contrato', 'Parcelas a vencer', 'Principal a pagar', 'Juros futuros', 'Parcelas a pagar', 'Curto prazo', 'Longo prazo', 'Vencidas no mês', 'Circularização', 'Juros corridos'],
+    rows1, ['TOTAL (' + st.contratos.length + ')', '', N(T.princ), N(T.juros), N(T.valor), N(T.cp), N(T.lp), N(T.mes), N(T.circ), N(T.jc)], { columnStyles: { 0: { cellWidth: 170 } } });
+
+  // 2. contas contábeis
+  const E = contasEsperadas(base), dif = {};
+  let te = 0, tc = 0, ti = 0;
+  const rows2 = [[C.cp, 'Empréstimos CP (parcelas com juros)', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP (parcelas com juros)', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]].map(([k, n, esp]) => {
+    const b = sfConta(k), ct = b ? r2(b.sf) : NaN, it = somaItens(k, base), df = r2(esp - (ct - it)); dif[k] = df; te += esp; tc += ct; ti += it;
+    const desc = (b && b.desc) ? b.desc : n;
+    return [k, desc, N(esp), N(ct), it ? N(it) : '-', isNaN(ct) ? '-' : N(df), isNaN(ct) ? 'sem saldo' : Math.abs(df) < 0.5 ? 'OK' : 'Diferença'];
+  });
+  secao('2. Conciliação com a contabilidade');
+  tabela(['Conta', 'Descrição', 'Esperado pelos contratos', 'Contábil (balancete)', 'Itens a tratar', 'Diferença', 'Situação'], rows2,
+    ['Líquido', 'passivo de empréstimos', N(te), N(tc), ti ? N(ti) : '-', isNaN(tc) ? '-' : N(r2(te - (tc - ti))), ''],
+    { columnStyles: { 1: { halign: 'left', cellWidth: 200 }, 6: { halign: 'center' } },
+      didParseCell: d => { if (d.section === 'body' && d.column.index === 6){ d.cell.styles.fontStyle = 'bold'; d.cell.styles.textColor = d.cell.raw === 'OK' ? [4, 117, 26] : d.cell.raw === 'Diferença' ? [190, 0, 20] : [90, 100, 115]; } } });
+  const bcp = sfConta(C.cp);
+  texto('Sinal do balancete: devedor positivo, credor negativo. Diferença = esperado - (contábil - itens a tratar). Parcelas vencidas no mês pelos contratos: ' + fmt(E.mesV) + ' (juros ' + fmt(E.mesJ) + ')' +
+    (bcp ? '; débitos do mês em ' + C.cp + ': ' + fmt(bcp.d) + (Math.abs(r2(bcp.d) - r2(E.mesV)) >= 0.5 ? ' (não batem: parcela paga fora do cronograma ou não baixada).' : ' (batem).') : '.'));
+  y += 6;
+
+  // 3. itens a tratar
+  const IT = (st.itens || []).filter(i => i.data <= base);
+  let n = 3;
+  if (IT.length){
+    secao(n++ + '. Itens a tratar (fora da conciliação)');
+    tabela(['Conta', 'Data', 'Valor', 'D/C', 'Histórico', 'Tratativa'], IT.map(i => [i.conta, isoToBr(i.data), N(i.valor), i.nat, i.hist, i.obs || '']), null,
+      { columnStyles: { 1: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'left', cellWidth: 260 }, 5: { halign: 'left' } } });
+  }
+
+  // 4. lançamentos
+  secao(n++ + '. Lançamentos de ajuste sugeridos');
+  if (!bal || Object.keys(dif).some(k => isNaN(dif[k]))) texto('Sem o balancete do mês no Book não é possível calcular os ajustes.');
+  else {
+    const L = sugerirLancamentos(dif, base);
+    if (L.aviso) texto(L.aviso);
+    const desc = k => (bal.contas[k] && bal.contas[k].desc) || '';
+    if (L.length) tabela(['Data', 'Débito', 'Crédito', 'Valor', 'Histórico'], L.map(l => [isoToBr(base), l.deb + '\n' + desc(l.deb), l.cred + '\n' + desc(l.cred), N(l.v), l.h.toUpperCase()]),
+      ['TOTAL', '', '', N(L.reduce((a, l) => a + l.v, 0)), ''], { columnStyles: { 0: { halign: 'center', cellWidth: 60 }, 1: { halign: 'left', cellWidth: 150 }, 2: { halign: 'left', cellWidth: 150 }, 4: { halign: 'left' } } });
+    else if (!L.aviso) texto('As quatro contas batem com os contratos: nenhum ajuste.');
+  }
+
+  // notas
+  secao('Notas e premissas');
+  ['Saldo esperado pelos cronogramas de cada contrato: parcelas com vencimento depois da data-base. Curto prazo = parcelas que vencem em até 12 meses; longo prazo = demais.',
+   'As contas de empréstimos registram as parcelas com juros; os juros futuros ficam nas contas redutoras de juros a apropriar e vão para a despesa (' + C.desp + ') conforme as parcelas vencem.',
+   'Circularização: saldo informado pelo banco na data-base. Juros corridos = saldo da circularização - principal a pagar pelo cronograma.',
+   'Itens a tratar ficam fora da conciliação até a regularização e são listados à parte.'].forEach(t => texto('- ' + t));
+
+  const np = doc.getNumberOfPages(), gerado = new Date().toLocaleString('pt-BR');
+  for (let i = 1; i <= np; i++){
+    doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...CINZA);
+    doc.setDrawColor(200, 205, 215); doc.setLineWidth(0.5); doc.line(M, H - 34, W - M, H - 34);
+    doc.text('Audicon Contadores - Conciliação de empréstimos e financiamentos - gerado em ' + gerado, M, H - 22);
+    doc.text('Página ' + i + ' de ' + np, W - M, H - 22, { align: 'right' });
+  }
+  if (window.__retornarPdf) return doc;
+  doc.save('conciliacao-emprestimos-' + base.slice(0, 7) + '.pdf');
 }
 
 // ---------- início ----------

@@ -192,3 +192,6 @@ Book em leitura: `recarregarLeitura(forcar)` (conciliacao/book.html) compara `bo
 - Funções: `setDescritivo`, `renderDescritivo`, `novoLanc`, `setLanc`, `tirarLanc`, `renderLancs`, `baixarLancCsv` (LancProtheus.csv, data por linha), `baixarLancXlsx` (SheetJS). `render()` chama os dois renders.
 - Relatório PDF: seções "Descritivo dos lançamentos" e "Lançamentos sugeridos" antes de "Notas e premissas".
 - Partes: campo `grupo` em cada lançamento; `gruposLanc(L)` agrupa na ordem da primeira aparição e é usado na tabela (título + subtotal), no CSV, no Excel e no PDF; mudar a parte reordena `lancSug[mes]`.
+
+## conciliacao/emprestimos.html — relatório PDF
+- `gerarRelatorioPDF()` (antes de "início"): usa `posicao`, `circDe`, `contasEsperadas`, `sfConta`, `somaItens`, `sugerirLancamentos`; carrega `vendor/jspdf` (umd + autotable). `window.__retornarPdf = true` devolve o `doc` sem baixar (testes).
