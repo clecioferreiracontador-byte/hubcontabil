@@ -172,7 +172,7 @@ footer{display:none}
 <main class="wrap">
 <div class="box">
 <div class="toolbar">
-  <button class="primary so-processo" onclick="document.getElementById('globalPdfInput').click()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4zM9.5 1.5V4H12M6 7.5h4M6 10h4"/></svg>Carregar PDF(s) de parcelamento</button>
+  <button class="primary so-processo" onclick="document.getElementById('globalPdfInput').click()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4zM9.5 1.5V4H12M6 7.5h4M6 10h4"/></svg>Carregar PDF(s) / TXT de parcelamento</button>
   <button class="so-processo" onclick="addCard()">+ Novo parcelamento em branco</button>
   <button onclick="exportJSON()">Exportar dados (JSON)</button>
   <button class="so-processo" onclick="document.getElementById('importFile').click()">Importar dados (JSON)</button>
@@ -184,13 +184,13 @@ footer{display:none}
     <select id="baseSelect" onchange="setBase(this.value)" style="width:auto; padding:6px 8px; border-radius:6px; border:1px solid var(--border); background:var(--panel); color:var(--text); font-size:13px;"></select>
   </label>
   <input type="file" id="importFile" accept="application/json" onchange="importJSON(event)">
-  <input type="file" id="globalPdfInput" accept="application/pdf" multiple onchange="handleGlobalPdfUpload(event)">
+  <input type="file" id="globalPdfInput" accept="application/pdf,.txt,.htm,.html" multiple onchange="handleGlobalPdfUpload(event)">
 </div>
 <p class="muted small" id="recImport" data-recolher="Como carregar os extratos" style="margin:10px 0 0">Envie o PDF do extrato atualizado (RFB/PGFN) de cada parcelamento — ou cole o texto manualmente — e a ferramenta extrai os valores e calcula o que deve ficar na contabilidade. Os extratos ficam salvos no Hub (neste navegador e na nuvem do Hub, para abrir em outro computador); a leitura do PDF acontece localmente.</p>
 </div>
 
 <section class="panel" id="tab-processo">
-<div class="box"><h2>Objetivo</h2><p>Garantir todo mês que os saldos dos <b>parcelamentos federais</b> (Receita Federal e PGFN) registrados na contabilidade — valor líquido, juros a apropriar, curto e longo prazo — sejam iguais aos extratos atualizados de cada parcelamento, e que os <b>juros (Selic) do mês</b> sejam apropriados.</p><p class="muted small">Quando executar: todo mês, no fechamento contábil. Os documentos são lidos neste navegador e nada é enviado para a internet.</p></div><div class="box"><h2>Arquivos necessários (todo mês)</h2><table><thead><tr><th>Arquivo</th><th>De onde vem</th><th>O que deve conter</th></tr></thead><tbody><tr><td><b>Extrato do parcelamento</b> (PDF) — um por parcelamento</td><td>e-CAC (RFB) / Regularize (PGFN)</td><td>Dívida consolidada, saldo da dívida, juros incidentes, saldo devedor, lista de parcelas e histórico de pagamentos.</td></tr><tr><td><b>Balancete / razão do mês</b></td><td>Contabilidade</td><td>Saldos das contas de parcelamentos (curto e longo prazo) e de juros a apropriar.</td></tr></tbody></table></div><div class="box"><h2>Passo a passo</h2><ol class="steps"><li><b>Baixar</b> o extrato atualizado de cada parcelamento.</li><li>Na etapa <b>2 · Conferência</b>, clicar em <b>Carregar PDF(s)</b> e selecionar todos os extratos (parcelamento já cadastrado é atualizado pelo número).</li><li>Escolher a <b>data-base</b> = último dia do mês. A posição é reconstruída pelo histórico de pagamentos e pelo fator Selic de cada mês.</li><li>Conferir o <b>resumo consolidado</b>: valor líquido, juros a apropriar, saldo devedor, curto e longo prazo.</li><li>Conferir a <b>movimentação do mês</b>: saldo anterior + consolidação + juros − pagamentos = saldo. Diferença indica parcela em análise ou ajuste de cronograma.</li><li>Comparar com o <b>balancete</b> (líquido CP/LP e juros a apropriar CP/LP) e lançar os <b>juros do período</b> e a reclassificação de longo para curto prazo.</li><li>Gerar o <b>relatório (PDF)</b>, <b>exportar os dados (JSON)</b> e arquivar junto ao fechamento. Marcar o checklist abaixo.</li></ol></div><div class="box"><h2>Regras da conferência</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody><tr><td>R1</td><td><b>Saldo devedor</b> = saldo da dívida (valor líquido) + juros incidentes acumulados.</td></tr><tr><td>R2</td><td><b>Curto prazo</b> = próximas até 12 parcelas em aberto (valor atualizado); <b>longo prazo</b> = saldo devedor − curto prazo. Os juros a apropriar são rateados na mesma proporção.</td></tr><tr><td>R3</td><td><b>% pago</b> = amortizações ÷ dívida consolidada; <b>% a pagar</b> = saldo da dívida ÷ dívida consolidada.</td></tr><tr><td>R4</td><td><b>Juros do período</b>: exato quando há fechamento/extrato anterior (variação dos juros incidentes + juros quitados no mês); senão, estimativa proporcional ao tempo desde a consolidação.</td></tr><tr><td>R5</td><td>Parcelas “Em análise” (pagamento em processamento) ainda compõem o saldo devedor do extrato.</td></tr></tbody></table><p class="muted small" style="margin-top:10px">Fórmulas: Saldo devedor = Saldo da dívida (consolidação) + Juros incidentes acumulados. Curto prazo = próximas até 12 parcelas × valor da parcela. Longo prazo = Saldo devedor − Curto prazo.
+<div class="box"><h2>Objetivo</h2><p>Garantir todo mês que os saldos dos <b>parcelamentos federais</b> (Receita Federal e PGFN) registrados na contabilidade — valor líquido, juros a apropriar, curto e longo prazo — sejam iguais aos extratos atualizados de cada parcelamento, e que os <b>juros (Selic) do mês</b> sejam apropriados.</p><p class="muted small">Quando executar: todo mês, no fechamento contábil. Os documentos são lidos neste navegador e nada é enviado para a internet.</p></div><div class="box"><h2>Arquivos necessários (todo mês)</h2><table><thead><tr><th>Arquivo</th><th>De onde vem</th><th>O que deve conter</th></tr></thead><tbody><tr><td><b>Extrato do parcelamento</b> (PDF) — um por parcelamento</td><td>e-CAC (RFB) / Regularize (PGFN)</td><td>Dívida consolidada, saldo da dívida, juros incidentes, saldo devedor, lista de parcelas e histórico de pagamentos.</td></tr><tr><td><b>Balancete / razão do mês</b></td><td>Contabilidade</td><td>Saldos das contas de parcelamentos (curto e longo prazo) e de juros a apropriar.</td></tr></tbody></table></div><div class="box"><h2>Passo a passo</h2><ol class="steps"><li><b>Baixar</b> o extrato atualizado de cada parcelamento.</li><li>Na etapa <b>2 · Conferência</b>, clicar em <b>Carregar PDF(s)</b> e selecionar todos os extratos (parcelamento já cadastrado é atualizado pelo número).</li><li><b>PGFN (SISPAR):</b> o PDF da tela sai ilegível. Na consulta da negociação, pressione Ctrl+A e Ctrl+C, cole no Bloco de Notas e salve em .txt (um por negociação); carregue os .txt junto com os PDFs da Receita, ou cole o texto no cartão.</li><li>Escolher a <b>data-base</b> = último dia do mês. A posição é reconstruída pelo histórico de pagamentos e pelo fator Selic de cada mês.</li><li>Conferir o <b>resumo consolidado</b>: valor líquido, juros a apropriar, saldo devedor, curto e longo prazo.</li><li>Conferir a <b>movimentação do mês</b>: saldo anterior + consolidação + juros − pagamentos = saldo. Diferença indica parcela em análise ou ajuste de cronograma.</li><li>Comparar com o <b>balancete</b> (líquido CP/LP e juros a apropriar CP/LP) e lançar os <b>juros do período</b> e a reclassificação de longo para curto prazo.</li><li>Gerar o <b>relatório (PDF)</b>, <b>exportar os dados (JSON)</b> e arquivar junto ao fechamento. Marcar o checklist abaixo.</li></ol></div><div class="box"><h2>Regras da conferência</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody><tr><td>R1</td><td><b>Saldo devedor</b> = saldo da dívida (valor líquido) + juros incidentes acumulados.</td></tr><tr><td>R2</td><td><b>Curto prazo</b> = próximas até 12 parcelas em aberto (valor atualizado); <b>longo prazo</b> = saldo devedor − curto prazo. Os juros a apropriar são rateados na mesma proporção.</td></tr><tr><td>R3</td><td><b>% pago</b> = amortizações ÷ dívida consolidada; <b>% a pagar</b> = saldo da dívida ÷ dívida consolidada.</td></tr><tr><td>R4</td><td><b>Juros do período</b>: exato quando há fechamento/extrato anterior (variação dos juros incidentes + juros quitados no mês); senão, estimativa proporcional ao tempo desde a consolidação.</td></tr><tr><td>R5</td><td>Parcelas “Em análise” (pagamento em processamento) ainda compõem o saldo devedor do extrato.</td></tr></tbody></table><p class="muted small" style="margin-top:10px">Fórmulas: Saldo devedor = Saldo da dívida (consolidação) + Juros incidentes acumulados. Curto prazo = próximas até 12 parcelas × valor da parcela. Longo prazo = Saldo devedor − Curto prazo.
   % pago = Amortizações / Dívida consolidada. % a pagar = Saldo da dívida (líquido) / Dívida consolidada (soma 100% com % pago).
   Juros do período = exato quando informado o extrato anterior (Δ juros incidentes); caso contrário, estimativa proporcional ao tempo decorrido desde a consolidação.</p></div><div class="box"><h2>Checklist do fechamento</h2><ul class="cl"><li><label><input type="checkbox"> <span>Extratos de todos os parcelamentos carregados</span></label></li><li><label><input type="checkbox"> <span>Data-base = último dia do mês</span></label></li><li><label><input type="checkbox"> <span>Movimentação do mês sem diferença (ou justificada)</span></label></li><li><label><input type="checkbox"> <span>Valor líquido CP/LP conferido com o balancete</span></label></li><li><label><input type="checkbox"> <span>Juros a apropriar CP/LP conferidos com o balancete</span></label></li><li><label><input type="checkbox"> <span>Juros do período lançados</span></label></li><li><label><input type="checkbox"> <span>Reclassificação de longo para curto prazo feita</span></label></li><li><label><input type="checkbox"> <span>Relatório PDF gerado e dados exportados (JSON)</span></label></li></ul><button class="ghost" id="btnLimparChecklist" type="button">Limpar checklist (novo mês)</button></div>
 </section>
@@ -339,7 +339,65 @@ function monthsBetween(d1, d2){
 }
 
 // ---------- extrato parser ----------
+// ---------- PGFN / SISPAR: texto copiado da tela "Consulta de Negociações" (Ctrl+A, Ctrl+C) ----------
+// O PDF que o navegador gera dessa tela sai com a fonte sem mapa de caracteres (texto ilegível), por isso a PGFN entra
+// pelo texto: colado no cartão ou salvo em .txt. Linhas separadas por tabulação. O SISPAR não atualiza as prestações em
+// aberto: o fator Selic de hoje é saldo devedor com juros ÷ saldo devedor sem juros, aplicado a cada prestação. Cada
+// pagamento quita a prestação seguinte (pela ordem), então a dívida amortizada é o valor originário da prestação.
+function ehSispar(raw){ return /Saldo Devedor com Juros/i.test(raw) && /Negocia/i.test(raw) && /Presta/i.test(raw); }
+function parseSispar(raw){
+  const t = String(raw).normalize('NFD').replace(/[^\x00-\x7F]/g, '').replace(/\r/g, '');
+  const res = {}, num = s => s ? toNum(s) : undefined, val = re => { const m = t.match(re); return m ? m[1].trim() : ''; };
+  const n = val(/mero da Negocia\w*:\s*(\d{5,})/i);
+  if (n) res.parcelamento = 'PGFN ' + n;
+  res.nome = val(/Nome Contribuinte\s+([^\t\n]+)/i) || undefined;
+  res.cnpj = val(/CPF\/CNPJ Contribuinte:\s*([\d.\/-]{14,18})/i) || undefined;
+  res.dataConsolidacao = val(/Data da Consolida\w*:\s*(\d{2}\/\d{2}\/\d{4})/i) || undefined;
+  res.dataExtrato = val(/Data e Hora de login:\s*(\d{2}\/\d{2}\/\d{4})/i) || undefined;
+  res.dividaConsolidada = num(val(/Valor Consolidado:\s*([\d.,]+)/i));
+  res.saldoDivida = num(val(/Saldo Devedor sem Juros:\s*([\d.,]+)/i));
+  res.saldoDevedor = num(val(/Saldo Devedor com Juros:\s*([\d.,]+)/i));
+  const tot = parseInt(val(/Quantidade de Presta\w*:\s*(\d+)/i), 10); if (tot) res.totalParcelas = tot;
+  if (res.saldoDivida !== undefined && res.saldoDevedor !== undefined) res.jurosIncidentes = r2(res.saldoDevedor - res.saldoDivida);
+  if (res.dividaConsolidada !== undefined && res.saldoDivida !== undefined) res.amortizacoes = r2(res.dividaConsolidada - res.saldoDivida);
+  const f = res.saldoDivida > 0 && res.saldoDevedor > 0 ? res.saldoDevedor / res.saldoDivida : 1;
+  const linhas = t.split('\n').map(l => l.trim());
+  const prest = [], pags = [];
+  linhas.forEach(l => {
+    const c = l.split('\t').map(x => x.trim());
+    if (/^\d{4}$/.test(c[0]) && c.length >= 10 && /^\d{2}\/\d{2}\/\d{4}$/.test(c[8])){
+      const sit = c[9] || '', orig = num(c[2]);
+      prest.push({ n: parseInt(c[0], 10), venc: c[8], orig, atual: /quitad/i.test(sit) ? 0 : r2(orig * f), situacao: /quitad/i.test(sit) ? 'Paga' : sit });
+    } else if (/^\d{1,3}$/.test(c[0]) && /^\d{2}\/\d{2}\/\d{4}$/.test(c[1] || '') && c.length >= 9){
+      pags.push({ item: parseInt(c[0], 10), data: c[1], valor: num(c[c.length - 1]) });
+    }
+  });
+  if (!prest.length) return res;
+  prest.sort((a, b) => a.n - b.n);
+  pags.sort((a, b) => parseBRDate(a.data) - parseBRDate(b.data) || a.item - b.item);
+  const pagas = prest.filter(r => r.situacao === 'Paga');
+  pags.forEach((pg, i) => { const r = pagas[i]; pg.amort = r ? r.orig : pg.valor; if (r){ r.pgto = pg.data; r.am = r.orig; } });
+  res.parcelasTodas = prest;
+  res.parcelasPagas = pagas.length;
+  const pend = prest.filter(r => r.situacao !== 'Paga');
+  res.parcelasFuturas = pend.map(r => ({ vencimento: r.venc, saldoAtualizado: r.atual, situacao: r.situacao }));
+  res.qtdRestante = pend.length;
+  if (pend.length) res.valorParcela = pend[0].atual;
+  res.parcelasEmAnalise = 0;
+  if (pags.length) res.pagamentos = pags.map(p => ({ data: p.data, valor: p.valor, amort: p.amort, juros: r2(p.valor - p.amort) }));
+  return res;
+}
+// texto de arquivo .txt/.htm: UTF-8 (com ou sem acento quebrado) ou ANSI
+async function textoDeArquivo(file){
+  const buf = await file.arrayBuffer();
+  let s; try { s = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch(e){ s = new TextDecoder('windows-1252').decode(buf); }
+  if (/\u00C3[\u0080-\u00BF]/.test(s)){ try { s = decodeURIComponent(escape(s)); } catch(e){} }
+  if (/\.html?$/i.test(file.name)){ const d = new DOMParser().parseFromString(s, 'text/html'); s = d.body ? d.body.innerText || d.body.textContent : s; }
+  return s;
+}
+
 function parseExtrato(raw){
+  if (ehSispar(raw)) return parseSispar(raw);
   let flat = raw.replace(/\r/g,' ').replace(/\n/g,' ').replace(/\s+/g,' ').trim();
   flat = flat.replace(/(A vencer)(?=\d)/g, '$1 ').replace(/(Paga)(?=\d)/g, '$1 ');
 
@@ -748,7 +806,7 @@ function render(){
         <div class="paste-box">
           <div class="paste-actions" style="margin:0 0 10px;">
             <button class="primary" onclick="document.getElementById('pdfInput-${c.id}').click()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12 4v10.5H4zM9.5 1.5V4H12M6 7.5h4M6 10h4"/></svg>Carregar PDF deste parcelamento</button>
-            <input type="file" id="pdfInput-${c.id}" accept="application/pdf" onchange="handleCardPdfUpload('${c.id}', event)">
+            <input type="file" id="pdfInput-${c.id}" accept="application/pdf,.txt,.htm,.html" onchange="handleCardPdfUpload('${c.id}', event)">
             <span class="parse-msg" id="msg-${c.id}"></span>
           </div>
           <details>
@@ -1049,10 +1107,11 @@ async function pdfToText(file){
 async function loadPdfIntoCard(cardId, file, msgEl){
   if (msgEl){ msgEl.className = 'parse-msg pdf-msg'; msgEl.textContent = 'Lendo PDF...'; }
   try {
-    const text = await pdfToText(file);
+    const ehTexto = /\.(txt|html?)$/i.test(file.name) || /^text\//.test(file.type);
+    const text = ehTexto ? await textoDeArquivo(file) : await pdfToText(file);
     const parsed = parseExtrato(text);
     if (parsed.saldoDevedor === undefined && parsed.dividaConsolidada === undefined) {
-      throw new Error('não parece ser um extrato de parcelamento da RFB/PGFN');
+      throw new Error(ehTexto ? 'o texto não parece ser a consulta de negociação do SISPAR (PGFN)' : 'não parece ser um extrato de parcelamento da RFB/PGFN. PGFN: o PDF da tela do SISPAR sai ilegível, salve o texto da tela (Ctrl+A, Ctrl+C) em .txt');
     }
     let c = cardId ? cards.find(x=>x.id===cardId) : null;
     if (!c && parsed.parcelamento) c = cards.find(x=>x.parcelamento === parsed.parcelamento);
