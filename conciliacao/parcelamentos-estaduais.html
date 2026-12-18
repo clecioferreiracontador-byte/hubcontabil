@@ -151,7 +151,7 @@ footer{display:none}
 <script src="hub-db.js?v=7"></script>
 <script src="recolher.js?v=3"></script>
 <script src="lanc-protheus.js?v=1"></script>
-<script src="mes-hub.js?v=3" data-dados="audicon-parcelamentos-estaduais-v1"></script>
+<script src="mes-hub.js?v=3" data-dados="audicon-parcelamentos-estaduais-v1,audicon-parcelamentos-estaduais-analise-v1"></script>
 <style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
 </head>
 <body>
@@ -1542,6 +1542,53 @@ const CONTAS_PARC = CONTAS_PARC_EMP[EMP_PARC];
 const DESP_PARC_EMP = { datacom: { conta: '3.2.2.01.02.00011', desc: 'Juros sobre parcelamentos' } };
 const CP_ = k => CONTAS_PARC.find(x => x.campo === k).conta, curtoC = c => c.split('.').pop();
 const LS_SUP_HUB = 'aud-hub-suportes', FONTE_PARC = 'Parcelamentos estaduais';
+// ---------- lançamentos da análise (definidos pelo contador, por mês): prevalecem sobre a sugestão automática ----------
+const ANALISE_KEY = 'audicon-parcelamentos-estaduais-analise-v1';   // { 'aaaa-mm': { texto, lancs: [{ id, data, deb, cred, valor, hist }] } }
+let analise = {}; try { analise = JSON.parse(localStorage.getItem(ANALISE_KEY) || '{}'); } catch(e){ analise = {}; }
+function escAn(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+function salvarAnalise(){ try { localStorage.setItem(ANALISE_KEY, JSON.stringify(analise)); } catch(e){} }
+function mesAnalise(){ return competencia ? competencia.slice(0, 7) : ''; }
+function analiseMes(cria){ const k = mesAnalise(); if (!k) return null; if (!analise[k] && cria) analise[k] = { texto: '', lancs: [] }; return analise[k] || null; }
+function descContaParc(c){ const C = balContabil && balContabil.contas; c = String(c || '').trim(); return (C && C[c] && C[c].desc) || ''; }
+function novoLancAn(){ const a = analiseMes(true); if (!a) { alert('Escolha a data-base.'); return; } a.lancs.push({ id: 'a' + Date.now().toString(36), data: competencia.split('-').reverse().join('/'), deb: '', cred: '', valor: 0, hist: '' }); salvarAnalise(); render(); }
+function setLancAn(id, campo, v){ const a = analiseMes(); const l = a && a.lancs.find(x => x.id === id); if (!l) return; l[campo] = campo === 'valor' ? toNum(v) : campo === 'hist' ? String(v).toUpperCase() : String(v).trim(); salvarAnalise(); render(); }
+function tirarLancAn(id){ const a = analiseMes(); if (!a) return; a.lancs = a.lancs.filter(x => x.id !== id); if (!a.lancs.length && !String(a.texto || '').trim()) delete analise[mesAnalise()]; salvarAnalise(); render(); }
+function setTextoAn(t){ const a = analiseMes(true); if (!a) return; a.texto = t; if (!a.lancs.length && !String(t).trim()) delete analise[mesAnalise()]; salvarAnalise(); }
+function baixarCsvAnalise(){
+  const a = analiseMes(); if (!a || !a.lancs.length) return;
+  const r = LancProtheus.csv(a.lancs.map(l => ({ deb: l.deb, cred: l.cred, valor: l.valor, hist: l.hist, data: l.data })), { data: competencia, arquivo: 'lancamentos-parcelamentos-estaduais-' + mesAnalise() + '.csv' });
+  if (!r.linhas) alert('Nenhum lançamento com as duas contas definidas para exportar.');
+  else if (r.fora) alert(r.linhas + ' lançamento(s) no CSV. ' + r.fora + ' com conta a confirmar ficaram fora: lance esses à mão depois de definir a conta.');
+}
+function blocoAnalise(linhas){
+  const a = analiseMes(), L = a ? a.lancs : [];
+  const ehConta = c => /^\d+(\.\d+)+$/.test(String(c || '').trim());
+  // prova: saldo do balancete + lançamentos da análise × valor pelos extratos, conta a conta
+  let prova = '';
+  if (L.length && balContabil){
+    const mov = {}; L.forEach(l => { const v = Number(l.valor) || 0; if (ehConta(l.deb)) mov[l.deb] = (mov[l.deb] || 0) + v; if (ehConta(l.cred)) mov[l.cred] = (mov[l.cred] || 0) - v; });
+    const pend = L.filter(l => !ehConta(l.deb) || !ehConta(l.cred));
+    const mostra = v => isNaN(v) ? '—' : fmtBRL(Math.abs(v)) + (Math.abs(v) >= 0.005 ? (v < 0 ? ' C' : ' D') : '');
+    prova = '<h3 style="margin:14px 0 6px">Saldos depois dos lançamentos</h3><div style="overflow-x:auto;"><table><thead><tr><th>Conta</th><th>Descrição</th><th>Balancete</th><th>Lançamentos</th><th>Depois</th><th>Extratos</th><th>Situação</th></tr></thead><tbody>' +
+      linhas.map(l => { const m = r2(mov[l.k.conta] || 0), dep = isNaN(l.sal) ? NaN : r2(l.sal + m), df = isNaN(dep) ? NaN : r2(dep - l.calc);
+        return `<tr><td>${l.k.conta}</td><td>${escAn(l.desc)}</td><td>${mostra(l.sal)}</td><td>${m ? mostra(m) : '—'}</td><td>${mostra(dep)}</td><td>${mostra(l.calc)}</td><td>${isNaN(df) ? '—' : Math.abs(df) < 1 ? '<span class="tag" style="color:#1e7b34">Conciliada</span>' : '<span class="tag" style="color:#c00000">Falta ' + fmtBRL(Math.abs(df)) + '</span>'}</td></tr>`; }).join('') +
+      '</tbody></table></div>' + (pend.length ? '<div style="font-size:12px; color:#8a5a00; margin-top:6px;">' + pend.length + ' lançamento(s) com conta a confirmar entram na prova só pelo lado com conta definida.</div>' : '');
+    const res = L.reduce((x, l) => x + (/^[3-9]/.test(String(l.deb).trim()) ? (Number(l.valor) || 0) : 0) - (/^[3-9]/.test(String(l.cred).trim()) ? (Number(l.valor) || 0) : 0), 0);
+    if (Math.abs(res) >= 0.01) prova += '<div style="font-size:12px; color:var(--muted); margin-top:6px;">Efeito no resultado: ' + fmtBRL(Math.abs(res)) + (res > 0 ? ' de despesa' : ' de redução de despesa') + '.</div>';
+  }
+  const linha = l => `<tr>
+    <td><input type="text" value="${escAn(l.data)}" onchange="setLancAn('${l.id}','data',this.value)" style="width:96px"></td>
+    <td><input type="text" value="${escAn(l.deb)}" onchange="setLancAn('${l.id}','deb',this.value)" style="width:120px"><div style="font-size:11px; color:var(--muted)">${escAn(descContaParc(l.deb))}</div></td>
+    <td><input type="text" value="${escAn(l.cred)}" onchange="setLancAn('${l.id}','cred',this.value)" style="width:120px"><div style="font-size:11px; color:var(--muted)">${escAn(descContaParc(l.cred))}</div></td>
+    <td><input type="text" value="${fmtBRL(Number(l.valor) || 0)}" onchange="setLancAn('${l.id}','valor',this.value)" style="width:110px; text-align:right"></td>
+    <td style="text-align:left"><input type="text" value="${escAn(l.hist)}" onchange="setLancAn('${l.id}','hist',this.value)" style="width:100%; min-width:320px; text-transform:uppercase"></td>
+    <td><button type="button" class="ghost" title="Tirar lançamento" onclick="tirarLancAn('${l.id}')" style="padding:2px 8px">×</button></td></tr>`;
+  return '<h3 style="margin:16px 0 6px">Lançamentos da análise <span class="tag" style="font-weight:500; font-size:12px">' + (L.length ? L.length + ' lançamento(s) · fazer estes' : 'nenhum') + '</span></h3>' +
+    '<div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Lançamentos definidos na análise do mês (razão × extratos). Quando existem, são eles que deixam as contas corretas; a sugestão automática abaixo fica só como referência.</div>' +
+    '<textarea rows="' + (a && a.texto ? 7 : 2) + '" style="width:100%; font-family:inherit; font-size:13px; line-height:1.45; resize:vertical;" placeholder="Explicação da diferença e do que cada lançamento corrige..." oninput="setTextoAn(this.value)">' + escAn(a ? a.texto || '' : '') + '</textarea>' +
+    (L.length ? '<div style="overflow-x:auto; margin-top:8px;"><table style="min-width:900px"><thead><tr><th>Data</th><th>Débito</th><th>Crédito</th><th>Valor</th><th>Histórico</th><th></th></tr></thead><tbody>' + L.map(linha).join('') + '</tbody></table></div>' : '') +
+    '<div style="margin:8px 0; display:flex; gap:8px; flex-wrap:wrap;"><button type="button" class="ghost" onclick="novoLancAn()">+ Lançamento</button>' + (L.length ? '<button type="button" class="primary" onclick="baixarCsvAnalise()">Baixar CSV de importação (Protheus)</button>' : '') + '</div>' + prova;
+}
 let balContabil = null, balMesContabil = '';
 const fimDoMes = ym => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m, 0); return ym + '-' + String(d.getDate()).padStart(2, '0'); };
 async function carregarBalContabil(){
@@ -1661,7 +1708,12 @@ function renderContabil(totals){
     } catch(e){}
   }
   document.getElementById('contInfo').textContent = info;
-  const lc = document.getElementById('contLanc'); if (lc) lc.innerHTML = lancParc(linhas);
+  const lc = document.getElementById('contLanc');
+  if (lc){
+    const aut = lancParc(linhas), temAn = !!(analiseMes() && analiseMes().lancs.length);
+    const ta = lc.querySelector('textarea'), foco = ta && document.activeElement === ta;
+    if (!foco) lc.innerHTML = (competencia ? blocoAnalise(linhas) : '') + (temAn && aut ? '<details style="margin-top:12px"><summary style="cursor:pointer; font-size:13px; color:var(--muted)">Sugestão automática pelas diferenças (referência)</summary>' + aut + '</details>' : aut);
+  }
 }
 
 // ---------- init ----------
