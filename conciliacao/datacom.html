@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
-<!-- Conciliação da Nuvem Datacom pelos relatórios do Sankhya (.xls) e da folha do Pessoal W (PDF: provisões de 13º e férias, resumos da folha): Saldos Contas, 1360 Contas a Pagar, 1361 Contas a Receber,
+<!-- Conciliação da Nuvem Datacom pelos relatórios do Sankhya (.xls) e da folha do Pessoal W (PDF: provisões de 13º e férias, resumos da folha) e do extrato consolidado do Itaú (PDF, aba Saldos bancários): Saldos Contas, 1360 Contas a Pagar, 1361 Contas a Receber,
      1362 Recibos de Locação, 1363 NFEs Serviços, 1364 Cancelamento de Recibos, 1367 Parcelas Pagas de Consórcios; empréstimos pela
      planilha Price (tabela de cada contrato). Cada relatório é reconhecido pelo título da 1ª linha e guardado para o mês do Book do Hub.
      O saldo de cada conta pelo relatório é comparado com o balancete do mês (Book do Hub; se o mês não estiver lá, a aba
@@ -184,7 +184,7 @@ td.cas{color:var(--aud-gray-500)}
 const LS = 'aud-datacom-rel-v1', LS_SUP = 'aud-hub-suportes', TOL = 0.05;
 // cada assunto é uma aba própria no Hub (?sec=...), com a própria fonte de suporte no Book
 const SECOES = {
-  bancos: { nome: 'Saldos bancários', fonte: 'Saldos bancários', rels: ['bancos'] },
+  bancos: { nome: 'Saldos bancários', fonte: 'Saldos bancários', rels: ['bancos', 'extitau'] },
   receber: { nome: 'Contas a receber', fonte: 'Contas a receber', rels: ['receber', 'razcli'] },
   pagar: { nome: 'Contas a pagar', fonte: 'Contas a pagar', rels: ['pagar'] },
   consorcios: { nome: 'Consórcios pagos', fonte: 'Consórcios pagos', rels: ['consorcios'] },
@@ -201,6 +201,8 @@ const FONTES = Object.values(SECOES).map(s => s.fonte).filter(Boolean);
 // relatórios do Sankhya: tipo, nome e como reconhecer pelo título da 1ª linha
 const RELS = [
   { tipo: 'bancos', nome: 'Saldos Contas', re: /^SALDOS? (DE )?CONTAS/ },
+  // extrato mensal do Itaú (conta corrente + aplicação automática), reconhecido pelo conteúdo (lerExtratoItau)
+  { tipo: 'extitau', nome: 'Extrato consolidado Itaú (PDF)', re: /(?!)/ },
   { tipo: 'pagar', nome: '1360 · Contas a Pagar', re: /^1360\b|CONTAS A PAGAR/ },
   { tipo: 'receber', nome: '1361 · Contas a Receber', re: /^1361\b|CONTAS A RECEBER/ },
   { tipo: 'recibos', nome: '1362 · Recibos de Locação', re: /^1362\b|RECIBOS DE LOCACAO/ },
@@ -224,7 +226,7 @@ const NOME_REL = Object.fromEntries(RELS.map(r => [r.tipo, r.nome]));
 // relatórios desta aba: no Hub cada aba importa só os dela (sem ?sec=, todos)
 const RELS_SEC = RELS.filter(r => !SEC || SECOES[SEC].rels.includes(r.tipo));
 // extensão dos arquivos da aba: os relatórios da folha são PDF, os do Sankhya .xls
-const EXT_SEC = RELS_SEC.every(r => /\(PDF\)$/.test(r.nome)) ? 'PDF' : '.xls';
+const EXT_SEC = RELS_SEC.every(r => /\(PDF\)$/.test(r.nome)) ? 'PDF' : RELS_SEC.some(r => /\(PDF\)$/.test(r.nome)) && SEC ? '.xls ou PDF' : '.xls';
 const secDoRel = t => Object.keys(SECOES).find(s => SECOES[s].rels.includes(t));
 // colunas lidas (cabeçalho normalizado, sem acento e em maiúsculas)
 const COLS = {
@@ -552,12 +554,34 @@ function lerFolhaPdf(pags, T){
   if (!tipo) throw new Error('não reconheci o tipo da folha (mês, adiantamento, 13º ou férias)');
   return { tipo, mes: comp ? comp[2] + '-' + comp[1] : '', emissao: emi ? isoData(emi[1]) : '', linhas, extra };
 }
+// Extrato consolidado do Itaú ("extrato mensal ag ... cc ... nov 2026"): saldo da conta corrente, da aplicação automática (principal,
+// como na contabilidade) e o total. Só os totais são lidos; os lançamentos do dia a dia não entram na conferência.
+const MES_EXT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], RE_EXT_ITAU = /^extrato mensal\s+ag\s+(\S+)\s+cc\s+(\S+)\s+([a-z]{3})\s+(\d{4})/i;
+function lerExtratoItau(pags){
+  const T = pags.flat().map(l => l.t), cab = T.map(t => t.match(RE_EXT_ITAU)).find(Boolean), mm = MES_EXT.indexOf(cab[3].toLowerCase()) + 1;
+  const vals = t => (String(t).match(/-?[\d.]*\d,\d\d-?/g) || []).map(vBR), acha = (re, de) => T.slice(de || 0).find(t => re.test(t));
+  const topo = vals(acha(/^01\. Conta Corrente/i)), datas = (acha(/^saldo em \d.*saldo em \d/i) || '').match(/\d\d\/\d\d\/\d\d/g) || [];
+  const mov = vals(T.find((t, i) => i && /^total entradas\b/i.test(T.slice(Math.max(0, i - 3), i).find(x => /^total entradas/i.test(x)) || '') && vals(t).length === 2));
+  const cc = vals(acha(/^Saldo em C\/C\b/i))[0], fim = vals(acha(/^Saldo final\b/i))[0];
+  const ir = T.findIndex(t => /^resumo - m/i.test(t)), res = re => ir < 0 ? [] : vals(acha(re, ir));
+  const pr = res(/^principal\b/i), bru = res(/^bruto\b/i), liq = res(/^l.quido\b/i), total = topo[1] !== undefined ? topo[1] : fim;
+  if (!mm || cc === undefined || total === undefined) throw new Error('é um extrato mensal do Itaú, mas não achei os saldos do fim do mês');
+  const apl = pr.length ? pr[pr.length - 1] : 0;
+  if (Math.abs(r2(cc + apl - total)) > TOL) throw new Error('no extrato do Itaú, conta corrente (' + fmt(cc) + ') + aplicação (' + fmt(apl) + ') não fecha com o saldo total (' + fmt(total) + ')');
+  if (mov.length === 2 && Math.abs(r2(topo[0] + mov[0] - mov[1] - total)) > TOL) throw new Error('no extrato do Itaú, saldo anterior + entradas − saídas não fecha com o saldo final');
+  const emi = T.map(t => t.match(/\bI?\d{6} \w+ (\d\d\/\d\d\/\d{4}) /)).find(Boolean), d4 = d => d ? d.slice(0, 6) + '20' + d.slice(6) : '';
+  return { tipo: 'extitau', mes: cab[4] + '-' + String(mm).padStart(2, '0'), emissao: emi ? isoData(emi[1]) : '',
+    linhas: [{ id: 'cc', nome: 'Conta corrente', saldo: cc }, { id: 'apl', nome: 'Aplicação automática (principal)', saldo: apl }],
+    extra: { ag: cab[1], cc: cab[2], ini: topo[0], total, ent: mov[0], sai: mov[1], de: d4(datas[0]), ate: d4(datas[1]), bruto: bru[bru.length - 1], liquido: liq[liq.length - 1] } };
+}
 async function lerPdfPessoal(f){
   if (!window.pdfjsLib) throw new Error('o leitor de PDF não carregou');
   const pags = await linhasPdf(f), T = norm(pags.flat().slice(0, 400).map(l => l.t).join(' | '));
+  if (pags.flat().some(l => RE_EXT_ITAU.test(l.t))) return lerExtratoItau(pags);
   if (/PROVISAO DE/.test(T) && /SDO\.? ATUAL/.test(T)) return lerProvisaoPdf(pags, T);
   if (pags.flat().some(l => /^RESUMO GERAL/.test(norm(l.t)))) return lerFolhaPdf(pags, T);
-  throw new Error('PDF não reconhecido: esperado um relatório da folha (provisão de 13º/férias ou resumo da folha)');
+  throw new Error('PDF não reconhecido: ' + (SEC === 'bancos' ? 'esta aba lê o extrato consolidado do Itaú (“extrato mensal”, com a conta corrente e a aplicação automática)'
+    : 'esperado um relatório da folha (provisão de 13º/férias ou resumo da folha)' + (SEC ? '' : ' ou o extrato consolidado do Itaú')));
 }
 const mesAnterior = m => { const y = +m.slice(0, 4), mm = +m.slice(5, 7); return mm === 1 ? (y - 1) + '-12' : y + '-' + String(mm - 1).padStart(2, '0'); };
 // mês sugerido quando o Book do Hub ainda não tem mês: o anterior ao da emissão do relatório
@@ -568,13 +592,13 @@ async function importarVarios(files){
   const ok = [], ruins = [];
   for (const file of files){
     try {
-      // PDFs da folha: cada um vai para o mês da própria competência/referência
+      // PDFs (folha e extrato do Itaú): cada um vai para o mês da própria competência/referência
       if (/\.pdf$/i.test(file.name)){
         const r = await lerPdfPessoal(file);
         if (!RELS_SEC.some(x => x.tipo === r.tipo)) throw new Error('é o relatório ' + NOME_REL[r.tipo] + ': importe-o na aba ' + SECOES[secDoRel(r.tipo)].nome);
         const dest = r.mes || mes;
         (D.meses[dest] = D.meses[dest] || {})[r.tipo] = { arq: file.name, emissao: r.emissao, em: new Date().toISOString(), linhas: r.linhas, extra: r.extra };
-        ok.push(NOME_REL[r.tipo] + (dest !== mes ? ' (competência ' + mesLbl(dest) + ')' : '') + ': ' + r.linhas.length + (/^prov/.test(r.tipo) ? ' contas' : ' eventos'));
+        ok.push(NOME_REL[r.tipo] + (dest !== mes ? ' (competência ' + mesLbl(dest) + ')' : '') + ': ' + r.linhas.length + (r.tipo === 'extitau' ? ' saldos' : /^prov/.test(r.tipo) ? ' contas' : ' eventos'));
         continue;
       }
       const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
@@ -708,9 +732,28 @@ function linha(o){
   return Object.assign({}, o, { contas, ctb, dif, st, nome: o.nome || descConta(contas[0]) });
 }
 const itemT = (x, sinal) => ({ data: x.data, venc: x.venc, parc: x.parc, nota: x.nota, nat: x.nat ? x.nat + (x.natDesc ? ' · ' + x.natDesc : '') : '', top: x.top ? x.top + (x.topDesc ? ' · ' + x.topDesc : '') : '', hist: x.hist || '', valor: r2(sinal * (x.desdob || 0)) });
+// Extrato consolidado do Itaú × contabilidade (e × Saldos Contas): conta corrente e aplicação automática, cada uma na sua conta.
+// Quando o total fecha e a divisão não, a diferença é só de classificação e sai o lançamento de transferência.
+function calcExtItau(rel){
+  const e = relMes(mes, 'extitau'); if (!e) return null;
+  const cfg = bancosCfg(), CX = { cc: '31', apl: '33' }, n2 = v => isNaN(v) ? NaN : r2(v);   // contas do Itaú no Sankhya (corrente e aplicação)
+  const itens = e.linhas.map(l => {
+    const v = cfg[CX[l.id]], conta = (v && v.conta) || BANCOS_PAD[CX[l.id]].conta, s = rel && rel.linhas.find(x => x.cod === CX[l.id]);
+    const ctb = BAL ? sf(conta) : NaN, sk = s ? (v && v.campo === 'real' ? s.sreal : s.sbanco) : NaN;
+    return { nome: l.nome, conta, ext: l.saldo, ctb, dif: n2(ctb - l.saldo), sk, difSk: n2(sk - l.saldo) };
+  });
+  const [c, a] = itens, tot = { ext: e.extra.total, ctb: c.conta === a.conta ? c.ctb : n2(c.ctb + a.ctb), sk: n2(c.sk + a.sk) };
+  tot.dif = n2(tot.ctb - tot.ext); tot.difSk = n2(tot.sk - tot.ext);
+  const lanc = BAL && c.conta !== a.conta && Math.abs(tot.dif) <= TOL && Math.abs(c.dif) > TOL ? (c.dif > 0
+    ? { deb: a.conta, cred: c.conta, valor: c.dif, hist: 'TRANSFERENCIA DO SALDO DA APLICACAO AUTOMATICA ITAU CONFORME EXTRATO CONSOLIDADO DE ' + mes.slice(5) + '/' + mes.slice(0, 4) }
+    : { deb: c.conta, cred: a.conta, valor: -c.dif, hist: 'TRANSFERENCIA DO SALDO DA CONTA CORRENTE ITAU CONFORME EXTRATO CONSOLIDADO DE ' + mes.slice(5) + '/' + mes.slice(0, 4) }) : null;
+  return { rel: e, x: e.extra, itens, tot, lanc };
+}
 function calcBancos(){
-  const rel = relMes(mes, 'bancos'); if (!rel) return null;
+  const rel = relMes(mes, 'bancos'), ext = calcExtItau(rel); if (!rel && !ext) return null;
   const cfg = bancosCfg(), por = {}, soltos = [];
+  // sem o Saldos Contas do mês, as contas do Itaú são conferidas direto pelo extrato
+  if (!rel) return { soltos, rel, ext, linhas: ext.itens.map(i => linha({ sec: 'bancos', contas: i.conta, esperado: i.ext, itens: [{ parc: i.nome, hist: 'Saldo em ' + ext.x.ate, valor: i.ext }], detalhe: 'Extrato consolidado do Itaú: ' + i.nome.toLowerCase() })) };
   rel.linhas.forEach(l => {
     const v = cfg[l.cod];
     if (!v || !v.conta){ soltos.push(l); return; }
@@ -722,7 +765,7 @@ function calcBancos(){
   const L = Object.keys(por).sort().map(c => linha({ sec: 'bancos', contas: c, esperado: por[c].esperado, itens: por[c].itens,
     detalhe: por[c].zero ? 'Sem conta no relatório Saldos Contas: saldo esperado zero' : 'Saldos Contas (Sankhya): ' + por[c].itens.map(i => i.parc.split(' - ')[0]).map(x => 'conta ' + x).join(', '),
     obs: por[c].zero ? 'Conta sem vínculo no relatório: deveria estar zerada.' : '' }));
-  return { linhas: L, soltos, rel };
+  return { linhas: L, soltos, rel, ext };
 }
 const grupoRec = x => REC.topsDevol.includes(x.top) ? 'devol' : REC.natAdtoForn.includes(x.nat) ? 'adto' : REC.natFora.includes(x.nat) ? 'fora' : 'cli';
 // Composição da diferença de Clientes:
@@ -1135,14 +1178,25 @@ function kpis(L, extra){
 const kpi = (t, v) => '<div class="kpi"><div class="t">' + t + '</div><div class="v">' + v + '</div></div>';
 const semRel = sc => '<div class="empty">Importe ' + SECOES[sc].rels.filter(t => t !== 'razcli').map(t => 'o relatório <b>' + esc(NOME_REL[t]) + '</b>').join(', ') + ' de ' + mesLbl(mes) + ' na etapa “1 · Processo mensal”.</div>';
 const origemRel = rel => rel ? '<div class="muted small" style="margin-bottom:8px">Relatório “' + esc(rel.arq) + '”' + (rel.emissao ? ', emitido em ' + br(rel.emissao) : '') + ' · ' + rel.linhas.length + ' linhas.</div>' : '';
+function extItauH(E){
+  if (!E) return '<div class="muted small" style="margin-top:12px">Extrato consolidado do Itaú de ' + mesLbl(mes) + ' não importado: com ele a conta corrente e a aplicação automática também são conferidas direto com o banco.</div>';
+  const x = E.x, temSk = !isNaN(E.tot.sk), v = n => isNaN(n) ? '—' : fmt(n);
+  const lin = (n, c, o) => '<td class="left">' + (c || '') + '</td><td class="wrap">' + esc(n) + '</td><td>' + v(o.ext) + '</td><td>' + v(o.ctb) + '</td><td>' + difH(o.dif) + '</td>' + (temSk ? '<td>' + v(o.sk) + '</td><td>' + difH(o.difSk) + '</td>' : '');
+  const L = E.lanc;
+  return '<h3>Extrato do Itaú × contabilidade</h3><div class="muted small" style="margin-bottom:6px">“' + esc(E.rel.arq) + '” · ag ' + esc(x.ag) + ' · cc ' + esc(x.cc) + (x.ate ? ' · posição de ' + esc(x.ate) : '') + '. Saldo anterior ' + v(x.ini) + ' + entradas ' + v(x.ent) + ' − saídas ' + v(x.sai) + ' = ' + v(x.total) + '. Aplicação pelo principal' + (x.bruto !== undefined ? ' (bruto ' + v(x.bruto) + ', líquido ' + v(x.liquido) + ')' : '') + '.</div>' +
+    '<div class="tscroll"><table><thead><tr><th class="left">Conta</th><th class="left">Saldo</th><th>Extrato</th><th>Contábil</th><th>Diferença</th>' + (temSk ? '<th>Sankhya</th><th>Sankhya − extrato</th>' : '') + '</tr></thead><tbody>' +
+    E.itens.map(i => '<tr>' + lin(i.nome, esc(i.conta), i) + '</tr>').join('') + '</tbody><tfoot><tr>' + lin('Total do Itaú', '', E.tot) + '</tr></tfoot></table></div>' +
+    (L ? '<div class="note">O total do Itaú fecha com o extrato; a diferença é só na divisão entre conta corrente e aplicação. Lançamento sugerido em ' + br(fimMes(mes)) + ':</div><div class="tscroll"><table><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody><tr><td class="left">' + esc(L.deb + ' ' + descConta(L.deb)) + '</td><td class="left">' + esc(L.cred + ' ' + descConta(L.cred)) + '</td><td>' + fmt(L.valor) + '</td><td class="wrap">' + esc(L.hist) + '</td></tr></tbody></table></div>' : '');
+}
 function renderBancos(){
   const X = R.bancos; if (!X) return semRel('bancos');
+  if (!X.rel) return '<div class="note">Relatório Saldos Contas de ' + mesLbl(mes) + ' não importado: só as contas do Itaú são conferidas, pelo extrato.</div>' + kpis(X.linhas) + tabela(X.linhas, 'b', 'Extrato') + extItauH(X.ext);
   const cfg = bancosCfg(), contas = BAL ? Object.keys(BAL).filter(c => c.indexOf(PREF_BANCOS) === 0 && ehAnal(c)) : [];
   Object.values(cfg).forEach(v => { if (v.conta && !contas.includes(v.conta)) contas.push(v.conta); });   // vinculada mas fora do balancete do mês
   contas.sort();
   const opc = cod => '<select onchange="vincular(\'' + cod + '\',this.value)"><option value="">não vincular</option>' + contas.map(c => '<option value="' + c + '"' + (cfg[cod] && cfg[cod].conta === c ? ' selected' : '') + '>' + c + ' · ' + esc(descConta(c)) + '</option>').join('') + '</select>';
   const opcCampo = cod => cfg[cod] && cfg[cod].conta ? '<select onchange="vincularCampo(\'' + cod + '\',this.value)"><option value="banco"' + (cfg[cod].campo !== 'real' ? ' selected' : '') + '>Saldo banco</option><option value="real"' + (cfg[cod].campo === 'real' ? ' selected' : '') + '>Saldo real</option></select>' : '';
-  return origemRel(X.rel) + kpis(X.linhas) + tabela(X.linhas, 'b') +
+  return origemRel(X.rel) + kpis(X.linhas) + tabela(X.linhas, 'b') + extItauH(X.ext) +
     '<h3>Contas do relatório Saldos Contas</h3><div class="muted small" style="margin-bottom:6px">Vínculo de cada conta do Sankhya com a conta contábil e o saldo usado (padrão do Book: Espresso pelo saldo real, as demais pelo saldo banco; PDD e ajuste gerencial sem vínculo). A mudança fica guardada neste navegador.</div>' +
     '<div class="tscroll"><table><thead><tr><th class="left">Conta no Sankhya</th><th class="left">Banco</th><th>Saldo banco</th><th>Saldo real</th><th class="left">Conta contábil</th><th class="left">Saldo usado</th></tr></thead><tbody>' +
     X.rel.linhas.map(l => '<tr><td class="left">' + esc(l.cod + ' - ' + l.nome) + '</td><td class="left">' + esc(l.banco) + '</td><td>' + fmt(l.sbanco) + '</td><td>' + fmt(l.sreal) + '</td><td class="left">' + (BAL ? opc(l.cod) : esc((cfg[l.cod] || {}).conta || '—')) + '</td><td class="left">' + opcCampo(l.cod) + '</td></tr>').join('') + '</tbody></table></div>' +
@@ -1617,10 +1671,11 @@ const PROC = {
     regras: [['G1', 'Cada relatório é reconhecido pelo título da 1ª linha (ex.: “1360 - AUDICON - Relatório de Contas a Pagar”) e vale para o mês escolhido; importar de novo substitui o anterior.'],
       ['G2', 'Sinal do balancete: devedor positivo, credor negativo. Diferença até R$ 0,05 é tratada como arredondamento.'],
       ['G3', 'O saldo de cada conta pelo relatório vai sozinho ao Book do Hub como suporte (fonte de cada assunto). Faturamento não vai (contas de resultado).']] },
-  bancos: { passo: 'Emitir no Sankhya o relatório <b>Saldos Contas</b> na posição do último dia do mês.',
+  bancos: { passo: 'Emitir no Sankhya o relatório <b>Saldos Contas</b> na posição do último dia do mês e baixar no Itaú o <b>extrato consolidado</b> do mês (PDF).',
     regras: [['B1', 'Bradesco (conta 17), Itaú (31) e aplicação Itaú (33) pelo <b>Saldo banco</b>; Espresso (29) pelo <b>Saldo real</b> (fórmulas da aba Sd Banc do Book). PDD (24) e ajuste gerencial (30) não entram.'],
       ['B2', 'Contas de caixa, bancos e aplicações (1.1.1.*) sem conta no relatório devem estar zeradas.'],
-      ['B3', 'O vínculo de cada conta do Sankhya pode ser mudado na tabela da etapa 2.']] },
+      ['B3', 'O vínculo de cada conta do Sankhya pode ser mudado na tabela da etapa 2.'],
+      ['B4', 'Extrato consolidado do Itaú: o saldo em C/C é comparado com a conta corrente e o principal da aplicação automática com a conta da aplicação. Vai para o mês do próprio extrato. O suporte do Book continua sendo o Saldos Contas; sem ele, as contas do Itaú vão pelo extrato.']] },
   receber: { passo: 'Emitir o relatório <b>1361 - Contas a Receber</b> com os títulos em aberto no último dia do mês. Para achar a causa de uma diferença em Clientes: ter também o 1361 do mês anterior e o razão da conta Clientes do mês (Relatorio_RAZAO_PRINC ou Lançamentos Contábeis).',
     regras: [['R1', 'Clientes (1.1.2.01.01.00001) = soma do Vlr. Desdob., sem as naturezas 2008001001, 2008001005 e em branco e sem as TOP 10, 29, 63 e 74.'],
       ['R2', 'Adiantamento a fornecedores (1.1.2.02.02.00001) = natureza 2008001001.'],
@@ -1684,6 +1739,9 @@ function exportar(){
     if (!R[sc]) return;
     add(SECOES[sc].nome.slice(0, 31), [['Conta', 'Descrição', 'Relatório', 'Contábil', 'Diferença', 'Títulos', 'Status']].concat(
       R[sc].linhas.map(x => [x.contas.join(' + '), x.nome, x.esperado, x.fora ? '' : x.ctb, x.fora ? '' : x.dif, (x.itens || []).length, { ok: 'Conciliada', bad: 'Diferença', semconta: 'Sem conta', fora: 'Fora da conciliação' }[x.st] || 'Sem balancete'])));
+    if (sc === 'bancos' && R.bancos.ext){ const E = R.bancos.ext, z = n => isNaN(n) ? '' : n;
+      add('Extrato Itaú', [['Conta', 'Saldo', 'Extrato', 'Contábil', 'Diferença', 'Sankhya', 'Sankhya − extrato']].concat(E.itens.map(i => [i.conta, i.nome, i.ext, z(i.ctb), z(i.dif), z(i.sk), z(i.difSk)]), [['', 'Total do Itaú', E.tot.ext, z(E.tot.ctb), z(E.tot.dif), z(E.tot.sk), z(E.tot.difSk)]],
+        E.lanc ? [[], ['Débito', 'Crédito', 'Valor', 'Histórico'], [E.lanc.deb, E.lanc.cred, E.lanc.valor, E.lanc.hist]] : [])); }
     const T = [['Conta', 'Data', 'Vencimento', 'Parceiro', 'Nota', 'Natureza', 'TOP', 'Histórico', 'Valor']];
     R[sc].linhas.forEach(x => (x.itens || []).forEach(i => T.push([x.contas.join(' + ') || x.nome, br(i.data), br(i.venc), i.parc, i.nota, i.nat || '', i.top || '', i.hist || '', i.valor])));
     add(('Títulos ' + SECOES[sc].nome).slice(0, 31), T);
@@ -1713,6 +1771,11 @@ function exportar(){
     $('impArea').setAttribute('data-recolher', 'Importar ' + (um ? 'o relatório' : 'os relatórios') + ' do Sankhya do mês');
     $('impTxt').innerHTML = (um ? 'Importe o relatório ' + nomes[0] : 'Importe os relatórios ' + nomes.join(', ') + ' (pode selecionar todos de uma vez)') + ' emitido no Sankhya. É reconhecido pelo título da 1ª linha e vale para o mês escolhido abaixo; importar de novo substitui o anterior. Relatório de outro assunto é recusado: cada aba da Datacom importa só os seus. Se o balancete do mês ainda não estiver no Book do Hub, importe aqui também o <b>Book da Datacom</b> (.xlsx): é usada a aba <b>Balancete</b>. Tudo fica só neste navegador.';
     $('btLimpar').textContent = um ? 'Apagar o relatório do mês' : 'Apagar os relatórios do mês';
+    if (SEC === 'bancos'){
+      $('impTit').textContent = 'Saldos Contas (.xls) e extrato consolidado do Itaú (PDF)';
+      $('impArea').setAttribute('data-recolher', 'Importar o relatório do Sankhya e o extrato do Itaú do mês');
+      $('impTxt').innerHTML = 'Importe o relatório <b>Saldos Contas</b> emitido no Sankhya (.xls), que vale para o mês escolhido abaixo, e o <b>extrato consolidado do Itaú</b> (PDF), que vai para o mês do próprio extrato. Pode selecionar os dois de uma vez; importar de novo substitui o anterior. Se o balancete do mês ainda não estiver no Book do Hub, importe aqui também o <b>Book da Datacom</b> (.xlsx): é usada a aba <b>Balancete</b>. Tudo fica só neste navegador.';
+    }
     if (SEC === 'piscofins') $('btLimpar').style.display = 'none';   // relatórios do Faturamento: apagar lá
     if (SEC === 'emprestimos'){
       $('impTit').textContent = 'Planilha de empréstimo (tabela Price)';
