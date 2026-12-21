@@ -740,7 +740,7 @@ function calcExtItau(rel){
   const itens = e.linhas.map(l => {
     const v = cfg[CX[l.id]], conta = (v && v.conta) || BANCOS_PAD[CX[l.id]].conta, s = rel && rel.linhas.find(x => x.cod === CX[l.id]);
     const ctb = BAL ? sf(conta) : NaN, sk = s ? (v && v.campo === 'real' ? s.sreal : s.sbanco) : NaN;
-    return { nome: l.nome, conta, ext: l.saldo, ctb, dif: n2(ctb - l.saldo), sk, difSk: n2(sk - l.saldo) };
+    return { cod: CX[l.id], nome: l.nome, conta, ext: l.saldo, ctb, dif: n2(ctb - l.saldo), sk, difSk: n2(sk - l.saldo) };
   });
   const [c, a] = itens, tot = { ext: e.extra.total, ctb: c.conta === a.conta ? c.ctb : n2(c.ctb + a.ctb), sk: n2(c.sk + a.sk) };
   tot.dif = n2(tot.ctb - tot.ext); tot.difSk = n2(tot.sk - tot.ext);
@@ -754,7 +754,11 @@ function calcBancos(){
   const cfg = bancosCfg(), por = {}, soltos = [];
   // sem o Saldos Contas do mês, as contas do Itaú são conferidas direto pelo extrato
   if (!rel) return { soltos, rel, ext, linhas: ext.itens.map(i => linha({ sec: 'bancos', contas: i.conta, esperado: i.ext, itens: [{ parc: i.nome, hist: 'Saldo em ' + ext.x.ate, valor: i.ext }], detalhe: 'Extrato consolidado do Itaú: ' + i.nome.toLowerCase() })) };
+  // com o extrato consolidado do mês, as contas do Itaú valem pelo banco (não pelo Saldos Contas)
+  const doExt = c => ext && ext.itens.some(i => i.cod === c), contaExt = c => ext && ext.itens.some(i => i.conta === c);
+  if (ext) ext.itens.forEach(i => { const p = por[i.conta] = por[i.conta] || { itens: [], esperado: 0 }; p.esperado = r2(p.esperado + i.ext); p.itens.push({ parc: i.nome, hist: 'Extrato consolidado do Itaú, saldo em ' + ext.x.ate, valor: i.ext }); });
   rel.linhas.forEach(l => {
+    if (doExt(l.cod)) return;
     const v = cfg[l.cod];
     if (!v || !v.conta){ soltos.push(l); return; }
     const p = por[v.conta] = por[v.conta] || { itens: [], esperado: 0 };
@@ -763,8 +767,8 @@ function calcBancos(){
   });
   if (BAL) Object.keys(BAL).filter(c => c.indexOf(PREF_BANCOS) === 0 && ehAnal(c) && !por[c] && temValor(c)).forEach(c => { por[c] = { itens: [], esperado: 0, zero: true }; });
   const L = Object.keys(por).sort().map(c => linha({ sec: 'bancos', contas: c, esperado: por[c].esperado, itens: por[c].itens,
-    detalhe: por[c].zero ? 'Sem conta no relatório Saldos Contas: saldo esperado zero' : 'Saldos Contas (Sankhya): ' + por[c].itens.map(i => i.parc.split(' - ')[0]).map(x => 'conta ' + x).join(', '),
-    obs: por[c].zero ? 'Conta sem vínculo no relatório: deveria estar zerada.' : '' }));
+    detalhe: contaExt(c) ? 'Extrato consolidado do Itaú: ' + por[c].itens.map(i => i.parc.toLowerCase()).join(' + ') : por[c].zero ? 'Sem conta no relatório Saldos Contas: saldo esperado zero' : 'Saldos Contas (Sankhya): ' + por[c].itens.map(i => i.parc.split(' - ')[0]).map(x => 'conta ' + x).join(', '),
+    obs: por[c].zero ? 'Conta sem vínculo no relatório: deveria estar zerada.' : contaExt(c) ? 'Pelo extrato consolidado do Itaú.' : '' }));
   return { linhas: L, soltos, rel, ext };
 }
 const grupoRec = x => REC.topsDevol.includes(x.top) ? 'devol' : REC.natAdtoForn.includes(x.nat) ? 'adto' : REC.natFora.includes(x.nat) ? 'fora' : 'cli';
@@ -1179,7 +1183,7 @@ const kpi = (t, v) => '<div class="kpi"><div class="t">' + t + '</div><div class
 const semRel = sc => '<div class="empty">Importe ' + SECOES[sc].rels.filter(t => t !== 'razcli').map(t => 'o relatório <b>' + esc(NOME_REL[t]) + '</b>').join(', ') + ' de ' + mesLbl(mes) + ' na etapa “1 · Processo mensal”.</div>';
 const origemRel = rel => rel ? '<div class="muted small" style="margin-bottom:8px">Relatório “' + esc(rel.arq) + '”' + (rel.emissao ? ', emitido em ' + br(rel.emissao) : '') + ' · ' + rel.linhas.length + ' linhas.</div>' : '';
 function extItauH(E){
-  if (!E) return '<div class="muted small" style="margin-top:12px">Extrato consolidado do Itaú de ' + mesLbl(mes) + ' não importado: com ele a conta corrente e a aplicação automática também são conferidas direto com o banco.</div>';
+  if (!E) return '<div class="muted small" style="margin-top:12px">Extrato consolidado do Itaú de ' + mesLbl(mes) + ' não importado: as contas do Itaú estão pelo Saldos Contas. Com o extrato, a conta corrente e a aplicação automática são conferidas direto com o banco.</div>';
   const x = E.x, temSk = !isNaN(E.tot.sk), v = n => isNaN(n) ? '—' : fmt(n);
   const lin = (n, c, o) => '<td class="left">' + (c || '') + '</td><td class="wrap">' + esc(n) + '</td><td>' + v(o.ext) + '</td><td>' + v(o.ctb) + '</td><td>' + difH(o.dif) + '</td>' + (temSk ? '<td>' + v(o.sk) + '</td><td>' + difH(o.difSk) + '</td>' : '');
   const L = E.lanc;
@@ -1675,7 +1679,7 @@ const PROC = {
     regras: [['B1', 'Bradesco (conta 17), Itaú (31) e aplicação Itaú (33) pelo <b>Saldo banco</b>; Espresso (29) pelo <b>Saldo real</b> (fórmulas da aba Sd Banc do Book). PDD (24) e ajuste gerencial (30) não entram.'],
       ['B2', 'Contas de caixa, bancos e aplicações (1.1.1.*) sem conta no relatório devem estar zeradas.'],
       ['B3', 'O vínculo de cada conta do Sankhya pode ser mudado na tabela da etapa 2.'],
-      ['B4', 'Extrato consolidado do Itaú: o saldo em C/C é comparado com a conta corrente e o principal da aplicação automática com a conta da aplicação. Vai para o mês do próprio extrato. O suporte do Book continua sendo o Saldos Contas; sem ele, as contas do Itaú vão pelo extrato.']] },
+      ['B4', 'Extrato consolidado do Itaú: o saldo em C/C é comparado com a conta corrente e o principal da aplicação automática com a conta da aplicação. Vai para o mês do próprio extrato. Com o extrato importado, o suporte do Itaú no Book é o extrato, e o Saldos Contas fica só como comparação; sem ele, vale o Saldos Contas.']] },
   receber: { passo: 'Emitir o relatório <b>1361 - Contas a Receber</b> com os títulos em aberto no último dia do mês. Para achar a causa de uma diferença em Clientes: ter também o 1361 do mês anterior e o razão da conta Clientes do mês (Relatorio_RAZAO_PRINC ou Lançamentos Contábeis).',
     regras: [['R1', 'Clientes (1.1.2.01.01.00001) = soma do Vlr. Desdob., sem as naturezas 2008001001, 2008001005 e em branco e sem as TOP 10, 29, 63 e 74.'],
       ['R2', 'Adiantamento a fornecedores (1.1.2.02.02.00001) = natureza 2008001001.'],
