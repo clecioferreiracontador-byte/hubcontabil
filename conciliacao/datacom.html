@@ -65,7 +65,7 @@ button.primary{background:var(--aud-secondary);border-color:var(--aud-secondary)
 button.primary:hover{background:var(--aud-secondary-hover);border-color:var(--aud-secondary-hover)}
 button.danger{color:var(--aud-danger-text);border-color:#f5b5bb}
 button.danger:hover{background:#FFE3E6;color:var(--aud-danger-text)}
-button.lk{border:0;background:transparent;padding:0;color:var(--aud-primary);text-decoration:underline;text-underline-offset:2px;font-size:.8rem}
+button.lk,label.lk{border:0;background:transparent;padding:0;color:var(--aud-primary);text-decoration:underline;text-underline-offset:2px;font-size:.8rem}
 button.lk:hover{background:transparent;color:var(--aud-secondary-hover)}
 :focus-visible{outline:3px solid var(--aud-secondary);outline-offset:2px}
 input[type=file]{display:none}
@@ -400,8 +400,10 @@ function lerBalanceteBook(rows){
   let mesB = ''; const contas = {}, red = {};
   rows.slice(0, 6).forEach(r => r.forEach(c => { const m = String(c ?? '').match(/(\d{2}\/\d{2}\/\d{4})\s*(?:a|à|até|\S)\s*(\d{2}\/\d{2}\/\d{4})/); if (m) mesB = isoData(m[2]).slice(0, 7); }));
   rows.forEach(r => {
-    const c = String(r[0] ?? '').trim(); if (!/^\d(\.\d+)+$/.test(c) || !ehNum(r[6])) return;
-    contas[c] = { desc: String(r[2] ?? '').trim(), sa: ehNum(r[3]) ? r[3] : 0, d: ehNum(r[4]) ? r[4] : 0, c: ehNum(r[5]) ? r[5] : 0, sf: r[6] };
+    const c = String(r[0] ?? '').trim(); if (!/^\d(\.\d+)+$/.test(c)) return;
+    // o Sankhya às vezes exporta os valores como texto ("4.289.238,88")
+    const v = [3, 4, 5, 6].map(i => ehNum(r[i]) ? r[i] : /^\s*-?[\d.]+,\d{2}\s*$/.test(String(r[i] ?? '')) ? num(r[i]) : null); if (v[3] === null) return;
+    contas[c] = { desc: String(r[2] ?? '').trim(), sa: v[0] || 0, d: v[1] || 0, c: v[2] || 0, sf: v[3] };
     if (r[1] !== null && r[1] !== '') red[c] = cod(r[1]);
   });
   return Object.keys(contas).length ? { mes: mesB, contas, red } : null;
@@ -649,13 +651,15 @@ async function importarVarios(files){
         guardarRazCli(lerLancamentos(rows), file.name, emissao, ok);
         continue;
       }
-      const linhas = lerRelatorio(rows, rel.tipo);
+      const linhas = lerRelatorio(rows, rel.tipo); let volta = [];
       if (!(window.mesDoHub && mesDoHub()) && !Object.keys(D.meses).length && emissao) mes = mesDaEmissao(emissao) || mes;
       // relatório emitido antes do fim do mês escolhido (ex.: o 1361 do mês anterior, usado na composição da diferença)
       let dest = mes; const mEmi = mesDaEmissao(emissao);
       if (mEmi && mEmi < mes && confirm('“' + file.name + '” foi emitido em ' + br(emissao) + ': parece ser a posição de ' + mesLbl(mEmi) + '.\n\nOK = guardar como relatório de ' + mesLbl(mEmi) + '\nCancelar = guardar em ' + mesLbl(mes))) dest = mEmi;
+      // 1363 emitido de novo sem notas que o anterior trazia: elas continuam na conferência
+      if (rel.tipo === 'nfse'){ const a = relMes(dest, 'nfse'); volta = guardarForaNf(dest, a ? a.linhas : [], linhas, a ? a.arq : ''); }
       (D.meses[dest] = D.meses[dest] || {})[rel.tipo] = { arq: file.name, emissao, em: new Date().toISOString(), linhas };
-      ok.push(rel.nome + (dest !== mes ? ' de ' + mesLbl(dest) : '') + ': ' + linhas.length + ' linhas');
+      ok.push(rel.nome + (dest !== mes ? ' de ' + mesLbl(dest) : '') + ': ' + linhas.length + ' linhas' + (volta.length ? ' (NFE ' + volta.join(', ') + ' saiu do relatório e segue na conferência como cancelada)' : ''));
     } catch(e){ ruins.push('“' + esc(file.name) + '”: ' + esc(e.message || e)); }
   }
   if (ok.length && !(await salvar())) ok.length = 0;
@@ -907,6 +911,42 @@ function calcEmprestimos(){
   ];
   return { linhas: L, price: P, lanc: lancPrice(P) };
 }
+// NFEs que saíram do 1363: o Sankhya tira do relatório a nota cancelada, mas a receita (e o cancelamento) dela segue no
+// balancete. Ficam em D.meses[mes].nfseFora.linhas (linhas do 1363 anterior + cancelada, arq) e voltam à conferência.
+const foraNf = m => ((D.meses[m] || {}).nfseFora || {}).linhas || [];
+// números que faltam na sequência das notas do 1363 (e ainda não foram buscados em outro 1363)
+function saltosNf(nf, m){
+  const tem = new Set(nf.linhas.concat(foraNf(m)).map(x => +x.nota).filter(n => n > 0)), L = [...tem], f = [];
+  if (!L.length) return f;
+  const a = Math.min(...L), b = Math.max(...L); if (b - a > 2000) return f;
+  for (let n = a; n <= b; n++) if (!tem.has(n)) f.push(String(n));
+  return f;
+}
+// guarda as notas de "ant" (linhas de outro 1363 do mesmo mês) que não estão em "atual"; devolve os números incluídos
+function guardarForaNf(m, ant, atual, arq){
+  const aqui = new Set(atual.map(x => x.nota)), velhas = foraNf(m).filter(x => !aqui.has(x.nota)), ja = new Set(velhas.map(x => x.nota));
+  const novas = ant.some(x => aqui.has(x.nota)) ? ant.filter(x => x.nota && !aqui.has(x.nota) && !ja.has(x.nota) && String(x.data || '').slice(0, 7) === m) : [];
+  const L = velhas.concat(novas.map(x => Object.assign({}, x, { cancelada: x.cancelada !== false, arq: arq || '1363 anterior' })));
+  if (L.length) (D.meses[m] = D.meses[m] || {}).nfseFora = { linhas: L }; else if (D.meses[m]) delete D.meses[m].nfseFora;
+  return [...new Set(novas.map(x => x.nota))];
+}
+async function buscarForaNf(files){
+  const f = files && files[0], nf = relMes(mes, 'nfse'); if (!f || !nf) return;
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+    if (!RELS.find(x => x.tipo === 'nfse').re.test(norm(tituloRel(rows)))) throw new Error('não é o relatório 1363');
+    const n = guardarForaNf(mes, lerRelatorio(rows, 'nfse'), nf.linhas, f.name);
+    if (!n.length) throw new Error('não traz nenhuma nota de ' + mesLbl(mes) + ' além das que já estão no painel');
+    if (await salvar()) msg('NFE ' + n.map(esc).join(', ') + ' incluída(s) na conferência de ' + mesLbl(mes) + '.', 'ok');
+  } catch(e){ msg('“' + esc(f.name) + '”: ' + esc(e.message || e), 'err'); }
+  await atualizar();
+}
+async function marcarForaNf(nota, cancelada){ foraNf(mes).forEach(x => { if (x.nota === nota) x.cancelada = cancelada; }); await salvar(); await atualizar(); }
+async function tirarForaNf(nota){
+  if (!confirm('Tirar a NFE ' + nota + ' da conferência de ' + mesLbl(mes) + '?')) return;
+  const L = foraNf(mes).filter(x => x.nota !== nota); if (L.length) D.meses[mes].nfseFora.linhas = L; else delete D.meses[mes].nfseFora;
+  await salvar(); await atualizar();
+}
 function calcFaturamento(){
   const rc = relMes(mes, 'recibos'), nf = relMes(mes, 'nfse'), ca = relMes(mes, 'cancel');
   if (!rc && !nf && !ca) return null;
@@ -923,9 +963,10 @@ function calcFaturamento(){
     // NFEs de serviços (1363): uma linha por item da nota. Valor Bruto = soma dos itens (sem as linhas repetidas);
     // Valor da Nota e impostos se repetem nas linhas da nota: contam uma vez só.
     const por = {};
-    nf.linhas.forEach(x => {
+    nf.linhas.concat(foraNf(mes)).forEach(x => {
       if (x.dup){ dups++; return; }
       const o = por[x.nota] = por[x.nota] || { nota: x.nota, data: x.data, parc: x.parc, top: x.top, topDesc: x.topDesc, linhas: 0, bruto: 0, vnota: 0 };
+      if (x.arq){ o.fora = x.arq; o.cancelada = !!x.cancelada; }
       o.linhas++; o.bruto = r2(o.bruto + (x.bruto || 0)); o.vnota = Math.max(o.vnota, x.vnota || 0);
       IMP_NF.forEach(([k]) => { if (x[k]) o[k] = Math.max(o[k] || 0, x[k]); });
     });
@@ -933,11 +974,15 @@ function calcFaturamento(){
     const grupo = BAL ? Object.keys(BAL).filter(c => c.indexOf(FAT.servicos) === 0 && ehAnal(c)) : [];
     L.push(linha({ sec: 'faturamento', lado: 1, contas: grupo.length ? grupo : [FAT.servicos.replace(/\.$/, '')], nome: 'Receita de serviços (grupo ' + FAT.servicos.replace(/\.$/, '') + ') · créditos − débitos do mês', esperado: soma(notas, o => o.bruto),
       ctb: BAL ? soma(grupo, c => mov(c, 'cd')) : NaN, itens: it(notas, o => o.bruto), detalhe: 'NFEs de serviços (1363): Valor Bruto de cada nota (soma dos itens, ' + notas.length + ' notas' + (dups ? ', sem ' + dups + ' linha(s) repetida(s)' : '') + ') × todas as contas do grupo ' + FAT.servicos.replace(/\.$/, '') }));
+    // nota cancelada: a receita conta (foi lançada pelo bruto e estornada nos cancelamentos), o ISS não é devido
+    const nIss = notas.filter(o => o.iss && !o.cancelada), cIss = notas.filter(o => o.iss && o.cancelada);
     if (notas.some(o => o.iss) || (BAL && BAL[FAT.iss] && BAL[FAT.iss].d))
-      L.push(linha({ sec: 'faturamento', lado: -1, contas: FAT.iss, nome: 'ISS sobre serviços · débitos do mês', esperado: soma(notas, o => o.iss || 0), ctb: mov(FAT.iss, 'd'), itens: it(notas.filter(o => o.iss), o => o.iss), detalhe: 'NFEs de serviços (1363): Valor do ISS, uma vez por nota' }));
+      L.push(linha({ sec: 'faturamento', lado: -1, contas: FAT.iss, nome: 'ISS sobre serviços · débitos do mês', esperado: soma(nIss, o => o.iss), ctb: mov(FAT.iss, 'd'), itens: it(nIss, o => o.iss), obs: cIss.length ? 'Sem o ISS de nota cancelada: ' + cIss.map(o => 'NFE ' + o.nota + ' ' + fmt(o.iss)).join(', ') + '.' : '', detalhe: 'NFEs de serviços (1363): Valor do ISS, uma vez por nota' }));
   }
-  if (ca) L.push(linha({ sec: 'faturamento', lado: -1, contas: FAT.cancel, nome: 'Cancelamentos de recibos · débitos do mês', esperado: soma(ca.linhas, x => x.vnota), ctb: mov(FAT.cancel, 'd'), itens: it(ca.linhas, x => x.vnota), detalhe: 'Cancelamento de recibos (1364): Valor da Nota' }));
-  return { linhas: L, rc, nf, ca, notas, dups, debLoc };
+  const canNf = (notas || []).filter(o => o.cancelada), canL = (ca ? ca.linhas : []).concat(canNf);
+  if (ca || canNf.length) L.push(linha({ sec: 'faturamento', lado: -1, contas: FAT.cancel, nome: 'Cancelamentos de recibos' + (canNf.length ? ' e de NFEs' : '') + ' · débitos do mês', esperado: soma(canL, x => x.vnota), ctb: mov(FAT.cancel, 'd'), itens: it(canL, x => x.vnota),
+    detalhe: (ca ? 'Cancelamento de recibos (1364): Valor da Nota' : '') + (canNf.length ? (ca ? ' + ' : '') + 'NFE cancelada que saiu do 1363 (' + canNf.map(o => o.nota).join(', ') + '): Valor da Nota' : '') }));
+  return { linhas: L, rc, nf, ca, notas, dups, debLoc, saltos: nf ? saltosNf(nf, mes) : [] };
 }
 // data de inclusão no PDD escrita no histórico ("INCLUÍDO EM PDD 24/11/2026", "COLOCADO EM PDD 22/12/2025")
 const dataPdd = h => { const m = norm(h).match(/(?:INCLU\w*|COLOCAD\w*)\s+(?:EM|NO|NA)\s+(?:PDD|PCLD)\s*(?:EM\s*)?(\d{2}\/\d{2}\/\d{4})/); return m ? isoData(m[1]) : ''; };
@@ -1049,7 +1094,8 @@ function calcPisCofins(){
   if (caNf) ca = null;
   // notas de serviço (uma vez por nota, como no Faturamento)
   const por = {};
-  (nf ? nf.linhas : []).forEach(x => { if (x.dup) return;
+  // nota que saiu do 1363 só entra na base se não foi cancelada
+  (nf ? nf.linhas.concat(foraNf(mes).filter(x => !x.cancelada)) : []).forEach(x => { if (x.dup) return;
     const o = por[x.nota] = por[x.nota] || { nota: x.nota, data: x.data, parc: x.parc, cnpj: x.cnpj || '', nun: x.nun || '', bruto: 0, vnota: 0 };
     o.bruto = r2(o.bruto + (x.bruto || 0)); o.vnota = Math.max(o.vnota, x.vnota || 0);
     IMP_NF.forEach(([k]) => { if (x[k]) o[k] = Math.max(o[k] || 0, x[k]); }); });
@@ -1298,6 +1344,21 @@ function renderEmprestimos(){
   const X = R.emprestimos; if (!X) return priceH({ price: null });
   return kpis(X.linhas, kpi('Contratos na planilha', D.price.contratos.length)) + tabela(X.linhas, 'e', 'Planilha Price') + priceH(X);
 }
+// notas que o 1363 atual não traz: aviso do salto na numeração, busca em outro 1363 e situação (cancelada ou não)
+function foraNfH(X){
+  if (!X.nf) return '';
+  const N = (X.notas || []).filter(o => o.fora);
+  if (!N.length && !X.saltos.length) return '';
+  let h = '<h3>NFEs que saíram do 1363</h3>';
+  if (X.saltos.length) h += '<div class="note">A numeração do 1363 pula ' + (X.saltos.length > 15 ? X.saltos.length + ' notas' : 'a(s) nota(s) <b>' + X.saltos.join(', ') + '</b>') + '. O Sankhya tira do relatório a nota cancelada, mas a receita dela pode estar no balancete. Se você tem um 1363 do mesmo mês emitido antes, busque a nota nele: <label class="lk" style="cursor:pointer">escolher o arquivo<input type="file" accept=".xls,.xlsx" onchange="buscarForaNf(this.files)"></label></div>';
+  if (N.length){
+    const C = N.filter(o => o.cancelada), res = soma(C, o => o.bruto - o.vnota);
+    h += '<div class="tscroll"><table><thead><tr><th class="left">Nota</th><th class="left">Parceiro</th><th>Valor bruto</th><th>Valor da nota</th><th class="left">Situação</th><th class="left">Origem</th><th></th></tr></thead><tbody>' +
+      N.map(o => '<tr><td class="left">' + esc(o.nota) + '</td><td class="wrap">' + esc(o.parc) + '</td><td>' + fmt(o.bruto) + '</td><td>' + fmt(o.vnota) + '</td><td class="left"><label><input type="checkbox"' + (o.cancelada ? ' checked' : '') + ' onchange="marcarForaNf(\'' + esc(o.nota) + '\', this.checked)"> cancelada</label></td><td class="wrap muted small">' + esc(o.fora) + '</td><td><button class="lk" type="button" onclick="tirarForaNf(\'' + esc(o.nota) + '\')">tirar</button></td></tr>').join('') + '</tbody></table></div>';
+    if (C.length) h += '<div class="note info">Nota cancelada: o valor bruto conta na receita e o valor da nota conta nos cancelamentos. O ISS dela e a base de PIS/COFINS ficam de fora, porque a nota cancelada não gera imposto.' + (res >= 0.005 ? ' <b>A tratar:</b> receita menos cancelamento ainda deixa ' + fmt(res) + ' no resultado (os impostos retidos da nota).' : '') + '</div>';
+  }
+  return h;
+}
 // NFEs de serviços por nota: bruto (itens somados), impostos e valor da nota uma vez por nota
 function notasServH(X){
   if (!X.notas || !X.notas.length) return '';
@@ -1306,14 +1367,14 @@ function notasServH(X){
   let h = '<h3>NFEs de serviços por nota</h3><div class="muted small" style="margin-bottom:6px">O 1363 traz uma linha por item da nota: o Valor Bruto vem repartido entre as linhas e é somado; o Valor da Nota e os impostos se repetem e contam uma vez por nota.' + (X.dups ? ' <b>' + X.dups + ' linha(s) idênticas repetidas</b> no relatório ficaram de fora.' : '') + '</div>';
   if (antigo) h += '<div class="note">Os impostos das notas não foram lidos (relatório importado numa versão anterior desta tela): importe de novo o 1363 de ' + mesLbl(mes) + '.</div>';
   h += '<div class="tscroll"><table><thead><tr><th class="left">Nota</th><th class="left">Data</th><th class="left">Parceiro</th><th>Linhas</th><th>Valor bruto</th>' + imps.map(([, n]) => '<th>' + n + '</th>').join('') + '<th>Valor da nota</th></tr></thead><tbody>' +
-    X.notas.map(o => '<tr><td class="left">' + esc(o.nota) + '</td><td class="left">' + br(o.data) + '</td><td class="wrap">' + esc(o.parc) + '</td><td>' + o.linhas + '</td><td>' + fmt(o.bruto) + '</td>' + imps.map(([k]) => '<td>' + (o[k] ? fmt(o[k]) : '') + '</td>').join('') + '<td>' + fmt(o.vnota) + '</td></tr>').join('') +
+    X.notas.map(o => '<tr><td class="left">' + esc(o.nota) + (o.cancelada ? ' <span class="muted small">cancelada</span>' : '') + '</td><td class="left">' + br(o.data) + '</td><td class="wrap">' + esc(o.parc) + '</td><td>' + o.linhas + '</td><td>' + fmt(o.bruto) + '</td>' + imps.map(([k]) => '<td>' + (o[k] ? fmt(o[k]) : '') + '</td>').join('') + '<td>' + fmt(o.vnota) + '</td></tr>').join('') +
     '</tbody><tfoot><tr><td class="left" colspan="4">' + X.notas.length + ' nota(s)</td><td>' + fmt(soma(X.notas, o => o.bruto)) + '</td>' + imps.map(([k]) => '<td>' + fmt(soma(X.notas, o => o[k] || 0)) + '</td>').join('') + '<td>' + fmt(soma(X.notas, o => o.vnota)) + '</td></tr></tfoot></table></div>';
   return h;
 }
 function renderFaturamento(){
   const X = R.faturamento; if (!X) return semRel('faturamento');
   const falta = SECOES.faturamento.rels.filter(t => !relMes(mes, t));
-  return [X.rc, X.nf, X.ca].filter(Boolean).map(origemRel).join('') + kpis(X.linhas) + tabela(X.linhas, 'f', 'Relatório') + notasServH(X) +
+  return [X.rc, X.nf, X.ca].filter(Boolean).map(origemRel).join('') + kpis(X.linhas) + tabela(X.linhas, 'f', 'Relatório') + foraNfH(X) + notasServH(X) +
     (falta.length ? '<div class="note">Sem ' + falta.map(t => esc(NOME_REL[t])).join(', ') + ' de ' + mesLbl(mes) + '.</div>' : '') +
     (X.debLoc >= 0.005 ? '<h3>Lançamento sugerido</h3><div class="note">A receita de locação de infraestrutura (' + FAT.locacao + ') tem ' + fmt(X.debLoc) + ' a débito no mês. Débito na receita está errado: é <b>desconto de duplicata</b> e vai para ' + esc(FAT.desconto) + ' ' + esc(descConta(FAT.desconto) || 'Duplicatas descontadas') + '.</div>' +
       '<div class="tscroll"><table><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody><tr><td class="left">' + FAT.desconto + ' ' + esc(descConta(FAT.desconto) || 'DUPLICATAS DESCONTADAS - BANCO BRADESCO') + '</td><td class="left">' + FAT.locacao + ' ' + esc(descConta(FAT.locacao) || 'RECEITA LOCAÇÃO DE INFRAESTRUTURA') + '</td><td>' + fmt(X.debLoc) + '</td><td class="left">RECLASSIFICAÇÃO DE DESCONTO DE DUPLICATA LANÇADO NA RECEITA DE LOCAÇÃO</td></tr></tbody></table></div>' : '') +
@@ -1721,6 +1782,7 @@ const PROC = {
       ['F1b', 'A receita de locação de infraestrutura não pode ter débito: débito nela é desconto de duplicata e vai para 2.1.1.06.01.00001 (duplicatas descontadas), com lançamento sugerido de reclassificação.'],
       ['F2', 'Receita de serviços (grupo 3.1.1.01.01, todas as contas): créditos − débitos do mês = soma do Valor Bruto das NFEs (1363). O 1363 traz uma linha por item: o bruto dos itens é somado, linhas idênticas repetidas ficam de fora, e o Valor da Nota e os impostos contam uma vez por nota.'],
       ['F2b', 'ISS (3.1.1.02.02.00003): débitos do mês = soma do Valor do ISS das NFEs (1363), uma vez por nota.'],
+      ['F2c', 'Nota que sumiu do 1363 (o Sankhya tira a cancelada do relatório): o painel avisa o salto na numeração e a nota volta pela versão anterior do 1363. O bruto conta na receita e, se cancelada, o Valor da Nota conta nos cancelamentos; ISS e PIS/COFINS dela ficam de fora.'],
       ['F3', 'Cancelamentos (3.1.1.02.01.00002): débitos do mês = soma do Valor da Nota dos cancelamentos (1364).']] }
 };
 function montarProcesso(){
