@@ -307,13 +307,13 @@ tr.inferido td{background:#FFF8E6}
     <li>O saldo esperado de cada conta vai sozinho para o Book de conciliação como suporte.</li>
   </ol></div>
   <div class="box"><h2>Regras</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
-    <tr><td>R1</td><td><b>Salários a pagar</b> (2.1.10.1001): líquido da folha menos o líquido das rescisões. É pago no mês seguinte, então é o saldo esperado (mais o que tiver sobrado sem pagar do mês anterior).</td></tr>
-    <tr><td>R2</td><td><b>Rescisões a pagar</b> (2.1.10.1010): o lançado no mês tem de ser o líquido do resumo de rescisões; salários + rescisões lançados = líquido total da folha.</td></tr>
-    <tr><td>R3</td><td><b>Pensão</b> (2.1.10.1002): descontos de pensão da folha. <b>FGTS</b> (2.1.10.1003): FGTS (SEFIP) do mês + FGTS 13º (SEFIP), recolhidos no mês seguinte.</td></tr>
+    <tr><td>R1</td><td><b>Salários a pagar</b> (2.1.10.1001): líquido da folha menos o das rescisões que estiverem dentro dela. É pago no mês seguinte, então é o saldo esperado (mais o que tiver sobrado sem pagar do mês anterior).</td></tr>
+    <tr><td>R2</td><td><b>Rescisões a pagar</b> (2.1.10.1010): o líquido do resumo de rescisões tem de bater com o pago no mês, e o lançado com o líquido do resumo mais a rescisão que estiver só na folha mensal. O resumo pode já estar dentro da folha mensal ou ser uma folha à parte: o painel reconhece pelo total lançado (salários + rescisões).</td></tr>
+    <tr><td>R3</td><td><b>Pensão</b> (2.1.10.1002): descontos de pensão da folha. <b>FGTS</b> (2.1.10.1003): FGTS (SEFIP) do mês + FGTS 13º (SEFIP) + empréstimo consignado descontado, recolhidos no mês seguinte.</td></tr>
     <tr><td>R4</td><td><b>INSS</b> (2.1.10.1004) e <b>IRRF</b> (2.1.10.1005) da folha: o lançado no mês tem de bater com a folha (INSS dos empregados + INSS empresa/SAT/terceiros − salário-família − salário-maternidade; IRRF dos descontos). O saldo é transferido para a DCTFWeb (2.1.15.1011, conciliada no painel DCTFWeb).</td></tr>
     <tr><td>R5</td><td><b>Adiantamento a empregados</b> (1.1.02.2002): o adiantamento pago no mês é descontado na folha do mesmo mês — saldo esperado zero.</td></tr>
     <tr><td>R6</td><td><b>Antecipação de férias e 13º</b> (1.1.02.2003): saldo esperado = férias do mês seguinte já pagas (férias + 1/3 no próximo mês − INSS/IRRF dessas férias). O desconto “Adiantamento conf. recibo” baixa as férias pagas no mês anterior.</td></tr>
-    <tr><td>R7</td><td><b>1ª parcela do 13º</b>: o líquido é pago a débito da antecipação (1.1.02.2003) e fica lá até a folha de dezembro; o FGTS dela entra no FGTS a recolher do mês.</td></tr>
+    <tr><td>R7</td><td><b>1ª parcela do 13º</b>: o líquido vai para <b>13º a pagar</b> (2.1.10.1008) contra a provisão de 13º (2.1.10.2002) e zera no pagamento. Saldo esperado = líquido da folha da 1ª parcela − pago no mês. O FGTS dela entra no FGTS a recolher do mês, e a tela Provisões Trab. abate o valor do saldo da provisão.</td></tr>
     <tr><td>R8</td><td><b>Folha por área</b>: a participação de cada área (centros de custo 11 e 12 = despesas 3.2.01; 13 = fábrica 3.9.02) na folha tem de ser parecida com a da contabilidade — diferença acima de 5 p.p. indica lançamento na área errada.</td></tr>
     <tr><td>R9</td><td>Diferença até R$ 0,01 é arredondamento.</td></tr>
   </tbody></table></div>
@@ -576,7 +576,7 @@ const CONTAS = {
   sal: ['2.1.10.1001', 'Salários e pró-labore a pagar'], pens: ['2.1.10.1002', 'Pensão alimentícia a recolher'], fgts: ['2.1.10.1003', 'FGTS a recolher'],
   inss: ['2.1.10.1004', 'INSS folha a recolher'], irrf: ['2.1.10.1005', 'IRRF folha a recolher'], sind: ['2.1.10.1006', 'Contribuição sindical/assistencial'],
   resc: ['2.1.10.1010', 'Rescisões a pagar'], adi: ['1.1.02.2002', 'Adiantamento a empregados'], ant: ['1.1.02.2003', 'Antecipação de férias e 13º salário'],
-  p13: ['1.1.02.2003', '1ª parcela do 13º salário (antecipação)'],
+  p13: ['2.1.10.1008', 'Décimo terceiro a pagar'],
   pfer: ['2.1.10.2001', 'Provisão de férias'], pdec: ['2.1.10.2002', 'Provisão de 13º salário']
 };
 async function carregarMeses(){
@@ -615,20 +615,44 @@ function calcular(m){
     const b = pas(CONTAS[k][0]), esp = isNaN(folha) ? NaN : r2(folha + sobra(b));
     L.push(Object.assign({ k, folha, lanc: b ? b.lanc : NaN, dLanc: b && !isNaN(folha) ? r2(b.lanc - folha) : NaN, esp, sf: b ? b.sf : NaN, dif: b && !isNaN(esp) ? r2(b.sf - esp) : NaN, como: como + (b && sobra(b) ? ' · inclui ' + fmt(sobra(b)) + ' do mês anterior ainda sem baixa' : '') }, extra || {}));
   };
-  const liqResc = Rs ? t(Rs, 'liq') : 0;
-  linhaPas('sal', G ? r2(t(G, 'liq') - liqResc) : NaN, G ? 'Líquido da folha ' + fmt(t(G, 'liq')) + (Rs ? ' − líquido das rescisões ' + fmt(liqResc) : ' (sem o resumo de rescisões: importe-o para separar)') : 'Importe o resumo da folha');
-  // rescisões: o lançado no mês tem de ser o líquido das rescisões; o saldo é o que ficou para pagar depois do fim do mês
-  { const b = pas(CONTAS.resc[0]), folha = Rs ? liqResc : NaN;
-    const sal = pas(CONTAS.sal[0]), totLanc = b && sal ? r2(b.lanc + sal.lanc) : NaN;
-    L.push({ k: 'resc', folha, lanc: b ? b.lanc : NaN, dLanc: b && !isNaN(folha) ? r2(b.lanc - folha) : NaN, esp: NaN, sf: b ? b.sf : NaN, dif: NaN, info: true,
-      como: (Rs ? 'Líquido do resumo de rescisões. ' : 'Importe o resumo de rescisões. ') + (G && !isNaN(totLanc) ? 'Salários + rescisões lançados ' + fmt(totLanc) + ' × líquido total da folha ' + fmt(t(G, 'liq')) + ': ' + chk(r2(totLanc - t(G, 'liq'))) + '. ' : '') + 'Saldo = rescisões pagas depois do fim do mês (confira no razão).' }); }
+  const liqResc = Rs ? t(Rs, 'liq') : 0, liqG = t(G, 'liq'), liqP13 = t(P13, 'liq');
+  // o líquido da 1ª parcela do 13º passa por Salários a pagar (crédito na folha, débito na transferência para 2.1.10.1008)?
+  // e o resumo de rescisões já está dentro da folha mensal ou é uma folha à parte? As duas respostas saem do total lançado.
+  const bSal = pas(CONTAS.sal[0]), bRes = pas(CONTAS.resc[0]);
+  const tot0 = bSal && bRes ? r2(bSal.lanc + bRes.lanc) : NaN;
+  const alvos = [liqG, r2(liqG + liqResc)], perto = v => Math.min(...alvos.map(a => Math.abs(v - a)));
+  const p13Sal = !!(G && P13 && !isNaN(tot0) && bSal.d >= liqP13 && perto(r2(tot0 - liqP13)) < perto(tot0));
+  if (p13Sal){ bSal.lanc = bSal.c = r2(bSal.c - liqP13); bSal.d = r2(bSal.d - liqP13); }
+  const totLanc = isNaN(tot0) ? NaN : r2(tot0 - (p13Sal ? liqP13 : 0));
+  const fora = rescFora(G, Rs, totLanc), totFolha = r2(liqG + (fora ? liqResc : 0)), fecha = G && !isNaN(totLanc) && ok(r2(totLanc - totFolha));
+  // rescisão paga pela própria folha mensal (verbas rescisórias nela, fora do resumo): o valor é o que sobra em Rescisões a pagar quando o total fecha
+  const nVerba = R => R ? Math.max(0, ...R.itens.filter(i => i.lado === 'P' && /RESCIS|INDENIZ|FERIAS PROP/.test(norm(i.desc))).map(i => i.nf || 0)) : 0;
+  const nResc = G ? Math.max(0, nVerba(G) - (fora ? 0 : nVerba(Rs))) : 0;
+  const dentro = Rs && fecha && nResc && bRes.lanc > liqResc ? r2(bRes.lanc - liqResc) : 0;
+  const txtTotal = G && !isNaN(totLanc) ? 'Salários + rescisões lançados ' + fmt(totLanc) + ' × líquido total da folha ' + fmt(totFolha) + (fora ? ' (folha ' + fmt(liqG) + ' + rescisões ' + fmt(liqResc) + ')' : '') + ': ' + chk(r2(totLanc - totFolha)) + '. ' : '';
+  { const b = bSal, folha = G ? r2(liqG - (fora ? 0 : liqResc) - dentro) : NaN, sb = sobra(b), esp = isNaN(folha) ? NaN : r2(folha + sb), aMais = b ? r2(b.d - b.sa) : 0;
+    L.push({ k: 'sal', folha, lanc: b ? b.lanc : NaN, dLanc: b && !isNaN(folha) ? r2(b.lanc - folha) : NaN, esp, sf: b ? b.sf : NaN, dif: b && !isNaN(esp) ? r2(b.sf - esp) : NaN,
+      como: !G ? 'Importe o resumo da folha' : 'Líquido da folha ' + fmt(liqG) + (!Rs ? ' (sem o resumo de rescisões: importe-o para separar)' : fora ? (dentro ? ' − rescisão que está dentro da folha mensal ' + fmt(dentro) : '') + '. As rescisões do resumo são uma folha à parte' : ' − líquido das rescisões ' + fmt(liqResc) + (dentro ? ' − rescisão fora do resumo ' + fmt(dentro) : '')) + '.' +
+        (p13Sal ? ' Sem a 1ª parcela do 13º (' + fmt(liqP13) + '), que só passa por esta conta a caminho de 2.1.10.1008.' : '') + (sb ? ' Inclui ' + fmt(sb) + ' do mês anterior ainda sem baixa.' : '') +
+        (aMais >= 0.015 ? ' <b>Pago no mês ' + fmt(b.d) + ' para um saldo anterior de ' + fmt(b.sa) + ': ' + fmt(aMais) + ' a mais</b>, confira os pagamentos no razão.' : '') }); }
+  // rescisões: o líquido do resumo tem de bater com o lançado e com o pago
+  { const b = bRes, folha = Rs ? r2(liqResc + dentro) : NaN;
+    // pago = líquido do resumo: os pagamentos do mês são das rescisões do mês; senão, baixam primeiro o saldo anterior
+    const pagoResumo = b && Rs && liqResc > 0 && ok(r2(b.d - liqResc));
+    const esp = b && !isNaN(folha) ? r2(Math.max(0, folha - (pagoResumo ? b.d : Math.max(0, b.d - b.sa)))) + (pagoResumo ? 0 : sobra(b)) : NaN;
+    L.push({ k: 'resc', folha, lanc: b ? b.lanc : NaN, dLanc: b && !isNaN(folha) ? r2(b.lanc - folha) : NaN, esp, sf: b ? b.sf : NaN, dif: b && !isNaN(esp) ? r2(b.sf - esp) : NaN,
+      como: (Rs ? 'Líquido do resumo de rescisões ' + fmt(liqResc) + (b ? ' × pago no mês ' + fmt(b.d) + ': ' + chk(r2(b.d - liqResc)) : '') + '. ' : 'Importe o resumo de rescisões. ') +
+        (dentro ? 'Mais ' + fmt(dentro) + ' de rescisão (' + nResc + ' funcionário' + (nResc > 1 ? 's' : '') + ') que está dentro da folha mensal e fora do resumo; o valor vem da contabilidade, confira com o recibo. ' : '') + txtTotal +
+        (pagoResumo && b.sa >= 0.015 ? '<b>Saldo anterior de ' + fmt(b.sa) + ' sem baixa no mês</b>: veja se já foi pago em outra conta (ex.: antecipação de férias).' : '') }); }
   linhaPas('pens', soma(G, 'D', /PENS/), 'Descontos de pensão alimentícia da folha');
-  linhaPas('fgts', G ? r2(t(G, 'fgtsSefip') + t(G, 'fgts13Sefip') + t(P13, 'fgts13Sefip')) : NaN, G ? 'FGTS (SEFIP) ' + fmt(t(G, 'fgtsSefip')) + ' + FGTS 13º (SEFIP) ' + fmt(t(G, 'fgts13Sefip')) + (P13 ? ' + FGTS da 1ª parcela do 13º (SEFIP) ' + fmt(t(P13, 'fgts13Sefip')) : '') + ' · FGTS do mês na folha (com rescisões): ' + fmt(r2(t(G, 'fgtsDep') + t(G, 'fgts13Dep'))) : 'Importe o resumo da folha');
+  const consig = G ? soma(G, 'D', /CONSIGNAD/) : 0;   // consignado descontado na folha é recolhido na guia do FGTS
+  linhaPas('fgts', G ? r2(t(G, 'fgtsSefip') + t(G, 'fgts13Sefip') + t(P13, 'fgts13Sefip') + consig) : NaN, G ? 'FGTS (SEFIP) ' + fmt(t(G, 'fgtsSefip')) + ' + FGTS 13º (SEFIP) ' + fmt(t(G, 'fgts13Sefip')) + (P13 ? ' + FGTS da 1ª parcela do 13º (SEFIP) ' + fmt(t(P13, 'fgts13Sefip')) : '') + (consig ? ' + empréstimo consignado descontado ' + fmt(consig) : '') + ' · FGTS do mês na folha (com rescisões): ' + fmt(r2(t(G, 'fgtsDep') + t(G, 'fgts13Dep'))) : 'Importe o resumo da folha');
   // INSS e IRRF: conferidos pelo lançado no mês; o saldo vai para a DCTFWeb
   { const segurado = soma(G, 'D', /^INSS(?!.*PROXIMO)|INSS 13|INSS NAS FERIAS/), famil = soma(G, 'P', /SALARIO FAMILIA/), mater = soma(G, 'P', /SALARIO MATERNIDADE/);
-    const folha = G ? r2(segurado + t(G, 'inssTotal') - famil - mater) : NaN, b = pas(CONTAS.inss[0]);
+    const inssR = fora ? r2(soma(Rs, 'D', /^INSS/) + t(Rs, 'inssTotal')) : 0;
+    const folha = G ? r2(segurado + t(G, 'inssTotal') - famil - mater + inssR) : NaN, b = pas(CONTAS.inss[0]);
     L.push({ k: 'inss', folha, lanc: b ? b.lanc : NaN, dLanc: b && !isNaN(folha) ? r2(b.lanc - folha) : NaN, esp: 0, sf: b ? b.sf : NaN, dif: b ? r2(b.sf) : NaN,
-      como: G ? `INSS dos empregados ${fmt(segurado)} + empresa/SAT/terceiros ${fmt(t(G, 'inssTotal'))} − salário-família ${fmt(famil)} − salário-maternidade ${fmt(mater)}. Saldo transferido para a DCTFWeb (2.1.15.1011).` : 'Importe o resumo da folha' }); }
+      como: G ? `INSS dos empregados ${fmt(segurado)} + empresa/SAT/terceiros ${fmt(t(G, 'inssTotal'))} − salário-família ${fmt(famil)} − salário-maternidade ${fmt(mater)}${inssR ? ' + INSS da folha de rescisões ' + fmt(inssR) : ''}. Saldo transferido para a DCTFWeb (2.1.15.1011).` : 'Importe o resumo da folha' }); }
   { const folha = soma(G, 'D', /I\.? ?R\.? ?R\.? ?F|IRRF/), b = pas(CONTAS.irrf[0]), naoLido = G ? G.itens.find(i => i.inferido && i.lado === 'D') : null;
     L.push({ k: 'irrf', folha, lanc: b ? b.lanc : NaN, dLanc: b && !isNaN(folha) ? r2(b.lanc - folha) : NaN, esp: 0, sf: b ? b.sf : NaN, dif: b ? r2(b.sf) : NaN,
       como: 'IRRF dos descontos da folha (inclui IRRF de férias). Saldo transferido para a DCTFWeb (2.1.15.1011).' + (naoLido && !folha ? ' <b>O IRRF pode estar na linha que o OCR não leu (' + fmt(naoLido.valor) + ')</b> — corrija na etapa 3.' : '') }); }
@@ -641,11 +665,12 @@ function calcular(m){
   { const b = atv(CONTAS.ant[0]), prox = soma(G, 'P', /PROXIMO MES/), dProx = soma(G, 'D', /PROXIMO MES/), recibo = soma(G, 'D', /ADIANTAMENTO CONF\.? ?RECIBO/);
     const esp = G ? r2(prox - dProx) : NaN;
     L.push({ k: 'ant', folha: recibo, lanc: b ? b.c : NaN, dLanc: b && !isNaN(recibo) ? r2(b.c - recibo) : NaN, esp, sf: b ? b.sf : NaN, dif: b && !isNaN(esp) ? r2(b.sf - esp) : NaN, ativo: true,
-      como: 'Lançado = baixa das férias pagas no mês anterior (desconto “Adiantamento conf. recibo” ' + fmt(recibo) + '). Esperado = férias do próximo mês já pagas: ' + fmt(prox) + ' − descontos delas ' + fmt(dProx) + '. 13º adiantado nas férias também fica aqui até dezembro.' + (p13Ano(m) ? ' <b>A 1ª parcela do 13º (' + fmt(p13Ano(m).tot.liq) + ', folha de ' + mesLbl(p13Ano(m).comp) + ') também fica aqui depois de paga, até a folha de dezembro</b>: se ela já foi paga, a diferença desta linha é ela.' : '') }); }
-  // 1ª parcela do 13º: o pagamento entra a débito na antecipação (1.1.02.2003)
-  if (P13){ const b = atv(CONTAS.ant[0]);
-    L.push({ k: 'p13', folha: t(P13, 'liq'), lanc: b ? b.d : NaN, dLanc: b ? r2(b.d - t(P13, 'liq')) : NaN, esp: NaN, sf: b ? b.sf : NaN, dif: NaN, info: true, ativo: true,
-      como: 'Líquido da folha da 1ª parcela do 13º × débitos do mês na antecipação. Se a parcela for paga no mês seguinte, a conferência é na competência do pagamento (os débitos do mês também trazem as férias pagas).' }); }
+      como: 'Lançado = baixa das férias pagas no mês anterior (desconto “Adiantamento conf. recibo” ' + fmt(recibo) + '). Esperado = férias do próximo mês já pagas: ' + fmt(prox) + ' − descontos delas ' + fmt(dProx) + '. 13º adiantado nas férias também fica aqui até dezembro.' }); }
+  // 1ª parcela do 13º: baixa a provisão (D 2.1.10.2002) contra 13º a pagar (C 2.1.10.1008); o pagamento zera a conta
+  { const b = pas(CONTAS.p13[0]);
+    if (P13 || (b && (Math.abs(b.sf) >= 0.005 || b.c))){ const folha = P13 ? liqP13 : NaN, esp = b && P13 ? r2(Math.max(0, b.sa + folha - b.d)) : NaN;
+      L.push({ k: 'p13', folha, lanc: b ? b.lanc : NaN, dLanc: b && P13 ? r2(b.lanc - folha) : NaN, esp, sf: b ? b.sf : NaN, dif: b && !isNaN(esp) ? r2(b.sf - esp) : NaN,
+        como: P13 ? 'Líquido da folha da 1ª parcela do 13º ' + fmt(folha) + (b ? ' − pago no mês ' + fmt(b.d) + (ok(r2(b.d - folha)) ? ' = conta zerada.' : '.') : '.') + ' Contrapartida: provisão de 13º (2.1.10.2002).' : 'Importe a folha da 1ª parcela do 13º.' }); } }
   // provisões: conforme a tela Provisões Trab.
   { const sup = lsGet('aud-hub-suportes', {});
     ['pfer', 'pdec'].forEach(k => { const c = CONTAS[k][0], b = pas(c), s = sup[c] && sup[c].fonte === 'Provisões Trab.' ? sup[c] : null, esp = s ? r2(-s.saldo) : NaN;
@@ -653,8 +678,16 @@ function calcular(m){
         como: s ? 'Saldo do controle da tela Provisões Trab. (' + esc(s.detalhe || '') + ')' : 'Abra a tela Provisões Trab. deste mês para trazer o saldo do controle.' }); }); }
   return L;
 }
-// 1ª parcela do 13º do mesmo ano já importada (até o mês)
-function p13Ano(m){ const ks = Object.keys(dados.meses).filter(x => x.slice(0, 4) === m.slice(0, 4) && x <= m && dados.meses[x].p13).sort(); return ks.length ? dados.meses[ks[ks.length - 1]].p13 : null; }
+// o resumo de rescisões é uma folha à parte (true) ou já está dentro da folha mensal (false)? Primeiro pelo total lançado
+// em salários + rescisões; sem balancete ou sem fechar, pelas verbas: as do resumo têm de caber nas da folha mensal
+function rescFora(G, Rs, totLanc){
+  if (!G || !Rs) return false;
+  const lg = G.tot.liq || 0, lr = Rs.tot.liq || 0;
+  if (lr && !isNaN(totLanc)){ if (ok(r2(totLanc - lg - lr))) return true; if (ok(r2(totLanc - lg))) return false; }
+  const g = {}; G.itens.forEach(i => { if (i.lado === 'P') g[i.cod] = (g[i.cod] || 0) + i.valor; });
+  const P = Rs.itens.filter(i => i.lado === 'P'), falta = P.reduce((a, i) => a + Math.max(0, i.valor - (g[i.cod] || 0)), 0);
+  return falta > (Rs.tot.prov || 0) * 0.1;
+}
 // ===================== folha por área (centros de custo) × contas de pessoal =====================
 // NHD: centro de custo 11 = administrativo, 12 = comercial, 13 = produção. Despesas com pessoal em 3.2.01 e
 // custo de pessoal da fábrica em 3.9.02. Remuneração = salários, férias, 13º, gratificações, pró-labore etc.;
@@ -721,8 +754,8 @@ function renderConf(L){
   const row = l => { const [c, n] = CONTAS[l.k], b = bc(c);
     return `<tr><td><b>${c}</b><div class="muted small">${esc((b && b.desc) || n)}</div></td><td>${v(l.folha)}</td><td>${v(l.lanc)}</td><td>${l.prov ? '<span class="muted small">—</span>' : chk(l.dLanc, 'sem dados')}</td><td>${l.info ? '<span class="muted small">—</span>' : v(l.esp)}</td><td>${v(l.sf)}</td><td>${l.info ? '<span class="muted small">—</span>' : chk(l.dif, !balMes ? 'sem balancete' : l.prov ? 'sem controle' : 'sem folha')}</td><td class="ex">${l.como || ''}</td></tr>`; };
   const by = k => L.filter(l => l.k === k);
-  $('confBody').innerHTML = grupo('Obrigações trabalhistas (passivo: saldo credor positivo)') + ['sal', 'resc', 'pens', 'fgts', 'inss', 'irrf', 'sind'].flatMap(by).map(row).join('') +
-    grupo('Adiantamentos (ativo: saldo devedor positivo)') + ['adi', 'ant', 'p13'].flatMap(by).map(row).join('') +
+  $('confBody').innerHTML = grupo('Obrigações trabalhistas (passivo: saldo credor positivo)') + ['sal', 'p13', 'resc', 'pens', 'fgts', 'inss', 'irrf', 'sind'].flatMap(by).map(row).join('') +
+    grupo('Adiantamentos (ativo: saldo devedor positivo)') + ['adi', 'ant'].flatMap(by).map(row).join('') +
     grupo('Provisões da folha (conciliadas na tela Provisões Trab.)') + ['pfer', 'pdec'].flatMap(by).map(row).join('');
   $('confInfo').innerHTML = '“Lançado no mês” = créditos no mês (passivo) ou baixas do mês (adiantamentos), pelo balancete. O saldo esperado de cada conta vai sozinho para o Book de conciliação como suporte (fonte “Fol. Pag.”).';
 }
@@ -759,7 +792,7 @@ function renderRazao(){
 function publicarSuportes(L){
   const LS_SUP = 'aud-hub-suportes', FONTE = 'Fol. Pag.', fim = fimMes(mesAtual), sup = lsGet(LS_SUP, {});
   Object.keys(sup).forEach(c => { if (sup[c].fonte === FONTE) delete sup[c]; });
-  if ((dados.meses[mesAtual] || {}).geral) L.forEach(l => { if (l.prov || l.info || isNaN(l.esp)) return; const c = CONTAS[l.k][0];
+  L.forEach(l => { if (l.prov || l.info || isNaN(l.esp)) return; const c = CONTAS[l.k][0];
     sup[c] = { fonte: FONTE, saldo: l.ativo ? l.esp : r2(-l.esp), data: fim, detalhe: 'Folha de pagamento ' + mesLbl(mesAtual) + ' · ' + CONTAS[l.k][1] }; });
   lsSet(LS_SUP, sup);
 }

@@ -256,7 +256,7 @@ table.pv tr.dif td{font-weight:600}
 <header class="top"><div class="wrap">
   <div class="eyebrow">Audicon Contadores · Controladoria</div>
   <h1>Provisões Trab. — Relatório da folha x Contabilidade</h1>
-  <p>NHD Foods · Provisões de férias e 13º salário (com INSS e FGTS) do relatório da folha, mês a mês, conferidas com as contas do grupo 2.1.10.2 — Provisão da folha (aba “Prov Trab” do Book)</p>
+  <p>NHD Foods · Saldo com abatimento das provisões de férias e 13º salário do relatório da folha, mês a mês, conferidas com as contas do grupo 2.1.10.2 — Provisão da folha (aba “Prov Trab” do Book)</p>
 </div></header>
 <nav class="tabs" role="navigation" aria-label="Etapas"><div class="wrap">
   <span class="brand">Provisões Trab.</span>
@@ -290,7 +290,7 @@ table.pv tr.dif td{font-weight:600}
 </div>
 
 <section class="panel" id="tab-processo">
-  <div class="box"><h2>Objetivo</h2><p>Garantir todo mês que as contas de <b>provisão de férias</b> e <b>provisão de 13º salário</b> (grupo 2.1.10.2) estejam iguais ao relatório de provisões da folha — provisão + INSS + FGTS — e acompanhar a variação mensal de cada uma.</p></div>
+  <div class="box"><h2>Objetivo</h2><p>Garantir todo mês que as contas de <b>provisão de férias</b> e <b>provisão de 13º salário</b> (grupo 2.1.10.2) estejam iguais ao <b>saldo com abatimento</b> do relatório de provisões da folha e acompanhar a variação mensal de cada uma.</p></div>
   <div class="box"><h2>Passo a passo</h2><ol class="steps">
     <li>Importar o balancete do mês no <b>Book de conciliação</b> ou em <b>Área técnica › Importações</b> no Hub (os dois servem).</li>
     <li>Pegar com o DP o <b>relatório de provisões</b> de férias e 13º do mês (saldo da provisão, INSS e FGTS).</li>
@@ -299,7 +299,7 @@ table.pv tr.dif td{font-weight:600}
     <li>Os totais da data-base vão sozinhos para o <b>Book de conciliação</b> como suporte das contas 2.1.10.2001 e 2.1.10.2002.</li>
   </ol></div>
   <div class="box"><h2>Regras</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
-    <tr><td>R1</td><td>Mapeamento igual ao Book NHD: Férias (provisão + INSS + FGTS) = 2.1.10.2001 · Provisão de férias; 13º (provisão + INSS + FGTS) = 2.1.10.2002 · Provisão de 13º salário. As contas podem ser trocadas na etapa 3.</td></tr>
+    <tr><td>R1</td><td>O saldo final do balancete tem de ser igual ao saldo com abatimento do relatório: férias em 2.1.10.2001 e 13º em 2.1.10.2002. No 13º, o abatimento é a 1ª parcela importada na tela Fol. Pag. A opção “com INSS e FGTS” soma os encargos acumulados ao saldo esperado. As contas podem ser trocadas na etapa 3.</td></tr>
     <tr><td>R2</td><td>Os valores são saldos (posição no fim do mês), positivos como no relatório; na contabilidade a provisão é credora.</td></tr>
     <tr><td>R3</td><td>Variação do mês = saldo do mês − saldo do mês anterior.</td></tr>
     <tr><td>R4</td><td>Diferença até R$ 0,01 é tratada como arredondamento.</td></tr>
@@ -319,6 +319,15 @@ table.pv tr.dif td{font-weight:600}
     <div id="outrasContas"></div>
   </div>
   <div class="box">
+    <h2>Saldo com abatimento × balancete <span class="muted small" id="titFecha"></span></h2>
+    <div class="muted small" style="margin-bottom:10px">Saldo com abatimento = acumulado do relatório − pago. No 13º, o relatório vem sem abatimento: o painel desconta a 1ª parcela importada na tela <b>Fol. Pag.</b></div>
+    <div class="toolbar" style="margin-bottom:10px"><label>Saldo esperado na conta:<select id="selEnc" onchange="setEncargos(this.value==='1')"><option value="0">Só a provisão (saldo com abatimento)</option><option value="1">Com INSS e FGTS acumulados</option></select></label></div>
+    <div class="tscroll" style="max-height:none"><table class="pv">
+      <thead><tr><th class="wrap">Provisão</th><th class="wrap">Leitura</th><th>Acumulado</th><th>Abatimento</th><th>Saldo esperado</th><th>Saldo no balancete</th><th>Diferença</th></tr></thead>
+      <tbody id="fechaBody"></tbody>
+    </table></div>
+  </div>
+  <div class="box">
     <h2>Movimento do mês: relatório da folha × razão <span class="muted small" id="titMov"></span></h2>
     <div class="muted small" style="margin-bottom:10px">Provisão do mês, INSS e FGTS do relatório de provisão da folha contra os créditos lançados no razão de cada conta (pelo histórico: INSS, FGTS e o restante como provisão), e as baixas do mês (valor pago de férias/13º no relatório) contra os débitos.</div>
     <div class="tscroll"><table class="pv">
@@ -329,9 +338,9 @@ table.pv tr.dif td{font-weight:600}
   </div>
   <div class="box">
     <h2>Saldo esperado funcionário a funcionário <span class="muted small" id="titFunc"></span></h2>
-    <div class="muted small" style="margin-bottom:10px">Saldo final que cada conta deveria ter = saldo da provisão de cada funcionário × (1 + alíquota de INSS + alíquota de FGTS da própria linha do relatório). A alíquota de cada um é a efetiva do mês (INSS e FGTS do mês ÷ provisão do mês); quem não teve provisão no mês fica com a alíquota da empresa.</div>
+    <div class="muted small" style="margin-bottom:10px">O relatório não traz o acumulado de INSS e FGTS: eles são calculados pelo saldo da provisão de cada funcionário × as alíquotas da própria linha, e só entram no saldo esperado quando a opção “com INSS e FGTS” está ligada. A alíquota de cada um é a efetiva do mês (INSS e FGTS do mês ÷ provisão do mês); quem não teve provisão no mês fica com a alíquota da empresa.</div>
     <div class="tscroll" style="max-height:none"><table class="pv">
-      <thead><tr><th class="wrap">Provisão</th><th>Funcionários</th><th>Saldo da provisão</th><th>INSS acumulado</th><th>FGTS acumulado</th><th>Saldo final esperado</th><th>Saldo contábil</th><th>Diferença</th><th class="wrap">Alíquota da empresa</th></tr></thead>
+      <thead><tr><th class="wrap">Provisão</th><th>Funcionários</th><th>Saldo com abatimento</th><th>INSS acumulado</th><th>FGTS acumulado</th><th>Saldo final esperado</th><th>Saldo contábil</th><th>Diferença</th><th class="wrap">Alíquota da empresa</th></tr></thead>
       <tbody id="funcBody"></tbody>
     </table></div>
     <div id="funcDif" style="margin-top:10px"></div>
@@ -446,7 +455,21 @@ window.addEventListener('focus', vigiarBase);
 
 const val = (m, g, i) => { const v = ((dados.valores[m] || {})[g] || {})[i]; return typeof v === 'number' ? v : NaN; };
 const temMes = (m, g) => GRUPOS.find(x => x.id === g).itens.some(([i]) => !isNaN(val(m, g, i)));
-const totalMes = (m, g) => temMes(m, g) ? r2(GRUPOS.find(x => x.id === g).itens.reduce((a, [i]) => a + (isNaN(val(m, g, i)) ? 0 : val(m, g, i)), 0)) : NaN;
+// saldo esperado: só a provisão com abatimento (padrão) ou também INSS e FGTS acumulados (dados.encargos)
+const comEnc = () => dados.encargos === true;
+const vz = v => isNaN(v) ? 0 : v;
+// 1ª parcela do 13º paga no ano até o mês (importada na tela Fol. Pag.): o relatório de 13º vem “sem abatimento”
+function parcela13(m){
+  const F = lsGet('aud-folha-v1', null), out = { liq: 0, fgts: 0, mes: 0 }; if (!F || !F.meses) return out;
+  Object.keys(F.meses).filter(x => x.slice(0, 4) === m.slice(0, 4) && x <= m && F.meses[x].p13).forEach(x => { const t = F.meses[x].p13.tot || {}; out.liq += t.liq || 0; out.fgts += t.fgts13Sefip || 0; if (x === m) out.mes += t.liq || 0; });
+  return { liq: r2(out.liq), fgts: r2(out.fgts), mes: r2(out.mes) };
+}
+// o que ainda falta abater do saldo do relatório (se ele já trouxe o valor pago, só a diferença)
+const abate = (m, g) => { if (g !== 'decimo' || isNaN(val(m, g, 'prov'))) return 0; const R = ((dados.rel || {})[m] || {}).decimo; return r2(Math.max(0, parcela13(m).liq - ((R && R.pago) || 0))); };
+const saldoAbat = (m, g) => isNaN(val(m, g, 'prov')) ? NaN : r2(val(m, g, 'prov') - abate(m, g));
+const encMes = (m, g) => r2(vz(val(m, g, 'inss')) + vz(val(m, g, 'fgts')) - (abate(m, g) ? parcela13(m).fgts : 0));
+const totalMes = (m, g) => !temMes(m, g) ? NaN : comEnc() ? r2(vz(saldoAbat(m, g)) + encMes(m, g)) : saldoAbat(m, g);
+function setEncargos(v){ dados.encargos = v; salvar(); render(); }
 const meses = a => MES.map((_, k) => a + '-' + String(k + 1).padStart(2, '0'));
 const mesAnt = m => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 
@@ -543,8 +566,9 @@ async function render(){
         const calc = i !== 'prov' && (dados.calc || {})[m + '|' + g.id];
         return `<td class="${m === mesBase ? 'base' : ''}"><input type="text" class="cel" inputmode="decimal" value="${isNaN(v) ? '' : fmt(v)}" ${calc ? 'title="Calculado: saldo da provisão × alíquota do mês do relatório" style="font-style:italic"' : ''} onchange="setVal('${m}','${g.id}','${i}',this.value)" onkeydown="if(event.key==='Enter')this.blur()"></td>`; }).join('') + '</tr>';
     });
+    if (MM.some(m => abate(m, g.id))) html += `<tr><td class="wrap">(−) 1ª parcela do 13º (Fol. Pag.)</td><td></td>${MM.map(m => `<td class="${m === mesBase ? 'base' : ''}">${abate(m, g.id) ? fmt(-abate(m, g.id)) : ''}</td>`).join('')}</tr>`;
     const tot = MM.map(m => totalMes(m, g.id)), cont = MM.map(m => contab(m, g.id));
-    html += `<tr class="tot"><td>Total relatório da folha</td><td></td>${tot.map((v, k) => `<td class="${MM[k] === mesBase ? 'base' : ''}">${isNaN(v) ? '' : fmt(v)}</td>`).join('')}</tr>`;
+    html += `<tr class="tot"><td>${comEnc() ? 'Saldo com abatimento + INSS e FGTS' : 'Saldo com abatimento'}</td><td></td>${tot.map((v, k) => `<td class="${MM[k] === mesBase ? 'base' : ''}">${isNaN(v) ? '' : fmt(v)}</td>`).join('')}</tr>`;
     html += `<tr><td>Saldo contábil</td><td>${esc(conta)}</td>${cont.map((v, k) => `<td class="${MM[k] === mesBase ? 'base' : ''}">${isNaN(v) ? '' : fmt(v)}</td>`).join('')}</tr>`;
     html += `<tr class="dif"><td>Diferença</td><td></td>${MM.map((m, k) => { const t = tot[k], c = cont[k]; if (isNaN(c) && isNaN(t)) return `<td class="${m === mesBase ? 'base' : ''}"></td>`;
       if (isNaN(t)) return `<td class="${m === mesBase ? 'base' : ''}"><span class="pill warn">sem relatório</span></td>`;
@@ -555,12 +579,12 @@ async function render(){
     vhtml += `<tr class="grp"><td colspan="${MM.length + 2}">${esc(g.nome)}</td></tr>`;
     const varr = (f, nome, cls) => `<tr class="${cls || ''}"><td class="wrap">${esc(nome)}</td><td></td>` + MM.map(m => { const a = f(m), b = f(mesAnt(m)); return `<td class="${m === mesBase ? 'base' : ''}">${isNaN(a) || isNaN(b) ? '' : fmt(r2(a - b))}</td>`; }).join('') + '</tr>';
     g.itens.forEach(([i, nome]) => { vhtml += varr(m => val(m, g.id, i), nome); });
-    vhtml += varr(m => totalMes(m, g.id), 'Total relatório da folha', 'tot') + varr(m => contab(m, g.id), 'Variação contábil');
+    vhtml += varr(m => totalMes(m, g.id), comEnc() ? 'Saldo com abatimento + INSS e FGTS' : 'Saldo com abatimento', 'tot') + varr(m => contab(m, g.id), 'Variação contábil');
   });
   $('pvBody').innerHTML = html; $('varBody').innerHTML = vhtml;
   // suporte para o Book: total do relatório na data-base
   const sup = {};
-  GRUPOS.forEach(g => { const t = totalMes(mesBase, g.id); if (!isNaN(t)) sup[dados.contas[g.id]] = { fonte: FONTE, saldo: -t, data: fimMes(mesBase), detalhe: 'Relatório de provisões da folha · ' + g.nome + ' (provisão + INSS + FGTS) em ' + br(fimMes(mesBase)) }; });
+  GRUPOS.forEach(g => { const t = totalMes(mesBase, g.id); if (!isNaN(t)) sup[dados.contas[g.id]] = { fonte: FONTE, saldo: -t, data: fimMes(mesBase), detalhe: 'Relatório de provisões da folha · ' + g.nome + (comEnc() ? ' (saldo com abatimento + INSS + FGTS) em ' : ' (saldo com abatimento) em ') + br(fimMes(mesBase)) }; });
   const s = lsGet(LS_SUP, {}); Object.keys(s).forEach(k => { if (s[k].fonte === FONTE) delete s[k]; }); Object.assign(s, sup); lsSet(LS_SUP, s);
   const b = bal[mesBase], usadas = new Set(Object.values(dados.contas));
   const outras = b && b.contas ? Object.keys(b.contas).filter(c => /^2\.1\.10\.2\d{3}$/.test(c) && !usadas.has(c) && Math.abs(b.contas[c].sf) >= 0.005) : [];
@@ -569,8 +593,8 @@ async function render(){
   $('stTopo').textContent = Object.keys(dados.valores).length + ' mês(es) com relatório';
   const kp = GRUPOS.map(g => [g.nome + ' em ' + mesLbl(mesBase), fmt(totalMes(mesBase, g.id)) + ' · contábil ' + fmt(contab(mesBase, g.id))]);
   $('kpis').innerHTML = kp.concat([['Conferência na data-base', nOk + ' OK · ' + nDiv + ' com diferença']]).map(([t, v]) => `<div class="kpi"><div class="t">${t}</div><div class="v">${v}</div></div>`).join('');
-  await renderMov(); renderFunc();
-  $('ctBody').innerHTML = GRUPOS.map(g => `<tr><td>${esc(g.nome)} (provisão + INSS + FGTS)</td><td><input type="text" value="${esc(dados.contas[g.id])}" onchange="setConta('${g.id}',this.value)"></td></tr>`).join('');
+  $('selEnc').value = comEnc() ? '1' : '0'; await renderMov(); renderFunc(); renderFecha();
+  $('ctBody').innerHTML = GRUPOS.map(g => `<tr><td>${esc(g.nome)} </td><td><input type="text" value="${esc(dados.contas[g.id])}" onchange="setConta('${g.id}',this.value)"></td></tr>`).join('');
 }
 function setConta(g, v){ v = v.trim(); if (!/^\d\.\d\.\d{2}\.\d{4}$/.test(v)){ alert('Conta no formato 2.1.10.2001'); render(); return; } dados.contas[g] = v; salvar(); render(); }
 
@@ -697,6 +721,7 @@ async function renderMov(){
     const cr = re => Z ? r2(Z.filter(l => l.cred && re(norm(l.hist))).reduce((a, l) => a + l.cred - (l.deb && re(norm(l.hist)) ? 0 : 0), 0)) : NaN;
     const zI = cr(t => /INSS/.test(t)), zF = cr(t => /FGTS/.test(t)), zP = cr(t => !/INSS|FGTS/.test(t));
     const zB = Z ? r2(Z.reduce((a, l) => a + (l.deb || 0), 0)) : NaN;
+    const zR = Z ? r2(Z.filter(l => l.deb && /PROPORCION|RESCIS|INDENIZ/.test(norm(l.hist))).reduce((a, l) => a + l.deb, 0)) : 0;
     h += `<tr class="grp"><td colspan="5">${esc(g.nome)} · ${esc(dados.contas[g.id])}${R ? ' · “' + esc(R.arquivo) + '”' : ''}</td></tr>`;
     if (!R && !Z){ h += `<tr><td colspan="5" class="muted small">Sem relatório e sem razão de ${mesLbl(m)}.</td></tr>`; return; }
     const lin = [
@@ -704,12 +729,25 @@ async function renderMov(){
       ['INSS sobre a provisão', R ? R.inss : NaN, zI, ''],
       ['FGTS sobre a provisão', R ? R.fgts : NaN, zF, R && Z && R.fgts && !zF ? '<b>Nenhum FGTS provisionado no razão.</b>' : ''],
       ['Total provisionado no mês', R ? r2(R.mensal + R.inss + R.fgts) : NaN, Z ? r2(zP + zI + zF) : NaN, '', 'tot'],
-      ['Baixas do mês (pagos)', R ? R.pago : NaN, zB, 'Relatório: valor pago no mês. Razão: débitos da conta (férias/13º pagos, abonos, rescisões e encargos).']
+      ['Baixas do mês (pagos)', R ? r2(g.id === 'decimo' ? Math.max(R.pago, parcela13(m).mes) : R.pago) : NaN, zB, (g.id === 'decimo' && parcela13(m).mes ? 'Relatório: 1ª parcela do 13º importada na tela Fol. Pag.' : 'Relatório: valor pago no mês.') + ' Razão: débitos da conta.' + (zR ? ' Inclui ' + fmt(zR) + ' de verbas de rescisão, que o relatório não mostra como pagas.' : '')]
     ];
     lin.forEach(([a, b, c, d, cls]) => { if (!isNaN(b) && !isNaN(c) && !ok(r2(c - b)) && cls !== 'tot') nDif++; h += L(a, b, c, d, cls); });
   });
   $('movBody').innerHTML = h;
   $('movInfo').innerHTML = RZ ? (nDif ? `<span class="dbad">${nDif} item(ns) do movimento de ${mesLbl(m)} com diferença.</span>` : '<span class="dok">Movimento do mês igual ao relatório.</span>') : `Sem razão de ${mesLbl(m)} no Book de conciliação: importe o razão do mês lá para conferir o movimento.`;
+}
+
+// o que falta na conta para chegar ao saldo do relatório, nas duas leituras (só a provisão / com INSS e FGTS)
+function renderFecha(){
+  const m = mesBase; $('titFecha').textContent = '· ' + mesLbl(m);
+  let h = '';
+  GRUPOS.forEach(g => {
+    const c = contab(m, g.id), sa = saldoAbat(m, g.id); if (isNaN(sa)){ h += `<tr><td class="wrap">${esc(g.nome)}</td><td colspan="6" class="muted small">Importe o relatório de provisão de ${mesLbl(m)}.</td></tr>`; return; }
+    const R = ((dados.rel || {})[m] || {})[g.id], ab = g.id === 'decimo' ? r2(Math.max(abate(m, g.id), 0) + ((R && R.pago) || 0)) : (R && R.pago) || 0, bruto = r2(sa + ab);
+    [[false, 'Só a provisão', sa], [true, 'Com INSS e FGTS', r2(sa + encMes(m, g.id))]].forEach(([e, nome, esp], i) => { const d = isNaN(c) ? NaN : r2(c - esp), uso = e === comEnc();
+      h += `<tr class="${uso ? 'tot' : ''}"><td class="wrap">${i ? '' : esc(g.nome) + ' <span class="muted small">' + esc(dados.contas[g.id]) + '</span>'}</td><td class="wrap">${nome}${uso ? ' <span class="pill cinza">em uso</span>' : ''}</td><td>${i ? '' : fmt(bruto)}</td><td>${i ? '' : fmt(ab ? -ab : 0)}</td><td>${fmt(esp)}</td><td>${fmt(c)}</td><td class="${isNaN(d) ? '' : ok(d) ? 'dok' : 'dbad'}">${isNaN(d) ? 'sem balancete' : ok(d) ? 'OK' : fmt(d) + '<div class="muted small">' + (d > 0 ? 'sobra na conta: reduzir a provisão' : 'falta na conta: provisionar') + '</div>'}</td></tr>`; });
+  });
+  $('fechaBody').innerHTML = h;
 }
 
 function renderFunc(){
@@ -719,7 +757,7 @@ function renderFunc(){
   GRUPOS.forEach(g => { const R = rel[g.id];
     if (!R){ h += `<tr><td class="wrap">${esc(g.nome)}</td><td colspan="8" class="muted small">Importe o relatório de provisão de ${mesLbl(m)}.</td></tr>`; return; }
     const pf = R.pf, porF = R.calcPor === 'funcionario', inss = val(m, g.id, 'inss'), fgts = val(m, g.id, 'fgts'), tot = totalMes(m, g.id), c = contab(m, g.id), dd = isNaN(c) || isNaN(tot) ? NaN : r2(c - tot);
-    h += `<tr><td class="wrap">${esc(g.nome)}<div class="muted small">${esc(R.arquivo)}</div></td><td>${pf ? pf.n : '—'}</td><td>${fmt(R.saldo)}</td><td>${fmt(inss)}</td><td>${fmt(fgts)}</td><td><b>${fmt(tot)}</b></td><td>${fmt(c)}</td><td class="${isNaN(dd) ? '' : ok(dd) ? 'dok' : 'dbad'}">${isNaN(dd) ? (isNaN(c) ? 'sem balancete' : '') : ok(dd) ? 'OK' : fmt(dd)}</td><td class="wrap muted small">${pf ? 'INSS ' + pc(pf.rI0) + ' · FGTS ' + pc(pf.rF0) : ''}${porF ? '' : ' · <b>calculado pela alíquota da empresa</b>'}</td></tr>`;
+    h += `<tr><td class="wrap">${esc(g.nome)}<div class="muted small">${esc(R.arquivo)}</div></td><td>${pf ? pf.n : '—'}</td><td>${fmt(saldoAbat(m, g.id))}</td><td>${fmt(inss)}</td><td>${fmt(fgts)}</td><td><b>${fmt(tot)}</b>${comEnc() ? '' : '<div class="muted small">só a provisão</div>'}</td><td>${fmt(c)}</td><td class="${isNaN(dd) ? '' : ok(dd) ? 'dok' : 'dbad'}">${isNaN(dd) ? (isNaN(c) ? 'sem balancete' : '') : ok(dd) ? 'OK' : fmt(dd)}</td><td class="wrap muted small">${pf ? 'INSS ' + pc(pf.rI0) + ' · FGTS ' + pc(pf.rF0) : ''}${porF ? '' : ' · <b>calculado pela alíquota da empresa</b>'}</td></tr>`;
     if (pf && pf.dif.length) d += `<h3 style="margin-top:6px">${esc(g.nome)}: ${pf.dif.length} funcionário(s) com alíquota diferente da empresa</h3><div class="tscroll" style="max-height:320px"><table class="pv"><thead><tr><th>Chapa</th><th class="wrap">Nome</th><th>Saldo da provisão</th><th>INSS</th><th>FGTS</th><th class="wrap">Alíquotas na linha (Emp / Ac. / Ter.)</th></tr></thead><tbody>` +
       pf.dif.map(x => `<tr><td>${esc(x.chapa)}</td><td class="wrap">${esc(x.nome)}</td><td>${fmt(x.saldo)}</td><td>${pc(x.rI)}</td><td>${pc(x.rF)}</td><td>${esc(x.aliq)}</td></tr>`).join('') + '</tbody></table></div>';
   });
