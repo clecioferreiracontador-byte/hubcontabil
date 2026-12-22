@@ -656,10 +656,12 @@ async function importarVarios(files){
       // relatório emitido antes do fim do mês escolhido (ex.: o 1361 do mês anterior, usado na composição da diferença)
       let dest = mes; const mEmi = mesDaEmissao(emissao);
       if (mEmi && mEmi < mes && confirm('“' + file.name + '” foi emitido em ' + br(emissao) + ': parece ser a posição de ' + mesLbl(mEmi) + '.\n\nOK = guardar como relatório de ' + mesLbl(mEmi) + '\nCancelar = guardar em ' + mesLbl(mes))) dest = mEmi;
-      // 1363 emitido de novo sem notas que o anterior trazia: elas continuam na conferência
-      if (rel.tipo === 'nfse'){ const a = relMes(dest, 'nfse'); volta = guardarForaNf(dest, a ? a.linhas : [], linhas, a ? a.arq : ''); }
+      // 1363 emitido de novo: avisa as notas que o anterior trazia e este não (elas não voltam sozinhas)
+      if (rel.tipo === 'nfse'){ const a = relMes(dest, 'nfse'); aq = new Set(linhas.map(x => x.nota));
+        if (a && a.linhas.some(x => aq.has(x.nota))) volta = [...new Set(a.linhas.map(x => x.nota).filter(n => n && !aq.has(n)))];
+        guardarForaNf(dest, [], linhas, ''); }
       (D.meses[dest] = D.meses[dest] || {})[rel.tipo] = { arq: file.name, emissao, em: new Date().toISOString(), linhas };
-      ok.push(rel.nome + (dest !== mes ? ' de ' + mesLbl(dest) : '') + ': ' + linhas.length + ' linhas' + (volta.length ? ' (NFE ' + volta.join(', ') + ' saiu do relatório e segue na conferência como cancelada)' : ''));
+      ok.push(rel.nome + (dest !== mes ? ' de ' + mesLbl(dest) : '') + ': ' + linhas.length + ' linhas' + (volta.length ? ' (NFE ' + volta.join(', ') + ' estava no 1363 anterior e saiu)' : ''));
     } catch(e){ ruins.push('“' + esc(file.name) + '”: ' + esc(e.message || e)); }
   }
   if (ok.length && !(await salvar())) ok.length = 0;
@@ -911,7 +913,7 @@ function calcEmprestimos(){
   ];
   return { linhas: L, price: P, lanc: lancPrice(P) };
 }
-// NFEs que saíram do 1363: o Sankhya tira do relatório a nota cancelada, mas a receita (e o cancelamento) dela segue no
+// NFEs que saíram do 1363: a nota excluída sai do relatório, mas a receita (e o cancelamento) dela pode seguir no
 // balancete. Ficam em D.meses[mes].nfseFora.linhas (linhas do 1363 anterior + cancelada, arq) e voltam à conferência.
 const foraNf = m => ((D.meses[m] || {}).nfseFora || {}).linhas || [];
 // números que faltam na sequência das notas do 1363 (e ainda não foram buscados em outro 1363)
@@ -1350,7 +1352,7 @@ function foraNfH(X){
   const N = (X.notas || []).filter(o => o.fora);
   if (!N.length && !X.saltos.length) return '';
   let h = '<h3>NFEs que saíram do 1363</h3>';
-  if (X.saltos.length) h += '<div class="note">A numeração do 1363 pula ' + (X.saltos.length > 15 ? X.saltos.length + ' notas' : 'a(s) nota(s) <b>' + X.saltos.join(', ') + '</b>') + '. O Sankhya tira do relatório a nota cancelada, mas a receita dela pode estar no balancete. Se você tem um 1363 do mesmo mês emitido antes, busque a nota nele: <label class="lk" style="cursor:pointer">escolher o arquivo<input type="file" accept=".xls,.xlsx" onchange="buscarForaNf(this.files)"></label></div>';
+  if (X.saltos.length) h += '<div class="note">A numeração do 1363 pula ' + (X.saltos.length > 15 ? X.saltos.length + ' notas' : 'a(s) nota(s) <b>' + X.saltos.join(', ') + '</b>') + '. Se a nota foi excluída do Sankhya, confira se a contabilização dela também saiu do balancete. Se ela deve continuar no mês, busque-a em um 1363 emitido antes: <label class="lk" style="cursor:pointer">escolher o arquivo<input type="file" accept=".xls,.xlsx" onchange="buscarForaNf(this.files)"></label></div>';
   if (N.length){
     const C = N.filter(o => o.cancelada), res = soma(C, o => o.bruto - o.vnota);
     h += '<div class="tscroll"><table><thead><tr><th class="left">Nota</th><th class="left">Parceiro</th><th>Valor bruto</th><th>Valor da nota</th><th class="left">Situação</th><th class="left">Origem</th><th></th></tr></thead><tbody>' +
@@ -1782,7 +1784,7 @@ const PROC = {
       ['F1b', 'A receita de locação de infraestrutura não pode ter débito: débito nela é desconto de duplicata e vai para 2.1.1.06.01.00001 (duplicatas descontadas), com lançamento sugerido de reclassificação.'],
       ['F2', 'Receita de serviços (grupo 3.1.1.01.01, todas as contas): créditos − débitos do mês = soma do Valor Bruto das NFEs (1363). O 1363 traz uma linha por item: o bruto dos itens é somado, linhas idênticas repetidas ficam de fora, e o Valor da Nota e os impostos contam uma vez por nota.'],
       ['F2b', 'ISS (3.1.1.02.02.00003): débitos do mês = soma do Valor do ISS das NFEs (1363), uma vez por nota.'],
-      ['F2c', 'Nota que sumiu do 1363 (o Sankhya tira a cancelada do relatório): o painel avisa o salto na numeração e a nota volta pela versão anterior do 1363. O bruto conta na receita e, se cancelada, o Valor da Nota conta nos cancelamentos; ISS e PIS/COFINS dela ficam de fora.'],
+      ['F2c', 'Nota que sumiu do 1363 (ex.: excluída no Sankhya): o painel avisa o salto na numeração. Se ela deve continuar no mês, pode ser buscada em um 1363 anterior. O bruto conta na receita e, se cancelada, o Valor da Nota conta nos cancelamentos; ISS e PIS/COFINS dela ficam de fora.'],
       ['F3', 'Cancelamentos (3.1.1.02.01.00002): débitos do mês = soma do Valor da Nota dos cancelamentos (1364).']] }
 };
 function montarProcesso(){

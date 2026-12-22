@@ -128,7 +128,7 @@ async function carregar(meses){
   // balancete de cada mês no Book: base das contas quando o mês não guarda o movimento por conta (NHD)
   var bals={};
   if(window.HubDB)for(var bi=0;bi<meses.length;bi++){var mi=meses[bi];if(BALHIST[mi]&&BALHIST[mi]._mov)continue;
-    try{var bb=await HubDB.getMeta('balancete:'+mesKey(mi));if(bb&&bb.contas)bals[mi]=bb.contas;}catch(e){}}
+    try{var bb=await balDoHub(mesKey(mi));if(bb&&bb.contas)bals[mi]=bb.contas;}catch(e){}}
   if(P!==eu)return;
   // composição sem linhas-filhas: as contas analíticas
   if(!it.kids.length){
@@ -137,7 +137,7 @@ async function carregar(meses){
       h=cs.map(function(x){return '<div class="dp-lin"><a href="#" onclick="DrePainel.conta(\''+x.c+'\');return false" title="Filtrar os lançamentos desta conta">'+esc(x.c+(x.n?' · '+x.n:''))+'</a><b class="'+(x.v<0?'neg':'')+'">'+f2(x.v)+'</b></div>';}).join('');
       h+='<div class="dp-lin dp-tot"><span>Total das contas</span><b class="'+(tot<0?'neg':'')+'">'+f2(tot)+'</b></div>';
       h+=Math.abs(tot-val)<0.5?'<div class="dp-ok">✓ A soma das contas fecha com o valor da linha.</div>':'<div class="dp-av">As contas somam '+f2(tot)+'; a linha mostra '+f2(val)+' (diferença de '+f2(val-tot)+').'+
-        (it._semFonte&&it._semFonte.length?' Sem o balancete no Book nem o razão de '+it._semFonte.map(function(i){return M[i]+'/'+DRE_ANO;}).join(', ')+': importe o balancete desses meses em Importações.':' Confira se o balancete do Book é o mesmo que gerou a DRE (reimporte o balancete do mês).')+'</div>';
+        (it._semFonte&&it._semFonte.length?' Sem o balancete nem o razão de '+it._semFonte.map(function(i){return M[i]+'/'+DRE_ANO;}).join(', ')+': importe o balancete desses meses em Importações.':' Reimporte o balancete do mês em Importações.')+'</div>';
       // lançamentos: só os meses com razão neste navegador abrem ao clicar na conta
       var semRaz=meses.filter(function(i){return !(info&&info.agg&&info.agg[mesKey(i)]);});
       if(semRaz.length)h+='<div class="dp-av">Razão não importado neste navegador para '+semRaz.map(function(i){return M[i]+'/'+DRE_ANO;}).join(', ')+
