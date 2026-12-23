@@ -233,6 +233,8 @@ tr.grp0 td .dsc{color:#CD9A56}
 .auto{font-size:.72rem;color:var(--aud-gray-500)}
 </style>
 <script src="vendor/pdfjs/pdf.min.js"></script>
+<script src="vendor/sheetjs/xlsx.full.min.js"></script>
+<script src="lanc-protheus.js?v=1"></script>
 <script src="hub-db.js?v=7"></script>
 <script src="recolher.js?v=3"></script>
 <script src="mes-hub.js?v=3" data-dados="aud-folha-v1"></script>
@@ -304,6 +306,7 @@ tr.inferido td{background:#FFF8E6}
     <li>Na etapa <b>3 · Resumo da folha</b>, conferir se as somas fecham com os totais (proventos, descontos e líquido). Linha que o OCR não leu aparece em amarelo, calculada pela diferença do total; qualquer valor pode ser corrigido.</li>
     <li>Na etapa <b>2 · Conferência</b>, ver para cada conta o valor da folha, o que foi lançado no mês, o saldo esperado, o saldo do balancete e a diferença.</li>
     <li>As provisões de férias e 13º são conciliadas na tela <b>Provisões Trab.</b> e aparecem aqui só para conferência.</li>
+    <li>Ainda na etapa 2, conferir os <b>lançamentos a fazer</b>, baixar o CSV e importar no Protheus; depois, importar de novo o balancete no Book.</li>
     <li>O saldo esperado de cada conta vai sozinho para o Book de conciliação como suporte.</li>
   </ol></div>
   <div class="box"><h2>Regras</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
@@ -315,7 +318,8 @@ tr.inferido td{background:#FFF8E6}
     <tr><td>R6</td><td><b>Antecipação de férias e 13º</b> (1.1.02.2003): saldo esperado = férias do mês seguinte já pagas (férias + 1/3 no próximo mês − INSS/IRRF dessas férias). O desconto “Adiantamento conf. recibo” baixa as férias pagas no mês anterior.</td></tr>
     <tr><td>R7</td><td><b>1ª parcela do 13º</b>: o líquido vai para <b>13º a pagar</b> (2.1.10.1008) contra a provisão de 13º (2.1.10.2002) e zera no pagamento. Saldo esperado = líquido da folha da 1ª parcela − pago no mês. O FGTS dela entra no FGTS a recolher do mês, e a tela Provisões Trab. abate o valor do saldo da provisão.</td></tr>
     <tr><td>R8</td><td><b>Folha por área</b>: a participação de cada área (centros de custo 11 e 12 = despesas 3.2.01; 13 = fábrica 3.9.02) na folha tem de ser parecida com a da contabilidade — diferença acima de 5 p.p. indica lançamento na área errada.</td></tr>
-    <tr><td>R9</td><td>Diferença até R$ 0,01 é arredondamento.</td></tr>
+    <tr><td>R9</td><td><b>Lançamentos a fazer</b>: cada conta com diferença é ajustada até o saldo esperado contra a conta de contrapartida (3.2.01.1002, pode ser trocada). INSS e IRRF ficam de fora: o saldo deles vai para a DCTFWeb. Depois de importado no Protheus, o ajuste é reconhecido pelo histórico no razão ou pelo movimento do balancete e não conta como pagamento nem como folha.</td></tr>
+    <tr><td>R10</td><td>Diferença até R$ 0,01 é arredondamento.</td></tr>
   </tbody></table></div>
 </section>
 
@@ -328,6 +332,21 @@ tr.inferido td{background:#FFF8E6}
       <tbody id="confBody"></tbody>
     </table></div>
     <div class="muted small" id="confInfo" style="margin-top:8px"></div>
+  </div>
+  <div class="box">
+    <h2>Lançamentos a fazer <span class="muted small" id="titLanc"></span></h2>
+    <div class="muted small" style="margin-bottom:10px">Um ajuste para cada conta com diferença, no valor que leva o saldo do balancete ao <b>saldo esperado</b>. Desmarque a linha que for tratar de outra forma.</div>
+    <div class="toolbar" style="margin-bottom:10px"><label>Conta de contrapartida dos ajustes:<input type="text" id="ctAjuste" style="width:130px" onchange="setContaAjuste(this.value)"></label><span class="muted small" id="ctAjusteDesc"></span></div>
+    <div class="tscroll"><table class="pc">
+      <thead><tr><th>Lançar</th><th class="left">Conta ajustada</th><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead>
+      <tbody id="lancBody"></tbody><tfoot id="lancFoot"></tfoot>
+    </table></div>
+    <div id="lancInfo" class="muted small" style="margin-top:8px"></div>
+    <div class="toolbar" style="margin-top:10px">
+      <button type="button" class="primary" onclick="baixarCsv()">Baixar CSV de importação</button>
+      <button type="button" onclick="baixarXlsx()">Baixar Excel</button>
+      <span class="muted small">CSV no layout do importador Audicon (separador “;”, ANSI, contas sem pontos). O Excel é para conferência.</span>
+    </div>
   </div>
   <div class="box">
     <h2>Folha por área × contabilidade <span class="muted small">· custo da fábrica × despesas</span></h2>
@@ -607,12 +626,14 @@ function calcular(m){
   const md = dados.meses[m] || {}, G = md.geral, Rs = md.resc, P13 = md.p13, L = [];
   const t = (R, k) => R && !isNaN(R.tot[k]) ? R.tot[k] : 0;
   // conta de passivo: valores credores positivos; ativo: devedores positivos
-  const pas = c => { const b = bc(c); return b ? { sa: r2(-b.sa), d: r2(b.d), c: r2(b.c), sf: r2(-b.sf), lanc: r2(b.c) } : null; };
-  const atv = c => { const b = bc(c); return b ? { sa: r2(b.sa), d: r2(b.d), c: r2(b.c), sf: r2(b.sf) } : null; };
+  // o movimento vem sem os ajustes desta tela que já foram lançados (o saldo final continua com eles)
+  const mov = c => { const b = bc(c); if (!b) return null; const a = ajLancado(m, c); return { d: r2(b.d - a.d), c: r2(b.c - a.c), aj: a }; };
+  const pas = c => { const b = bc(c), x = mov(c); return b ? { sa: r2(-b.sa), d: x.d, c: x.c, sf: r2(-b.sf), lanc: x.c, aj: x.aj } : null; };
+  const atv = c => { const b = bc(c), x = mov(c); return b ? { sa: r2(b.sa), d: x.d, c: x.c, sf: r2(b.sf), aj: x.aj } : null; };
   // sobra do mês anterior que ficou sem pagar (pagamento a mais não reduz)
   const sobra = b => b ? r2(Math.max(0, b.sa - b.d)) : 0;
   const linhaPas = (k, folha, como, extra) => {
-    const b = pas(CONTAS[k][0]), esp = isNaN(folha) ? NaN : r2(folha + sobra(b));
+    const b = pas(CONTAS[k][0]), esp = isNaN(folha) ? NaN : r2(folha + sobra(b)); if (b) b.lanc = r2(b.c + b.aj.c - b.aj.d);   // aqui o ajuste corrige o que foi lançado
     L.push(Object.assign({ k, folha, lanc: b ? b.lanc : NaN, dLanc: b && !isNaN(folha) ? r2(b.lanc - folha) : NaN, esp, sf: b ? b.sf : NaN, dif: b && !isNaN(esp) ? r2(b.sf - esp) : NaN, como: como + (b && sobra(b) ? ' · inclui ' + fmt(sobra(b)) + ' do mês anterior ainda sem baixa' : '') }, extra || {}));
   };
   const liqResc = Rs ? t(Rs, 'liq') : 0, liqG = t(G, 'liq'), liqP13 = t(P13, 'liq');
@@ -673,10 +694,71 @@ function calcular(m){
         como: P13 ? 'Líquido da folha da 1ª parcela do 13º ' + fmt(folha) + (b ? ' − pago no mês ' + fmt(b.d) + (ok(r2(b.d - folha)) ? ' = conta zerada.' : '.') : '.') + ' Contrapartida: provisão de 13º (2.1.10.2002).' : 'Importe a folha da 1ª parcela do 13º.' }); } }
   // provisões: conforme a tela Provisões Trab.
   { const sup = lsGet('aud-hub-suportes', {});
-    ['pfer', 'pdec'].forEach(k => { const c = CONTAS[k][0], b = pas(c), s = sup[c] && sup[c].fonte === 'Provisões Trab.' ? sup[c] : null, esp = s ? r2(-s.saldo) : NaN;
+    ['pfer', 'pdec'].forEach(k => { const c = CONTAS[k][0], b = pas(c), s = sup[c] && sup[c].fonte === 'Provisões Trab.' && sup[c].data === fimMes(m) ? sup[c] : null, esp = s ? r2(-s.saldo) : NaN;
       L.push({ k, folha: NaN, lanc: b ? b.lanc : NaN, dLanc: NaN, esp, sf: b ? b.sf : NaN, dif: b && !isNaN(esp) ? r2(b.sf - esp) : NaN, prov: true,
         como: s ? 'Saldo do controle da tela Provisões Trab. (' + esc(s.detalhe || '') + ')' : 'Abra a tela Provisões Trab. deste mês para trazer o saldo do controle.' }); }); }
+  L.forEach(l => { const a = ajLancado(m, CONTAS[l.k][0]); if (a.d || a.c) l.como += ' <b>Ajuste já lançado no mês: ' + [a.d ? 'débito ' + fmt(a.d) : '', a.c ? 'crédito ' + fmt(a.c) : ''].filter(Boolean).join(' e ') + '</b> (fora do “lançado no mês”).'; });
   return L;
+}
+
+// ===================== lançamentos de ajuste (diferença do balancete × saldo esperado) =====================
+const CONTA_AJUSTE = '3.2.01.1002', HIST_AJ = 'AJUSTE CONCILIACAO FOLHA';
+const contaAjuste = () => dados.contaAjuste || CONTA_AJUSTE;
+let LANC = [];
+// ajuste desta tela já lançado na conta: pelo histórico no razão; sem ele, pelo movimento do balancete, que subiu
+// exatamente o valor do CSV baixado (dados.meses[m].ajuste[conta] = {d, c do ajuste, d0, c0 do balancete na hora})
+function ajLancado(m, c){
+  const raz = (RAZ[c] || []).filter(l => norm(l.hist).indexOf(HIST_AJ) >= 0);
+  if (raz.length) return { d: r2(raz.reduce((a, l) => a + (l.deb || 0), 0)), c: r2(raz.reduce((a, l) => a + (l.cred || 0), 0)) };
+  const g = ((dados.meses[m] || {}).ajuste || {})[c], b = bc(c);
+  return g && b && ok(r2(b.d - g.d0 - g.d)) && ok(r2(b.c - g.c0 - g.c)) ? { d: g.d, c: g.c } : { d: 0, c: 0 };
+}
+function montarLanc(L){
+  const md = dados.meses[mesAtual] || {}, fora = md.ajusteFora || {}, cp = contaAjuste();
+  LANC = !balMes ? [] : L.filter(l => l.k !== 'inss' && l.k !== 'irrf' && !isNaN(l.dif) && !ok(l.dif) && (l.prov || md.geral)).map(l => {
+    const [c, n] = CONTAS[l.k], debita = l.ativo ? l.dif < 0 : l.dif > 0;   // passivo com saldo a mais: débito; a menos: crédito (ativo ao contrário)
+    return { k: l.k, conta: c, nome: n, deb: debita ? c : cp, cred: debita ? cp : c, debita, valor: Math.abs(l.dif), usar: !fora[l.k],
+      hist: norm(HIST_AJ + ' ' + mesAtual.slice(5) + '/' + mesAtual.slice(0, 4) + ' - ' + n) }; });
+}
+const descConta = c => { const b = balMes && balMes.contas && balMes.contas[c]; return (b && b.desc) || (Object.values(CONTAS).find(x => x[0] === c) || [])[1] || ''; };
+function renderLanc(L){
+  montarLanc(L);
+  $('titLanc').textContent = '· ' + mesLbl(mesAtual) + ' · data ' + br(fimMes(mesAtual));
+  $('ctAjuste').value = contaAjuste(); $('ctAjusteDesc').textContent = descConta(contaAjuste()) || (balMes ? 'conta não encontrada no balancete' : '');
+  const G = (dados.meses[mesAtual] || {}).geral, ct = c => `<td class="left">${esc(c)}<div class="muted small">${esc(descConta(c))}</div></td>`;
+  $('lancBody').innerHTML = LANC.map(o => `<tr${o.usar ? '' : ' style="opacity:.5"'}><td><input type="checkbox" aria-label="Lançar ${esc(o.nome)}" ${o.usar ? 'checked' : ''} onchange="usarAjuste('${o.k}',this.checked)"></td><td class="left">${esc(o.nome)}</td>${ct(o.deb)}${ct(o.cred)}<td>${fmt(o.valor)}</td><td class="left" style="min-width:330px;font-size:.74rem">${esc(o.hist)}</td></tr>`).join('') ||
+    `<tr><td colspan="6" class="empty">${!balMes ? 'Importe o balancete do mês no Book de conciliação.' : !G ? 'Importe o resumo da folha do mês.' : 'Nada a lançar: as contas estão com o saldo esperado.'}</td></tr>`;
+  const U = LANC.filter(o => o.usar), sm = f => r2(U.filter(f).reduce((a, o) => a + o.valor, 0)), aum = sm(o => !o.debita), red = sm(o => o.debita), liq = r2(aum - red);
+  $('lancFoot').innerHTML = LANC.length ? `<tr><td colspan="4">${U.length} de ${LANC.length} lançamento(s)</td><td>${fmt(r2(aum + red))}</td><td></td></tr>` : '';
+  const x = [];
+  if (U.length) x.push(`Na conta ${esc(contaAjuste())}: débitos ${fmt(aum)} − créditos ${fmt(red)} = <b>${liq >= 0 ? 'aumento' : 'redução'} de ${fmt(Math.abs(liq))}</b> no saldo dela no mês.`);
+  const semProv = L.filter(l => l.prov && isNaN(l.esp)); if (balMes && semProv.length) x.push('As provisões de férias e 13º só entram depois de abrir a tela <b>Provisões Trab.</b> neste mês.');
+  const imp = L.filter(l => (l.k === 'inss' || l.k === 'irrf') && ((!isNaN(l.dLanc) && !ok(l.dLanc)) || (!isNaN(l.dif) && !ok(l.dif))));
+  if (imp.length) x.push(imp.map(l => CONTAS[l.k][1] + (isNaN(l.dLanc) || ok(l.dLanc) ? ' com saldo de ' + fmt(l.sf) : ' com lançado diferente da folha em ' + fmt(l.dLanc))).join(' e ') + ': fora dos ajustes, porque o saldo vai para a DCTFWeb (2.1.15.1011). Confira no painel DCTFWeb.');
+  $('lancInfo').innerHTML = x.join('<br>');
+}
+function setContaAjuste(v){
+  v = String(v).trim(); if (/^\d{8}$/.test(v)) v = v.replace(/^(\d)(\d)(\d\d)(\d{4})$/, '$1.$2.$3.$4');
+  if (!/^\d\.\d\.\d{2}\.\d{4}$/.test(v)){ msg('Informe a conta analítica no formato 3.2.01.1002.', 'err'); render(); return; }
+  dados.contaAjuste = v; salvar(); render();
+}
+function usarAjuste(k, sim){ const md = dados.meses[mesAtual] = dados.meses[mesAtual] || {}; md.ajusteFora = md.ajusteFora || {}; if (sim) delete md.ajusteFora[k]; else md.ajusteFora[k] = 1; salvar(); render(); }
+function baixarCsv(){
+  const U = LANC.filter(o => o.usar); if (!U.length){ msg('Não há lançamentos a fazer.', 'warn'); return; }
+  const r = LancProtheus.csv(U, { data: fimMes(mesAtual), arquivo: 'lancamentos-folha-' + mesAtual + '.csv' });
+  if (!r.linhas) return;
+  const md = dados.meses[mesAtual] = dados.meses[mesAtual] || {}, g = md.ajuste = md.ajuste || {};
+  U.forEach(o => { const b = bc(o.conta), a = ajLancado(mesAtual, o.conta);   // guarda o ajuste para reconhecê-lo no próximo balancete
+    g[o.conta] = { d: r2(a.d + (o.debita ? o.valor : 0)), c: r2(a.c + (o.debita ? 0 : o.valor)), d0: r2(b.d - a.d), c0: r2(b.c - a.c) }; });
+  salvar(); msg(r.linhas + ' lançamento(s) no CSV. Importe no Protheus uma vez só e depois traga o balancete novo no Book.', 'ok');
+}
+function baixarXlsx(){
+  const U = LANC.filter(o => o.usar); if (!U.length){ msg('Não há lançamentos a fazer.', 'warn'); return; }
+  const dt = br(fimMes(mesAtual)), rows = [['Conta ajustada', 'Data', 'Conta débito', 'Descrição débito', 'Conta crédito', 'Descrição crédito', 'Valor', 'Histórico']];
+  U.forEach(o => rows.push([o.nome, dt, o.deb, descConta(o.deb), o.cred, descConta(o.cred), o.valor, o.hist]));
+  const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 36 }, { wch: 11 }, { wch: 14 }, { wch: 36 }, { wch: 14 }, { wch: 36 }, { wch: 14 }, { wch: 70 }];
+  U.forEach((o, i) => { ws['G' + (i + 2)].z = '#,##0.00'; });
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lançamentos'); XLSX.writeFile(wb, 'lancamentos-folha-' + mesAtual + '.xlsx');
 }
 // o resumo de rescisões é uma folha à parte (true) ou já está dentro da folha mensal (false)? Primeiro pelo total lançado
 // em salários + rescisões; sem balancete ou sem fechar, pelas verbas: as do resumo têm de caber nas da folha mensal
@@ -734,7 +816,7 @@ async function render(){
   const L = calcular(mesAtual), md = dados.meses[mesAtual] || {};
   $('stTopo').textContent = (balMes ? 'Balancete de ' + mesLbl(mesAtual) + ' carregado do Book' : 'Sem balancete de ' + mesLbl(mesAtual) + ' no Book') + ' · ' + (RAZ.__ok ? 'razão do mês carregado' : 'sem razão do mês') + '.';
   $('titConf').textContent = '· ' + mesLbl(mesAtual) + ' · data-base ' + br(fimMes(mesAtual));
-  renderChips(); renderConf(L, md); renderKpis(L); renderAreas(); renderResumo(md); renderRazao(); publicarSuportes(L);
+  renderChips(); renderConf(L, md); renderLanc(L); renderKpis(L); renderAreas(); renderResumo(md); renderRazao(); publicarSuportes(L);
 }
 function renderChips(){
   const ch = [];
