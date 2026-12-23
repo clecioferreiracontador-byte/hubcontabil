@@ -100,7 +100,7 @@ PIS/COFINS (`calcPisCofins`): retenções pelas notas do 1363 (`pisRet`/`cofRet`
 
 ## conciliacao/folha.html e provisoes.html (Folha e Provisões — NHD)
 
-- `folha.html` (`aud-folha-v1`, `meses[aaaa-mm]` = `geral`/`resc`/`p13`): `lerFolhaPdf` (texto ou OCR), `tipoFolha`, `CONTAS`, `calcular` (linhas por conta), `rescFora` (resumo de rescisões à parte ou dentro da folha mensal, pelo total lançado e depois pelas verbas), `publicarSuportes`. 1ª parcela do 13º × 2.1.10.1008. Ajustes: `montarLanc`/`renderLanc` (array `LANC`), `contaAjuste` (`dados.contaAjuste`), `ajLancado` (ajuste já lançado: histórico `HIST_AJ` no razão ou `meses[m].ajuste` gravado ao baixar o CSV), `meses[m].ajusteFora` (linhas desmarcadas), `baixarCsv`, `baixarXlsx`.
+- `folha.html` (`aud-folha-v1`, `meses[aaaa-mm]` = `geral`/`resc`/`p13`): `lerFolhaPdf` (texto ou OCR), `tipoFolha`, `CONTAS`, `calcular` (linhas por conta), `rescFora` (resumo de rescisões à parte ou dentro da folha mensal, pelo total lançado e depois pelas verbas), `publicarSuportes`. 1ª parcela do 13º × 2.1.10.1008. Ajustes: `montarLanc`/`renderLanc` (array `LANC`), `contaAjuste` (`dados.contaAjuste`), `ajLancado` (ajuste já lançado: histórico `HIST_AJ` no razão ou `meses[m].ajuste` gravado ao baixar o CSV), `meses[m].ajusteFora` (linhas desmarcadas), `meses[m].ajusteConta` (contas trocadas na linha, `setContaLinha`), `baixarCsv`, `baixarXlsx`.
 - `provisoes.html` (`aud-provtrab-v1`): `lerProvPdf`, `saldoPorFuncionario`, `parcela13` (lê a 1ª parcela em `aud-folha-v1`), `abate`, `saldoAbat`, `encMes`, `totalMes` (saldo esperado; com encargos se `dados.encargos`), `renderFecha` (saldo com abatimento × balancete), `renderMov` (movimento × razão).
 
 ## conciliacao/folhaldx.html (Folha e encargos — Landix)
