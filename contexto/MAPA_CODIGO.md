@@ -199,5 +199,12 @@ Book em leitura: `recarregarLeitura(forcar)` (conciliacao/book.html) compara `bo
 - Relatório PDF: seções "Descritivo dos lançamentos" e "Lançamentos sugeridos" antes de "Notas e premissas".
 - Partes: campo `grupo` em cada lançamento; `gruposLanc(L)` agrupa na ordem da primeira aparição e é usado na tabela (título + subtotal), no CSV, no Excel e no PDF; mudar a parte reordena `lancSug[mes]`.
 
+## conciliacao/emprestimos.html — custo amortizado (circularização)
+- `custoAmortizado(c, base)` → `{p, ci, calc, jc, saldo, cp, lp, origem}`: `jc` = carta − principal; sem carta usa `jurosPelaTaxa(c, base)` (NaN se não há parcela anterior à data-base); `origem` 'carta' | 'taxa' | 'sem' (rótulos em `ORIGEM_CA`). `posicao` ganhou `cpP` (principal de CP).
+- `contasEsperadas(base)`: `cpJ` = parcelas CP − custo amortizado CP, `lpJ` = parcelas LP − principal LP; mais `jc`, `saldo` e `semCarta` (nomes). Substitui a regra antiga (juros da coluna do cronograma).
+- `sugerirLancamentos`: despesa contra juros LP só quando não há transferência LP → CP a fazer (arredondamento do cronograma); o resto da despesa vai contra juros CP.
+- `somaItens(k, base, esp)`: com `esp`, devolve 0 se a conta já bate sem os itens (já baixados).
+- Tela: `caBody`, `caFoot`, `caNota`.
+
 ## conciliacao/emprestimos.html — relatório PDF
 - `gerarRelatorioPDF()` (antes de "início"): usa `posicao`, `circDe`, `contasEsperadas`, `sfConta`, `somaItens`, `sugerirLancamentos`; carrega `vendor/jspdf` (umd + autotable). `window.__retornarPdf = true` devolve o `doc` sem baixar (testes).

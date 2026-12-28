@@ -194,7 +194,7 @@ tr.pago td{color:var(--aud-gray-500)}tr.mes td{background:#fbf3e8}
 </div>
 
 <section class="panel" id="tab-processo">
-<div class="box"><h2>Objetivo</h2><p>Garantir todo mês que as contas de <b>empréstimos</b> (2.1.02.1001 e 2.2.02.1001, parcelas a pagar com juros) e de <b>juros a apropriar</b> (2.1.02.1002 e 2.2.02.1002) sejam iguais ao cronograma dos contratos, e que o saldo de cada contrato bata com a carta de circularização do banco.</p></div>
+<div class="box"><h2>Objetivo</h2><p>Garantir todo mês que as contas de <b>empréstimos</b> (2.1.02.1001 e 2.2.02.1001, parcelas a pagar com juros) e de <b>juros a apropriar</b> (2.1.02.1002 e 2.2.02.1002) somem, no líquido, o <b>saldo da carta de circularização</b> do banco: o custo amortizado de cada contrato (CPC 08 e CPC 48), com os juros apropriados por competência.</p></div>
 <div class="box"><h2>Arquivos necessários</h2><table><thead><tr><th>Arquivo</th><th>De onde vem</th><th>Quando</th></tr></thead><tbody>
 <tr><td><b>Cronograma de cada contrato</b> (Excel ou PDF)</td><td>Banco / financeiro</td><td>Na contratação e quando houver renegociação</td></tr>
 <tr><td><b>Carta de circularização</b> (PDF)</td><td>Itaú (carta de auditoria) e Safra (posição do contrato)</td><td>Todo mês, com data-base no último dia do mês</td></tr>
@@ -203,13 +203,14 @@ tr.pago td{color:var(--aud-gray-500)}tr.mes td{background:#fbf3e8}
 <li>Carregue os cronogramas na primeira vez (botão acima). Operação sem parcelas, como o termo caixa, entra por <b>+ Operação de pagamento único</b>.</li>
 <li>Na etapa <b>3 · Contratos</b>, confira o nome, o banco e o <b>número do contrato</b> de cada um: é por ele que a circularização se liga ao contrato.</li>
 <li>Todo mês, carregue as cartas de circularização e escolha a data-base (último dia do mês).</li>
-<li>Na <b>2 · Conferência</b>: o saldo de cada contrato na carta deve ser o principal a pagar mais os juros corridos; as quatro contas devem bater com o esperado pelos contratos.</li>
+<li>Na <b>2 · Conferência</b>: o saldo de cada contrato na carta deve ser o principal a pagar mais os juros corridos; o líquido das quatro contas deve ser igual ao total das cartas.</li>
 <li>Havendo diferença, lance os ajustes sugeridos (histórico em caixa alta) e reimporte o balancete no Book.</li></ol></div>
 <div class="box"><h2>Regras</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
 <tr><td>R1</td><td>Parcela a vencer = vencimento depois da data-base. Curto prazo = vence em até 12 meses da data-base; longo prazo = depois disso.</td></tr>
-<tr><td>R2</td><td>2.1.02.1001 / 2.2.02.1001 = valor das parcelas a vencer (principal + juros). 2.1.02.1002 / 2.2.02.1002 = juros dessas parcelas (devedora, redutora do passivo).</td></tr>
-<tr><td>R3</td><td>Juros apropriados quando a parcela vence (débito em despesa, crédito em juros a apropriar).</td></tr>
-<tr><td>R4</td><td>Circularização = principal a pagar + juros corridos até a data-base. A diferença para o principal do cronograma são os juros por competência ainda não vencidos.</td></tr></tbody></table></div>
+<tr><td>R2</td><td>2.1.02.1001 / 2.2.02.1001 = valor das parcelas a vencer (principal + juros). 2.1.02.1002 / 2.2.02.1002 = juros dessas parcelas ainda não corridos (devedora, redutora do passivo).</td></tr>
+<tr><td>R3</td><td>Juros apropriados por competência até a data-base, pela taxa efetiva (CPC 48), e não só quando a parcela vence: débito em despesa, crédito em juros a apropriar.</td></tr>
+<tr><td>R4</td><td>Líquido das quatro contas = circularização = principal a pagar + juros corridos até a data-base. Os juros corridos ficam no curto prazo. Sem a carta do mês, são calculados pela taxa do contrato.</td></tr>
+<tr><td>R5</td><td>Custos de contratação (IOF, tarifas, comissões) não vêm na carta. Se houver, reduzem o passivo e são amortizados pelo prazo do contrato (CPC 08).</td></tr></tbody></table></div>
 </section>
 
 <section class="panel active" id="tab-conferencia">
@@ -217,8 +218,12 @@ tr.pago td{color:var(--aud-gray-500)}tr.mes td{background:#fbf3e8}
   <div style="overflow-x:auto"><table><thead><tr><th>Contrato</th><th>Parcelas a vencer</th><th>Principal a pagar</th><th>Juros futuros</th><th>Parcelas a pagar</th><th>Curto prazo</th><th>Longo prazo</th><th>Vencidas no mês</th><th>Circularização</th><th>Juros corridos (circ. − principal)</th></tr></thead><tbody id="ctBody"></tbody><tfoot id="ctFoot"></tfoot></table></div>
   <div id="circSolta"></div>
 </div>
+<div class="summary"><h2>Custo amortizado (CPC 08 e CPC 48) <span class="tag">saldo que vai para a contabilidade</span></h2>
+  <div style="overflow-x:auto"><table><thead><tr><th>Contrato</th><th>Principal a pagar</th><th>Juros corridos</th><th>Custo amortizado</th><th>Curto prazo</th><th>Longo prazo</th><th class="left">Origem do saldo</th><th>Juros pela taxa do contrato</th><th>Diferença</th></tr></thead><tbody id="caBody"></tbody><tfoot id="caFoot"></tfoot></table></div>
+  <div id="caNota" class="muted small" style="margin-top:8px"></div>
+</div>
 <div class="summary"><h2>Contas contábeis <span id="balChip" class="tag"></span></h2>
-  <div style="overflow-x:auto"><table><thead><tr><th>Conta</th><th class="left">Descrição</th><th>Esperado pelos contratos</th><th>Contábil (balancete)</th><th>Itens a tratar</th><th>Diferença</th><th>Situação</th></tr></thead><tbody id="ccBody"></tbody><tfoot id="ccFoot"></tfoot></table></div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Conta</th><th class="left">Descrição</th><th>Esperado (circularização)</th><th>Contábil (balancete)</th><th>Itens a tratar</th><th>Diferença</th><th>Situação</th></tr></thead><tbody id="ccBody"></tbody><tfoot id="ccFoot"></tfoot></table></div>
   <div id="movMes" class="muted small" style="margin-top:8px"></div>
 </div>
 <div class="summary"><h2>Itens a tratar (fora da conciliação)</h2>
@@ -264,7 +269,11 @@ function dataCel(v){
 function msg(t, erro){ const m = document.getElementById('msg'); m.textContent = t; m.style.color = erro ? 'var(--aud-danger-text)' : 'var(--aud-success)'; }
 
 function itensDe(k, base){ return (st.itens || []).filter(i => i.conta === k && (!base || i.data <= base)); }
-function somaItens(k, base){ return r2(itensDe(k, base).reduce((x, i) => x + (i.nat === 'D' ? i.valor : -i.valor), 0)); }
+// com o esperado (esp): se a conta já bate sem descontar os itens, eles já foram baixados na contabilidade e não descontam mais
+function somaItens(k, base, esp){
+  const v = r2(itensDe(k, base).reduce((x, i) => x + (i.nat === 'D' ? i.valor : -i.valor), 0)), b = esp === undefined ? null : sfConta(k);
+  return v && b && Math.abs(r2(esp - b.sf)) < 0.5 ? 0 : v;
+}
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
 function load(){ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.contratos){ st = s; st.cfg = Object.assign({ cp: '2.1.02.1001', jcp: '2.1.02.1002', lp: '2.2.02.1001', jlp: '2.2.02.1002', desp: '3.3.02.2001' }, s.cfg || {}); st.circ = s.circ || []; st.itens = s.itens || []; } } catch(e){} }
 
@@ -411,10 +420,10 @@ function vincularAuto(ci){
 // ---------- cálculo ----------
 function posicao(c, base){
   const corte = maisUmAno(base), mesIni = base.slice(0, 8) + '01';
-  const o = { n: 0, princ: 0, juros: 0, valor: 0, cpV: 0, cpJ: 0, lpV: 0, lpJ: 0, mesV: 0, mesJ: 0 };
+  const o = { n: 0, cpP: 0, princ: 0, juros: 0, valor: 0, cpV: 0, cpJ: 0, lpV: 0, lpJ: 0, mesV: 0, mesJ: 0 };
   (c.parcelas || []).forEach(p => {
     if (p.venc > base){ o.n++; o.princ += p.princ; o.juros += p.juros; o.valor += p.valor;
-      if (p.venc <= corte){ o.cpV += p.valor; o.cpJ += p.juros; } else { o.lpV += p.valor; o.lpJ += p.juros; } }
+      if (p.venc <= corte){ o.cpP += p.princ; o.cpV += p.valor; o.cpJ += p.juros; } else { o.lpV += p.valor; o.lpJ += p.juros; } }
     else if (p.venc >= mesIni){ o.mesV += p.valor; o.mesJ += p.juros; }
   });
   Object.keys(o).forEach(k => o[k] = r2(o[k]));
@@ -423,25 +432,46 @@ function posicao(c, base){
 const circDe = (c, base) => c.numero ? st.circ.find(x => chave(x.contrato) === chave(c.numero) && x.data === base) : null;
 function contasEsperadas(base){
   const t = { cpV: 0, cpJ: 0, lpV: 0, lpJ: 0, mesV: 0, mesJ: 0 };
-  st.contratos.forEach(c => { const p = posicao(c, base); Object.keys(t).forEach(k => t[k] += p[k]); });
+  // juros a apropriar = parcelas - custo amortizado: o líquido das contas fica igual à circularização
+  t.jc = 0; t.saldo = 0; t.semCarta = [];
+  st.contratos.forEach(c => { const a = custoAmortizado(c, base), p = a.p; ['cpV', 'lpV', 'mesV', 'mesJ'].forEach(k => t[k] += p[k]);
+    t.cpJ += p.cpV - a.cp; t.lpJ += p.lpV - a.lp; t.jc += a.jc; t.saldo += a.saldo; if (!a.ci && p.n) t.semCarta.push(c.nome); });
+  Object.keys(t).forEach(k => { if (typeof t[k] === 'number') t[k] = r2(t[k]); });
   return t;
+}
+// custo amortizado (CPC 48): principal + juros corridos pela taxa efetiva até a data-base.
+// Vale o saldo da circularização; sem carta, os juros corridos saem da próxima parcela, a juros compostos pelos dias do período.
+function jurosPelaTaxa(c, base){
+  const P = (c.parcelas || []).slice().sort((a, b) => a.venc < b.venc ? -1 : 1), i = P.findIndex(q => q.venc > base);
+  if (i < 1) return NaN;
+  const dia = x => Date.UTC(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10)) / 864e5;
+  const princ = P.slice(i).reduce((a, q) => a + q.princ, 0), tot = dia(P[i].venc) - dia(P[i - 1].venc), n = dia(base) - dia(P[i - 1].venc);
+  return princ > 0 && tot > 0 ? r2(princ * (Math.pow(1 + P[i].juros / princ, n / tot) - 1)) : NaN;
+}
+function custoAmortizado(c, base){
+  const p = posicao(c, base), ci = circDe(c, base), calc = p.n ? jurosPelaTaxa(c, base) : 0;
+  const jc = ci ? r2(ci.saldo - p.princ) : (isNaN(calc) ? 0 : calc), lp = r2(p.princ - p.cpP);
+  return { p, ci, calc, jc, saldo: r2(p.princ + jc), cp: r2(p.cpP + jc), lp, origem: ci ? 'carta' : isNaN(calc) ? 'sem' : 'taxa' };
 }
 const sfConta = cod => { const x = bal && bal.contas ? bal.contas[cod] : null; return x ? x : null; };
 
 // diferenças (devedor positivo) → lançamentos: juros do período, juros a apropriar que faltam, LP → CP e juros LP → CP
 function sugerirLancamentos(dif, base){
-  const C = st.cfg, L = [], d = Object.assign({}, dif), mes = isoToBr(base).slice(3);
+  const C = st.cfg, L = [], d = Object.assign({}, dif);
   const lanc = (deb, cred, v, h) => { v = r2(v); if (v < 0.01) return; L.push({ deb, cred, v, h });
     if (d[deb] !== undefined) d[deb] -= v; if (d[cred] !== undefined) d[cred] += v; };
   const soma = d[C.cp] + d[C.lp] + d[C.jcp] + d[C.jlp], bruto0 = d[C.cp] + d[C.lp];
   // contábil com mais dívida líquida que os contratos: falta contrato no controle ou parcela paga sem baixa.
   // Não sugere lançamento para isso (sairia uma baixa sem contrapartida e um estorno de juros que não existem); só avisa.
   if (soma > 0.009){
-    L.aviso = `O contábil tem ${fmt(r2(soma))} de dívida líquida a mais que os contratos do controle (${fmt(r2(bruto0))} em parcelas a pagar). ` +
+    L.aviso = `O contábil tem ${fmt(r2(soma))} de dívida líquida a mais que o custo amortizado (circularização) dos contratos do controle (${fmt(r2(bruto0))} em parcelas a pagar). ` +
       'Antes de lançar, confira na etapa 3 · Contratos se falta algum contrato (por exemplo, uma operação de pagamento único, como o termo caixa) ou se há parcela paga sem baixa no razão. ' +
       'Os ajustes de juros só são calculados quando todos os contratos estão no controle; abaixo ficam só as transferências entre longo e curto prazo.';
   } else {
-    if (soma < -0.009) lanc(C.desp, C.jcp, -soma, 'APROPRIACAO DE JUROS DAS PARCELAS VENCIDAS ATE ' + mes + ' - EMPRESTIMOS E FINANCIAMENTOS');
+    // sem transferência LP → CP a fazer, a diferença dos juros de longo prazo é arredondamento do cronograma, não transferência
+    if (soma < -0.009 && Math.abs(d[C.lp]) < 0.01 && d[C.jlp] < -0.009) lanc(C.desp, C.jlp, Math.min(-soma, -d[C.jlp]), 'AJUSTE DE JUROS A APROPRIAR LP AO CRONOGRAMA DOS CONTRATOS - EMPRESTIMOS');
+    const resto = r2(d[C.cp] + d[C.lp] + d[C.jcp] + d[C.jlp]);
+    if (resto < -0.009) lanc(C.desp, C.jcp, -resto, 'APROPRIACAO DE JUROS POR COMPETENCIA ATE ' + isoToBr(base) + (contasEsperadas(base).semCarta.length ? ' PELA TAXA DOS CONTRATOS' : ' CONF. CIRCULARIZACAO') + ' - EMPRESTIMOS E FINANCIAMENTOS');
     const bruto = d[C.cp] + d[C.lp];
     if (bruto < -0.009) lanc(C.jcp, C.cp, -bruto, 'REGISTRO DE JUROS A APROPRIAR DE CONTRATO - EMPRESTIMOS');
     else if (bruto > 0.009) lanc(C.cp, C.jcp, bruto, 'ESTORNO DE JUROS A APROPRIAR - EMPRESTIMOS (CONFERIR)');
@@ -461,7 +491,7 @@ function render(){
   const ctB = document.getElementById('ctBody'), ctF = document.getElementById('ctFoot');
   if (!competencia || !st.contratos.length){
     ctB.innerHTML = `<tr><td colspan="10" class="left muted">${st.contratos.length ? 'Escolha a data-base.' : 'Nenhum contrato: carregue os cronogramas na etapa 1 · Processo mensal.'}</td></tr>`;
-    ctF.innerHTML = ''; ['ccBody', 'ccFoot', 'lancBox', 'circSolta', 'movMes'].forEach(i => document.getElementById(i).innerHTML = ''); renderItens(competencia); publicar(null); save(); return;
+    ctF.innerHTML = ''; ['caBody', 'caFoot', 'caNota', 'ccBody', 'ccFoot', 'lancBox', 'circSolta', 'movMes'].forEach(i => document.getElementById(i).innerHTML = ''); renderItens(competencia); publicar(null); save(); return;
   }
   const base = competencia; document.getElementById('baseChip').textContent = 'posição em ' + isoToBr(base);
   const T = { princ: 0, juros: 0, valor: 0, cp: 0, lp: 0, mes: 0, circ: 0, jc: 0 };
@@ -475,17 +505,26 @@ function render(){
   const soltas = st.circ.filter(x => x.data === base && !st.contratos.some(c => c.numero && chave(c.numero) === chave(x.contrato)));
   document.getElementById('circSolta').innerHTML = soltas.length ? '<div class="note">Circularização sem contrato no controle: ' + soltas.map(x => `<b>${esc(x.banco)} ${esc(x.produto)} ${esc(x.contrato)}</b> (${fmt(x.saldo)}) <select onchange="vincular('${x.id}',this.value)"><option value="">ligar ao contrato…</option>${st.contratos.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select>`).join(' · ') + '</div>' : '';
 
+  // custo amortizado
+  const E = contasEsperadas(base), CA = st.contratos.map(c => [c, custoAmortizado(c, base)]), somaCA = f => r2(CA.reduce((x, [, a]) => x + (f(a) || 0), 0));
+  document.getElementById('caBody').innerHTML = CA.map(([c, a]) => { const df = a.ci && !isNaN(a.calc) ? r2(a.jc - a.calc) : NaN;
+    return `<tr><td class="left"><b>${esc(c.nome)}</b></td><td>${fmt(a.p.princ)}</td><td>${fmt(a.jc)}</td><td><b>${fmt(a.saldo)}</b></td><td>${fmt(a.cp)}</td><td>${fmt(a.lp)}</td><td class="left">${ORIGEM_CA[a.origem]}</td><td>${fmt(a.calc)}</td><td class="${isNaN(df) ? '' : Math.abs(df) <= 1 ? 'st-ok' : 'st-dif'}">${fmt(df)}</td></tr>`; }).join('');
+  document.getElementById('caFoot').innerHTML = `<tr><td class="left">Total</td><td>${fmt(somaCA(a => a.p.princ))}</td><td>${fmt(E.jc)}</td><td>${fmt(E.saldo)}</td><td>${fmt(somaCA(a => a.cp))}</td><td>${fmt(somaCA(a => a.lp))}</td><td></td><td>${fmt(somaCA(a => a.calc))}</td><td></td></tr>`;
+  document.getElementById('caNota').innerHTML = 'Os juros corridos da carta são conferidos com a taxa efetiva do cronograma (juros compostos pelos dias corridos desde a última parcela). Eles vencem na próxima parcela, por isso ficam no curto prazo. Custos de contratação (IOF, tarifas, comissões) não aparecem na carta: se houver, reduzem o passivo e são amortizados pelo prazo (CPC 08).' +
+    (E.semCarta.length ? ` <span class="dif-bad">Sem carta nesta data-base: ${E.semCarta.map(esc).join(', ')}. Usei os juros pela taxa do contrato, quando há; carregue a circularização antes de lançar.</span>` : '');
+
   // contas
-  const E = contasEsperadas(base);
   const linhas = [[C.cp, 'Empréstimos CP (parcelas com juros)', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP (parcelas com juros)', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]];
   document.getElementById('balChip').textContent = bal ? 'balancete de ' + base.slice(5, 7) + '/' + base.slice(0, 4) + ' do Book' : 'sem balancete do mês no Book';
   const dif = {}; let te = 0, tc = 0, ti = 0;
   document.getElementById('ccBody').innerHTML = linhas.map(([k, n, esp]) => {
-    const b = sfConta(k), ct = b ? r2(b.sf) : NaN, it = somaItens(k, base), df = r2(esp - (ct - it)); dif[k] = df; te += esp; tc += ct; ti += it;
+    const b = sfConta(k), ct = b ? r2(b.sf) : NaN, it = somaItens(k, base, esp), df = r2(esp - (ct - it)); dif[k] = df; te += esp; tc += ct; ti += it;
     return `<tr><td>${esc(k)}</td><td class="left">${n}</td><td>${fmt(esp)}</td><td>${fmt(ct)}</td><td>${it ? fmt(it) : '—'}</td><td>${isNaN(ct) ? '—' : fmt(df)}</td><td class="${isNaN(ct) ? '' : Math.abs(df) < 0.5 ? 'st-ok' : 'st-dif'}">${isNaN(ct) ? 'sem saldo' : Math.abs(df) < 0.5 ? 'OK' : 'Diferença'}</td></tr>`;
   }).join('');
   document.getElementById('ccFoot').innerHTML = `<tr><td>Líquido</td><td class="left">passivo de empréstimos</td><td>${fmt(te)}</td><td>${fmt(tc)}</td><td>${ti ? fmt(ti) : '—'}</td><td>${isNaN(tc) ? '—' : fmt(r2(te - (tc - ti)))}</td><td></td></tr>`;
   renderItens(base);
+  const baixados = linhas.filter(([k, , esp]) => somaItens(k, base) && !somaItens(k, base, esp)).map(l => l[0]);
+  if (baixados.length) document.getElementById('itensBox').insertAdjacentHTML('afterbegin', `<p class="note exact">A conta ${esc(baixados.join(', '))} já bate sem o item abaixo: ele foi baixado na contabilidade e não entra mais no cálculo. Clique em "Tratado" para tirá-lo da lista.</p>`);
   const bcp = sfConta(C.cp);
   document.getElementById('movMes').innerHTML = 'Valores com sinal do balancete: devedor positivo, credor negativo. Diferença = esperado − (contábil − itens a tratar). ' +
     `Parcelas vencidas no mês pelos contratos: <b>${fmt(E.mesV)}</b> (juros ${fmt(E.mesJ)})` + (bcp ? ` · débitos do mês em ${esc(C.cp)}: <b>${fmt(bcp.d)}</b>` + (Math.abs(r2(bcp.d) - r2(E.mesV)) >= 0.5 ? ' <span class="dif-bad">não batem: parcela paga fora do cronograma ou não baixada</span>' : ' <span class="dif-ok">batem</span>') : '');
@@ -496,11 +535,12 @@ function render(){
   if (!bal || Object.keys(dif).some(k => isNaN(dif[k]))) lb.innerHTML = '<p class="muted">Importe o balancete do mês no Book de conciliação para calcular os ajustes.</p>';
   else {
     const L = sugerirLancamentos(dif, base); LANC_EMP = L;
-    lb.innerHTML = (L.aviso ? `<p class="note">${esc(L.aviso)}</p>` : '') + (L.length ? `<table class="lanc"><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody>${L.map(l => `<tr><td class="left">${esc(l.deb)}</td><td class="left">${esc(l.cred)}</td><td>${fmt(l.v)}</td><td class="left">${esc(l.h)}</td></tr>`).join('')}</tbody></table><p class="muted small">Calculados pelas diferenças das quatro contas. Depois de lançar, reimporte o balancete no Book.</p><div class="paste-actions"><button class="primary" onclick="baixarCsvProtheus()">Baixar CSV de importação (Protheus)</button><button onclick="baixarXlsxLanc()">Baixar Excel</button></div>` : (L.aviso ? '' : '<p class="note exact">As quatro contas batem com os contratos: nenhum ajuste.</p>'));
+    lb.innerHTML = (L.aviso ? `<p class="note">${esc(L.aviso)}</p>` : '') + (L.length ? `<table class="lanc"><thead><tr><th class="left">Débito</th><th class="left">Crédito</th><th>Valor</th><th class="left">Histórico</th></tr></thead><tbody>${L.map(l => `<tr><td class="left">${esc(l.deb)}</td><td class="left">${esc(l.cred)}</td><td>${fmt(l.v)}</td><td class="left">${esc(l.h)}</td></tr>`).join('')}</tbody></table><p class="muted small">Calculados pelas diferenças das quatro contas. Depois de lançar, reimporte o balancete no Book.</p><div class="paste-actions"><button class="primary" onclick="baixarCsvProtheus()">Baixar CSV de importação (Protheus)</button><button onclick="baixarXlsxLanc()">Baixar Excel</button></div>` : (L.aviso ? '' : '<p class="note exact">As quatro contas batem com a circularização: nenhum ajuste.</p>'));
   }
   publicar(E);
   save();
 }
+const ORIGEM_CA = { carta: 'Circularização', taxa: 'Sem carta: taxa do contrato', sem: 'Sem carta: só principal' };
 function renderContratos(){
   const base = competencia;
   document.getElementById('cards').innerHTML = st.contratos.map(c => {
@@ -572,10 +612,10 @@ function publicar(E){
   let sup = {}; try { sup = JSON.parse(localStorage.getItem('aud-hub-suportes') || '{}'); } catch(x){}
   Object.keys(sup).forEach(k => { if (sup[k].fonte === 'Empréstimos') delete sup[k]; });
   if (E && competencia && st.contratos.length){
-    const C = st.cfg, det = st.contratos.length + ' contrato(s) pelo cronograma';
-    const it = somaItens(C.cp, competencia);
+    const C = st.cfg, det = st.contratos.length + ' contrato(s) pela circularização';
+    const it = somaItens(C.cp, competencia, -E.cpV);
     sup[C.cp] = { fonte: 'Empréstimos', saldo: -r2(E.cpV), data: competencia, detalhe: det + ' · parcelas a vencer em até 12 meses' + (it ? ' · item a tratar na conta: ' + fmt(it) : '') };
-    sup[C.jcp] = { fonte: 'Empréstimos', saldo: r2(E.cpJ), data: competencia, detalhe: det + ' · juros das parcelas de curto prazo' };
+    sup[C.jcp] = { fonte: 'Empréstimos', saldo: r2(E.cpJ), data: competencia, detalhe: det + ' · juros a apropriar das parcelas de curto prazo, já sem os corridos (' + fmt(E.jc) + ')' };
     sup[C.lp] = { fonte: 'Empréstimos', saldo: -r2(E.lpV), data: competencia, detalhe: det + ' · parcelas a vencer depois de 12 meses' };
     sup[C.jlp] = { fonte: 'Empréstimos', saldo: r2(E.lpJ), data: competencia, detalhe: det + ' · juros das parcelas de longo prazo' };
   }
@@ -607,9 +647,11 @@ function exportExcel(){
   const a1 = [['NHD FOODS - CONCILIACAO DE EMPRESTIMOS E FINANCIAMENTOS - ' + isoToBr(base)], [], ['Contrato', 'Banco', 'Nº', 'Parcelas a vencer', 'Principal a pagar', 'Juros futuros', 'Parcelas a pagar', 'Curto prazo', 'Longo prazo', 'Vencidas no mês', 'Circularização', 'Juros corridos']];
   st.contratos.forEach(c => { const p = posicao(c, base), ci = circDe(c, base); a1.push([c.nome, c.credor, c.numero, p.n, p.princ, p.juros, p.valor, p.cpV, p.lpV, p.mesV, ci ? ci.saldo : '', ci ? r2(ci.saldo - p.princ) : '']); });
   const E = contasEsperadas(base), dif = {};
+  a1.push([], ['Custo amortizado (CPC 08 e CPC 48)'], ['Contrato', 'Principal a pagar', 'Juros corridos', 'Custo amortizado', 'Curto prazo', 'Longo prazo', 'Origem do saldo', 'Juros pela taxa do contrato']);
+  st.contratos.forEach(c => { const a = custoAmortizado(c, base); a1.push([c.nome, a.p.princ, a.jc, a.saldo, a.cp, a.lp, ORIGEM_CA[a.origem], isNaN(a.calc) ? '' : a.calc]); });
   a1.push([], ['Conta', 'Descrição', 'Esperado', 'Contábil', 'Diferença']);
   a1[a1.length - 1] = ['Conta', 'Descrição', 'Esperado', 'Contábil', 'Itens a tratar', 'Diferença'];
-  [[C.cp, 'Empréstimos CP', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]].forEach(([k, n, e]) => { const b = sfConta(k), ct = b ? r2(b.sf) : '', it = somaItens(k, base); dif[k] = b ? r2(e - (ct - it)) : NaN; a1.push([k, n, r2(e), ct, it, b ? dif[k] : '']); });
+  [[C.cp, 'Empréstimos CP', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]].forEach(([k, n, e]) => { const b = sfConta(k), ct = b ? r2(b.sf) : '', it = somaItens(k, base, r2(e)); dif[k] = b ? r2(e - (ct - it)) : NaN; a1.push([k, n, r2(e), ct, it, b ? dif[k] : '']); });
   const IT = (st.itens || []).filter(i => i.data <= base);
   if (IT.length){ a1.push([], ['Itens a tratar (fora da conciliação)'], ['Conta', 'Data', 'Valor', 'D/C', 'Histórico', 'Tratativa']); IT.forEach(i => a1.push([i.conta, isoToBr(i.data), i.valor, i.nat, i.hist, i.obs || ''])); }
   if (bal && !Object.values(dif).some(isNaN)){ a1.push([], ['Débito', 'Crédito', 'Valor', 'Histórico']); const LL = sugerirLancamentos(dif, base); if (LL.aviso) a1.push([LL.aviso]); LL.forEach(l => a1.push([l.deb, l.cred, l.v, l.h])); }
@@ -661,16 +703,22 @@ function gerarRelatorioPDF(){
   tabela(['Contrato', 'Parcelas a vencer', 'Principal a pagar', 'Juros futuros', 'Parcelas a pagar', 'Curto prazo', 'Longo prazo', 'Vencidas no mês', 'Circularização', 'Juros corridos'],
     rows1, ['TOTAL (' + st.contratos.length + ')', '', N(T.princ), N(T.juros), N(T.valor), N(T.cp), N(T.lp), N(T.mes), N(T.circ), N(T.jc)], { columnStyles: { 0: { cellWidth: 170 } } });
 
-  // 2. contas contábeis
-  const E = contasEsperadas(base), dif = {};
+  // 2. custo amortizado
+  const E = contasEsperadas(base), dif = {}, CA = st.contratos.map(c => [c, custoAmortizado(c, base)]), sCA = f => N(r2(CA.reduce((x, [, a]) => x + (f(a) || 0), 0)));
+  secao('2. Custo amortizado (CPC 08 e CPC 48)');
+  tabela(['Contrato', 'Principal a pagar', 'Juros corridos', 'Custo amortizado', 'Curto prazo', 'Longo prazo', 'Origem do saldo', 'Juros pela taxa do contrato'],
+    CA.map(([c, a]) => [c.nome, N(a.p.princ), N(a.jc), N(a.saldo), N(a.cp), N(a.lp), ORIGEM_CA[a.origem], N(a.calc)]),
+    ['TOTAL', sCA(a => a.p.princ), N(E.jc), N(E.saldo), sCA(a => a.cp), sCA(a => a.lp), '', sCA(a => a.calc)], { columnStyles: { 0: { cellWidth: 170 }, 6: { halign: 'left' } } });
+
+  // 3. contas contábeis
   let te = 0, tc = 0, ti = 0;
   const rows2 = [[C.cp, 'Empréstimos CP (parcelas com juros)', -E.cpV], [C.jcp, 'Juros a apropriar CP', E.cpJ], [C.lp, 'Empréstimos LP (parcelas com juros)', -E.lpV], [C.jlp, 'Juros a apropriar LP', E.lpJ]].map(([k, n, esp]) => {
-    const b = sfConta(k), ct = b ? r2(b.sf) : NaN, it = somaItens(k, base), df = r2(esp - (ct - it)); dif[k] = df; te += esp; tc += ct; ti += it;
+    const b = sfConta(k), ct = b ? r2(b.sf) : NaN, it = somaItens(k, base, esp), df = r2(esp - (ct - it)); dif[k] = df; te += esp; tc += ct; ti += it;
     const desc = (b && b.desc) ? b.desc : n;
     return [k, desc, N(esp), N(ct), it ? N(it) : '-', isNaN(ct) ? '-' : N(df), isNaN(ct) ? 'sem saldo' : Math.abs(df) < 0.5 ? 'OK' : 'Diferença'];
   });
-  secao('2. Conciliação com a contabilidade');
-  tabela(['Conta', 'Descrição', 'Esperado pelos contratos', 'Contábil (balancete)', 'Itens a tratar', 'Diferença', 'Situação'], rows2,
+  secao('3. Conciliação com a contabilidade');
+  tabela(['Conta', 'Descrição', 'Esperado (circularização)', 'Contábil (balancete)', 'Itens a tratar', 'Diferença', 'Situação'], rows2,
     ['Líquido', 'passivo de empréstimos', N(te), N(tc), ti ? N(ti) : '-', isNaN(tc) ? '-' : N(r2(te - (tc - ti))), ''],
     { columnStyles: { 1: { halign: 'left', cellWidth: 200 }, 6: { halign: 'center' } },
       didParseCell: d => { if (d.section === 'body' && d.column.index === 6){ d.cell.styles.fontStyle = 'bold'; d.cell.styles.textColor = d.cell.raw === 'OK' ? [4, 117, 26] : d.cell.raw === 'Diferença' ? [190, 0, 20] : [90, 100, 115]; } } });
@@ -679,16 +727,16 @@ function gerarRelatorioPDF(){
     (bcp ? '; débitos do mês em ' + C.cp + ': ' + fmt(bcp.d) + (Math.abs(r2(bcp.d) - r2(E.mesV)) >= 0.5 ? ' (não batem: parcela paga fora do cronograma ou não baixada).' : ' (batem).') : '.'));
   y += 6;
 
-  // 3. itens a tratar
+  // 4. itens a tratar
   const IT = (st.itens || []).filter(i => i.data <= base);
-  let n = 3;
+  let n = 4;
   if (IT.length){
     secao(n++ + '. Itens a tratar (fora da conciliação)');
     tabela(['Conta', 'Data', 'Valor', 'D/C', 'Histórico', 'Tratativa'], IT.map(i => [i.conta, isoToBr(i.data), N(i.valor), i.nat, i.hist, i.obs || '']), null,
       { columnStyles: { 1: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'left', cellWidth: 260 }, 5: { halign: 'left' } } });
   }
 
-  // 4. lançamentos
+  // lançamentos
   secao(n++ + '. Lançamentos de ajuste sugeridos');
   if (!bal || Object.keys(dif).some(k => isNaN(dif[k]))) texto('Sem o balancete do mês no Book não é possível calcular os ajustes.');
   else {
@@ -697,14 +745,15 @@ function gerarRelatorioPDF(){
     const desc = k => (bal.contas[k] && bal.contas[k].desc) || '';
     if (L.length) tabela(['Data', 'Débito', 'Crédito', 'Valor', 'Histórico'], L.map(l => [isoToBr(base), l.deb + '\n' + desc(l.deb), l.cred + '\n' + desc(l.cred), N(l.v), l.h.toUpperCase()]),
       ['TOTAL', '', '', N(L.reduce((a, l) => a + l.v, 0)), ''], { columnStyles: { 0: { halign: 'center', cellWidth: 60 }, 1: { halign: 'left', cellWidth: 150 }, 2: { halign: 'left', cellWidth: 150 }, 4: { halign: 'left' } } });
-    else if (!L.aviso) texto('As quatro contas batem com os contratos: nenhum ajuste.');
+    else if (!L.aviso) texto('As quatro contas batem com a circularização: nenhum ajuste.');
   }
 
   // notas
   secao('Notas e premissas');
-  ['Saldo esperado pelos cronogramas de cada contrato: parcelas com vencimento depois da data-base. Curto prazo = parcelas que vencem em até 12 meses; longo prazo = demais.',
-   'As contas de empréstimos registram as parcelas com juros; os juros futuros ficam nas contas redutoras de juros a apropriar e vão para a despesa (' + C.desp + ') conforme as parcelas vencem.',
-   'Circularização: saldo informado pelo banco na data-base. Juros corridos = saldo da circularização - principal a pagar pelo cronograma.',
+  ['Parcelas a pagar pelos cronogramas de cada contrato: parcelas com vencimento depois da data-base. Curto prazo = parcelas que vencem em até 12 meses; longo prazo = demais.',
+   'As contas de empréstimos registram as parcelas com juros; os juros ainda não corridos ficam nas contas redutoras de juros a apropriar e vão para a despesa (' + C.desp + ') por competência, pela taxa efetiva (CPC 48).',
+   'Circularização: saldo informado pelo banco na data-base. Juros corridos = saldo da circularização - principal a pagar pelo cronograma. O líquido das quatro contas deve ser igual ao total das cartas; os juros corridos ficam no curto prazo.',
+   'Custos de contratação (IOF, tarifas, comissões) não constam da circularização; se houver, reduzem o passivo e são amortizados pelo prazo do contrato (CPC 08).',
    'Itens a tratar ficam fora da conciliação até a regularização e são listados à parte.'].forEach(t => texto('- ' + t));
 
   const np = doc.getNumberOfPages(), gerado = new Date().toLocaleString('pt-BR');
