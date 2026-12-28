@@ -205,6 +205,7 @@ Book em leitura: `recarregarLeitura(forcar)` (conciliacao/book.html) compara `bo
 - `sugerirLancamentos`: despesa contra juros LP só quando não há transferência LP → CP a fazer (arredondamento do cronograma); o resto da despesa vai contra juros CP.
 - `somaItens(k, base, esp)`: com `esp`, devolve 0 se a conta já bate sem os itens (já baixados).
 - Tela: `caBody`, `caFoot`, `caNota`.
+- Custo de contratação: `c.custo = {valor, lib, conta, mes}` (`setCusto`, `custoOk`); `custoAberto(c, data)` = saldo pela taxa sem o custo − saldo pela taxa com o custo (TIR por bisseção, dias/30); `custoDe(c, base)` → `{tot, cp, lp}` (zero antes de `mes`). `custoAmortizado` tem `custo`, `liq` e `cp`/`lp` já líquidos; `contasEsperadas` tem `custo` e `liq`. `sugerirLancamentos` ativa contra `custo.conta` só no mês `mes`, salvo se a conta já tem crédito >= custo no mês.
 
 ## conciliacao/emprestimos.html — relatório PDF
 - `gerarRelatorioPDF()` (antes de "início"): usa `posicao`, `circDe`, `contasEsperadas`, `sfConta`, `somaItens`, `sugerirLancamentos`; carrega `vendor/jspdf` (umd + autotable). `window.__retornarPdf = true` devolve o `doc` sem baixar (testes).
