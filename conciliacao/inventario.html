@@ -270,7 +270,9 @@ table.it tr.alerta td{background:#FFF4F5}
 .filtros{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
 .filtros input[type=search]{min-width:220px}
 </style>
-<style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}</style>
+<style>/* ícones monocromáticos (mesmo traço do menu) */.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.4em;flex:none;display:inline-block}/* balancete por filial sem a coluna "Relatório P7": o P7 vem dos PDFs, colunas da planilha saem */
+body.sem-p7 .cpl{display:none}
+</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -292,17 +294,17 @@ table.it tr.alerta td{background:#FFF4F5}
 
 <div class="box">
   <div id="recImport" data-recolher="Importação da conferência e do relatório P7"><div class="upl-grid"><div class="upl">
-    <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5 8 2.5l6 3v6l-6 3-6-3zM2 5.5l6 3 6-3M8 8.5v6"/></svg>Conferência de estoques (custo / inventário)</h3>
-    <div class="muted small">Planilha da empresa com uma aba por filial/matriz: balancete da filial com as colunas “Relatório P7” e “Diferenças”. O mês vem do próprio arquivo (“estoques em dd/mm/aaaa”); importar de novo o mesmo mês substitui o anterior.</div>
-    <div class="paste-actions"><button class="primary" type="button" onclick="$('inXlsx').click()">Importar conferência (.xlsx)</button></div>
+    <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5 8 2.5l6 3v6l-6 3-6-3zM2 5.5l6 3 6-3M8 8.5v6"/></svg>Balancete de estoques por filial</h3>
+    <div class="muted small">Excel com uma aba por filial (Conta, Descrição, Saldo atual). O painel localiza sozinho as contas de estoque e compara com o P7 dos PDFs. Se a planilha já trouxer a coluna “Relatório P7”, ela também é usada. O mês vem do arquivo ou do nome dele (“balancete outubro”, “10.2026”); importar de novo o mesmo mês substitui o anterior.</div>
+    <div class="paste-actions"><button class="primary" type="button" onclick="$('inXlsx').click()">Importar balancete (.xlsx)</button></div>
     <div class="chips" id="chXlsx"></div>
-    <input type="file" id="inXlsx" accept=".xlsx,.xlsm,.xls" multiple onchange="importarXlsx([...this.files]);this.value=''">
+    <input type="file" id="inXlsx" accept=".xlsx,.xlsm,.xls,.pdf" multiple onchange="importarTudo([...this.files]);this.value=''">
   </div><div class="upl">
     <h3><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4zM9.5 1.5V5H13M6 8h5M6 10.5h5M6 13h3"/></svg>Registro de inventário P7 (PDF)</h3>
     <div class="muted small">Um PDF por filial/matriz, como sai do sistema (“REGISTRO DE INVENTÁRIO”). A filial vem do cabeçalho (firma / CNPJ) e o mês da data “estoques existentes em”. Traz item a item, por classe, e os estoques em processo, em terceiros e de terceiros.</div>
     <div class="paste-actions"><button class="primary" type="button" onclick="$('inPdf').click()">Importar PDFs do P7</button></div>
     <div class="chips" id="chPdf"></div>
-    <input type="file" id="inPdf" accept=".pdf" multiple onchange="importarPdfs([...this.files]);this.value=''">
+    <input type="file" id="inPdf" accept=".pdf,.xlsx,.xlsm,.xls" multiple onchange="importarTudo([...this.files]);this.value=''">
   </div></div>
     <div class="muted small" style="margin-top:10px">O saldo consolidado das contas vem do <b>Book de conciliação</b> (balancete do mês importado no Hub).</div>
   </div>
@@ -319,17 +321,19 @@ table.it tr.alerta td{background:#FFF4F5}
   <div class="box">
     <h2>Contas de estoque × relatório P7 <span class="muted small" id="titConf"></span></h2>
     <div class="tscroll"><table class="pc">
-      <thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Saldo contábil (filiais)</th><th>Relatório P7 (planilha)</th><th>Diferença</th><th>P7 em PDF</th><th>PDF × planilha</th><th>Saldo no Book</th><th>Book × P7</th><th class="left">Situação</th></tr></thead>
+      <thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Saldo contábil (filiais)</th><th id="thP7">Relatório P7 (planilha)</th><th>Diferença</th><th class="cpl">P7 em PDF</th><th class="cpl">PDF × planilha</th><th>Saldo no Book</th><th>Book × P7</th><th class="left">Situação</th></tr></thead>
       <tbody id="confBody"></tbody><tfoot id="confFoot"></tfoot>
     </table></div>
+    <div id="notaBook"></div>
     <div class="muted small" style="margin-top:8px">Saldo contábil = soma do saldo atual das abas da planilha. P7 em PDF = soma das classes “em estoque” do registro de inventário das filiais importadas (produto acabado › 1.1.10.1001, em processo › 1002, matéria-prima › 1003, embalagem › 1004, material de consumo › 1005, mercadoria › 1006). Book × P7 é o que vai para o Book: a conta fica conciliada quando o saldo do Book bate com o relatório P7 — o PDF, quando importado (é o registro oficial), senão a coluna da planilha (tolerância de R$ 0,01).</div>
   </div>
   <div class="box">
-    <h2>Outras contas de estoque <span class="muted small">sem relatório P7 (transitórios, terceiros, perdas)</span></h2>
+    <h2>Outras contas de estoque <span class="muted small">transitórios, terceiros e perdas</span></h2>
     <div class="tscroll"><table class="pc">
-      <thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Saldo contábil (filiais)</th><th>Saldo no Book</th><th>Planilha × Book</th></tr></thead>
+      <thead><tr><th class="left">Conta</th><th class="left">Descrição</th><th>Saldo contábil (filiais)</th><th>P7 em PDF</th><th>Contábil × P7</th><th>Saldo no Book</th><th>Book × filiais</th></tr></thead>
       <tbody id="outBody"></tbody>
     </table></div>
+    <div class="muted small" style="margin-top:8px">P7 em PDF: bloco em processo › 1.1.10.3001, em poder de terceiros › 1.1.10.3002, de terceiros › 1.1.10.3003. São só para conferência: não vão como suporte para o Book. O estoque de terceiros não é ativo da empresa; aparece no P7 apenas como controle.</div>
   </div>
 </section>
 
@@ -349,7 +353,7 @@ table.it tr.alerta td{background:#FFF4F5}
     <h2>Registro P7 por filial, bloco e classe <span class="muted small" id="titPdf"></span></h2>
     <div class="muted small" style="margin-bottom:10px">Total do PDF × soma dos itens (confere a leitura) × relatório P7 da planilha e saldo contábil da filial. Os blocos fora do estoque próprio são comparados com a conta de referência: em processo › 1.1.10.3001, em poder de terceiros › 1.1.10.3002, de terceiros › 1.1.10.3003.</div>
     <div class="tscroll"><table class="pc">
-      <thead><tr><th class="left">Filial · bloco · classe</th><th class="left">Conta</th><th>Itens</th><th>Total no PDF</th><th>Soma dos itens</th><th>Leitura</th><th>P7 da planilha</th><th>PDF × planilha</th><th>Saldo contábil</th><th>PDF × contábil</th></tr></thead>
+      <thead><tr><th class="left">Filial · bloco · classe</th><th class="left">Conta</th><th>Itens</th><th>Total no PDF</th><th>Soma dos itens</th><th>Leitura</th><th class="cpl">P7 da planilha</th><th class="cpl">PDF × planilha</th><th>Saldo contábil</th><th>PDF × contábil</th></tr></thead>
       <tbody id="pdfBody"></tbody>
     </table></div>
   </div>
@@ -375,15 +379,15 @@ table.it tr.alerta td{background:#FFF4F5}
   <div class="box"><h2>Objetivo</h2><p>Conferir, todo mês, se o saldo de cada conta de estoque (produto acabado, em processo, matéria-prima, embalagens, uso e consumo e revenda) da matriz e das filiais bate com o <b>relatório P7</b> (registro de inventário / custo) e deixar a conta conciliada no <b>Book de conciliação</b>.</p></div>
   <div class="box"><h2>Passo a passo</h2><ol class="steps">
     <li>Importar o balancete do mês no <b>Book de conciliação</b>.</li>
-    <li>Aqui, importar a <b>conferência de estoques</b> que a empresa manda (uma aba por filial, com as colunas “Relatório P7” e “Diferenças”).</li>
-    <li>Na etapa <b>2 · Conferência</b>, ver cada conta: soma das filiais, relatório P7, diferença da planilha e o saldo do Book. Conta sem diferença vai conciliada para o Book.</li>
+    <li>Aqui, importar o <b>balancete de estoques por filial</b> (Excel, uma aba por filial) e os <b>PDFs do registro de inventário P7</b>. Pode selecionar todos juntos.</li>
+    <li>Na etapa <b>2 · Conferência</b>, ver cada conta: soma das filiais, relatório P7, diferença e o saldo do Book. Conta sem diferença vai conciliada para o Book.</li>
     <li>Na etapa <b>3 · Por filial</b>, achar em qual filial está a diferença.</li>
-    <li>Importar os <b>PDFs do registro de inventário P7</b> (um por filial). Na etapa <b>4 · Registro P7 (PDF)</b>, conferir os totais por bloco e classe com a planilha e o contábil e procurar os itens (negativos, sem quantidade, valor unitário fora do padrão).</li>
+    <li>Na etapa <b>4 · Registro P7 (PDF)</b>, conferir os totais por bloco e classe com a planilha e o contábil e procurar os itens (negativos, sem quantidade, valor unitário fora do padrão).</li>
   </ol></div>
   <div class="box"><h2>Regras</h2><table><thead><tr><th>Regra</th><th>Definição</th></tr></thead><tbody>
-    <tr><td>R1</td><td>Cada aba da planilha é uma filial (ou a matriz). Linhas com valor em “Relatório P7” são as contas conferidas; a diferença é recalculada aqui (saldo atual − P7).</td></tr>
-    <tr><td>R2</td><td>Consolidado = soma das abas. O saldo do Book (balancete consolidado do Hub) deve ser igual à soma do saldo contábil das abas.</td></tr>
-    <tr><td>R3</td><td>Suporte para o Book: o saldo de cada conta é a soma do relatório P7 das filiais, na data-base do mês (fonte “Inventário”). Com os PDFs importados, vale o total do PDF; sem eles, a coluna “Relatório P7” da planilha.</td></tr>
+    <tr><td>R1</td><td>Cada aba da planilha é uma filial (ou a matriz). As contas 1.1.10.* são localizadas sozinhas. Sem a coluna “Relatório P7”, o P7 de cada conta vem do PDF da mesma filial; com a coluna, a planilha e o PDF são comparados. Diferença = saldo atual − P7.</td></tr>
+    <tr><td>R2</td><td>Consolidado = soma das abas. O saldo do Book (balancete consolidado do Hub) deve ser igual à soma do saldo contábil das abas; se não for, um dos dois balancetes foi tirado antes de um recálculo de custo.</td></tr>
+    <tr><td>R3</td><td>Suporte para o Book: o saldo de cada conta é a soma do relatório P7 das filiais, na data-base do mês (fonte “Inventário”). Com os PDFs importados, vale o total do PDF; sem eles, a coluna “Relatório P7” da planilha. Se falta o PDF de uma filial com saldo na conta, o suporte não é enviado.</td></tr>
     <tr><td>R4</td><td>Diferença até R$ 0,01 é arredondamento.</td></tr>
     <tr><td>R5</td><td>PDF do P7: o bloco “em estoque” é somado por classe e confrontado com o relatório P7 da planilha e com o saldo contábil da mesma filial. A soma dos itens tem de bater com o total de cada classe (confere a leitura do PDF).</td></tr>
     <tr><td>R6</td><td>Alertas de item: quantidade ou valor negativo, quantidade sem valor ou valor sem quantidade.</td></tr>
@@ -461,11 +465,14 @@ const linhasDe = ws => XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defv
 function mesDe(textos, nomeArq){
   for (const t of textos){ const m = /ESTOQUES? EM (\d{2})\/(\d{2})\/(\d{4})/.exec(t); if (m) return m[3] + '-' + m[2]; }
   for (const t of textos){ const m = new RegExp('\\((' + MESF.join('|') + ')\\/(\\d{4})\\)').exec(t); if (m) return m[2] + '-' + String(MESF.indexOf(m[1]) + 1).padStart(2, '0'); }
-  const f = /(\d{2})[._ -](\d{4})/.exec(nomeArq || ''); if (f && +f[1] >= 1 && +f[1] <= 12) return f[2] + '-' + f[1];
+  const f = /(?:^|\D)(\d{2})[._ -]?(20\d{2})(?!\d)/.exec(nomeArq || ''); if (f && +f[1] >= 1 && +f[1] <= 12) return f[2] + '-' + f[1];
+  // "balancete outubro Estoques.xlsx": mês por extenso; sem o ano, o mais recente que já começou
+  const t = norm(nomeArq), i = MESF.findIndex(x => new RegExp('(^|[^A-Z])' + x + '([^A-Z]|$)').test(t));
+  if (i >= 0){ const a = /(20\d{2})/.exec(t), h = new Date(); return (a ? a[1] : i <= h.getMonth() ? h.getFullYear() : h.getFullYear() - 1) + '-' + String(i + 1).padStart(2, '0'); }
   return '';
 }
 function lerConferencia(wb, nomeArq){
-  const filiais = [], textos = [];
+  const filiais = [], textos = []; let comP7 = false;
   wb.SheetNames.forEach(n => {
     const L = linhasDe(wb.Sheets[n]);
     let h = -1, cc = -1, cd = -1, cs = -1, cp = -1;
@@ -473,22 +480,30 @@ function lerConferencia(wb, nomeArq){
       const r = (L[i] || []).map(norm);
       r.forEach(t => { if (t) textos.push(t); });
       const iP = r.findIndex(t => /RELATORIO P7|^P7$|INVENTARIO|RELATORIO/.test(t)), iC = r.findIndex(t => t === 'CONTA' || /^CONTA( CONTABIL)?$/.test(t)), iS = r.findIndex(t => /SALDO ATUAL|SALDO FINAL/.test(t));
-      if (iC >= 0 && iS >= 0 && iP >= 0){ h = i; cc = iC; cs = iS; cp = iP; cd = r.findIndex(t => /DESCRI/.test(t)); }
+      if (iC >= 0 && iS >= 0){ h = i; cc = iC; cs = iS; cp = iP; cd = r.findIndex(t => /DESCRI/.test(t)); }
     }
     if (h < 0) return;
     const linhas = [];
     for (let i = h + 1; i < L.length; i++){
       const r = L[i] || [], c = String(r[cc] ?? '').trim();
       if (!/^\d(\.\d+)*$/.test(c)) continue;
-      const p7 = num(r[cp]), sf = num(r[cs]);
+      const p7 = cp >= 0 ? num(r[cp]) : NaN, sf = num(r[cs]);
       if (!ehEstoque(c) && isNaN(p7)) continue;
+      if (!isNaN(p7)) comP7 = true;
       linhas.push({ c, d: String(r[cd] ?? '').trim(), sf: isNaN(sf) ? 0 : r2(sf), p7: isNaN(p7) ? null : r2(p7) });
     }
-    if (linhas.length) filiais.push({ nome: n.trim(), linhas });
+    if (linhas.some(l => ehEstoque(l.c))) filiais.push({ nome: n.trim(), linhas });
   });
-  if (!filiais.length) throw new Error('não achei abas com as colunas “Conta”, “Saldo atual” e “Relatório P7”');
+  if (filiais.length && !comP7 && !filiais.some(F => filNum(F.nome))) throw new Error('é um balancete consolidado: preciso de uma aba por filial (“Filial 1”, “Filial 2”…). O consolidado é importado no Book');
+  if (!filiais.length) throw new Error('não achei abas com as colunas “Conta” e “Saldo atual” e contas de estoque (1.1.10)');
   const info = textos.filter(t => /RELATORIO P7 EMITIDO|BALANCETE EMITIDO/.test(t)).slice(0, 2);
-  return { mes: mesDe(textos, nomeArq), filiais, info };
+  return { mes: mesDe(textos, nomeArq), filiais, info, semP7: !comP7 };
+}
+// Excel e PDFs podem vir juntos em qualquer um dos dois botões
+async function importarTudo(files){
+  const pdfs = files.filter(f => /\.pdf$/i.test(f.name)), xls = files.filter(f => !/\.pdf$/i.test(f.name));
+  if (xls.length) await importarXlsx(xls);
+  if (pdfs.length) await importarPdfs(pdfs);
 }
 async function importarXlsx(files){
   for (const f of files){
@@ -496,13 +511,13 @@ async function importarXlsx(files){
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
       const R = lerConferencia(wb, f.name), m = R.mes || mesAtual;
       if (!m){ msg('“' + esc(f.name) + '”: não achei o mês no arquivo; escolha o mês e importe de novo.', 'err'); continue; }
-      dados.meses[m] = { arquivo: f.name, em: new Date().toISOString(), info: R.info, filiais: R.filiais };
+      dados.meses[m] = { arquivo: f.name, em: new Date().toISOString(), info: R.info, filiais: R.filiais, semP7: R.semP7 };
       mesAtual = m; salvar();
       const nP7 = new Set(); R.filiais.forEach(F => F.linhas.forEach(l => { if (l.p7 !== null) nP7.add(l.c); }));
-      msg('✓ ' + esc(f.name) + ': ' + R.filiais.length + ' aba(s) (' + R.filiais.map(F => esc(F.nome)).join(', ') + '), ' + nP7.size + ' conta(s) com relatório P7 · ' + mesLbl(m) + '.', 'ok');
+      msg('✓ ' + esc(f.name) + ': ' + R.filiais.length + ' aba(s) (' + R.filiais.map(F => esc(F.nome)).join(', ') + '), ' + (R.semP7 ? 'contas de estoque localizadas; o P7 vem dos PDFs' : nP7.size + ' conta(s) com relatório P7') + ' · ' + mesLbl(m) + '.', 'ok');
     } catch(e){ msg('“' + esc(f.name) + '”: ' + esc(e.message || e), 'err'); }
   }
-  render();
+  await render();
 }
 function tirarMes(m){ if (!dados.meses[m] || !confirm('Remover a conferência de ' + mesLbl(m) + '?')) return; delete dados.meses[m]; salvar(); render(); }
 
@@ -593,7 +608,7 @@ async function importarPdfs(files){
       if (ruins.length) msg('“' + esc(f.name) + '”: a soma dos itens não fecha com o total de ' + esc(ruins.join(', ')) + ' — confira na etapa 4.', 'warn');
     } catch(e){ msg('“' + esc(f.name) + '”: ' + esc(e.message || e), 'err'); }
   }
-  render();
+  await render();
 }
 async function tirarPdf(m, fk){
   if (!dados.pdf[m] || !dados.pdf[m][fk] || !confirm('Remover o PDF do P7 da ' + fk + ' de ' + mesLbl(m) + '?')) return;
@@ -611,6 +626,15 @@ function pdfPorConta(m){
       const x = out[conta] = out[conta] || { tot: 0, fil: {} }; x.tot = r2(x.tot + v); x.fil[P[fk].n] = r2((x.fil[P[fk].n] || 0) + v); }); });
   return out;
 }
+
+// blocos fora do estoque próprio (em processo, em terceiros, de terceiros) por conta de referência
+function pdfPorBloco(m){
+  const out = {}, P = dados.pdf[m] || {};
+  Object.keys(P).forEach(fk => Object.keys(BLOCO_CONTA).forEach(b => { const B = (P[fk].blocos || {})[b]; if (!B) return;
+    const v = isNaN(parseFloat(B.total)) ? Object.values(B.classes).reduce((a, k) => a + (isNaN(parseFloat(k.total)) ? k.soma : k.total), 0) : B.total; out[BLOCO_CONTA[b]] = r2((out[BLOCO_CONTA[b]] || 0) + v); }));
+  return out;
+}
+const CONTAS_P7 = new Set(Object.values(CLASSE_CONTA));
 
 // ===================== balancete (Book) =====================
 async function carregarMeses(){
@@ -630,22 +654,28 @@ const saldoBook = c => balMes && balMes.contas && balMes.contas[c] ? r2(+balMes.
 // ===================== cálculo =====================
 function calcular(m){
   const D = dados.meses[m]; if (!D) return null;
-  const P = {};   // conta -> { d, sf, p7, temP7, fil: {nome: {sf, p7}} }
-  D.filiais.forEach(F => F.linhas.forEach(l => {
+  const P = {};   // conta -> { d, sf, p7, temP7, falta, fil: {nome: {sf, p7}} }
+  const PDF = pdfPorConta(m), BLK = pdfPorBloco(m), pdfs = Object.values(dados.pdf[m] || {}), temPdf = pdfs.length > 0;
+  // planilha sem a coluna "Relatório P7": o P7 da filial é o do PDF dela (filial com PDF e sem a classe = zero)
+  const p7Pdf = (nome, c) => { if (!CONTAS_P7.has(c)) return null; const pn = pdfs.find(z => z.n === filNum(nome)); return pn ? (PDF[c] && PDF[c].fil[pn.n]) || 0 : null; };
+  D.filiais.forEach(F => F.linhas.forEach(l0 => {
+    const l = D.semP7 ? Object.assign({}, l0, { p7: p7Pdf(F.nome, l0.c) }) : l0;
     const x = P[l.c] = P[l.c] || { d: l.d, sf: 0, p7: 0, temP7: false, fil: {} };
     x.sf = r2(x.sf + l.sf); if (l.p7 !== null){ x.p7 = r2(x.p7 + l.p7); x.temP7 = true; }
     x.fil[F.nome] = { sf: l.sf, p7: l.p7 };
+    if (D.semP7 && CONTAS_P7.has(l.c)){ x.temP7 = true; if (l.p7 === null && Math.abs(l.sf) >= 0.005) (x.falta = x.falta || []).push(F.nome); }
   }));
-  const PDF = pdfPorConta(m), temPdf = Object.keys(dados.pdf[m] || {}).length > 0;
+  if (D.semP7 && !temPdf) Object.keys(P).forEach(c => { P[c].p7 = NaN; });
   Object.keys(P).forEach(c => { const x = P[c], y = PDF[c]; x.pdf = temPdf ? (y ? y.tot : 0) : NaN;
     Object.keys(x.fil).forEach(n => { const pn = Object.values(dados.pdf[m] || {}).find(z => z.n === filNum(n)); x.fil[n].pdf = pn ? ((y && y.fil[pn.n]) || 0) : NaN; }); });
   const contas = Object.keys(P).sort(ordem);
-  const conf = contas.filter(c => P[c].temP7 || (temPdf && Math.abs(P[c].pdf) >= 0.005)), outras = contas.filter(c => !P[c].temP7 && ehEstoque(c) && c.split('.').length >= 4 && (Math.abs(P[c].sf) >= 0.005 || Math.abs(saldoBook(c) || 0) >= 0.005));
+  const conf = contas.filter(c => P[c].temP7 || (temPdf && Math.abs(P[c].pdf) >= 0.005)), outras = contas.filter(c => !P[c].temP7 && ehEstoque(c) && /\.\d{4}$/.test(c) && (Math.abs(P[c].sf) >= 0.005 || Math.abs(saldoBook(c) || 0) >= 0.005 || Math.abs(BLK[c] || 0) >= 0.005));
+  outras.forEach(c => { P[c].blk = temPdf && Object.values(BLOCO_CONTA).includes(c) ? BLK[c] || 0 : NaN; });
   const tot = { sf: 0, p7: 0, book: 0, temBook: false, pdf: temPdf ? 0 : NaN, ref: 0 };
   conf.forEach(c => { const x = P[c]; x.dif = r2(x.sf - x.p7); x.book = saldoBook(c); x.ref = temPdf ? x.pdf : x.p7; x.difBook = isNaN(x.book) ? NaN : r2(x.book - x.ref);
     tot.sf = r2(tot.sf + x.sf); tot.p7 = r2(tot.p7 + x.p7); if (temPdf) tot.pdf = r2(tot.pdf + x.pdf); tot.ref = r2(tot.ref + x.ref); if (!isNaN(x.book)){ tot.book = r2(tot.book + x.book); tot.temBook = true; } });
   const semConta = Object.keys(PDF).filter(c => !P[c] || !P[c].temP7);   // classe do PDF cuja conta não está na planilha
-  return { P, conf, outras, tot, temPdf, semConta, filiais: D.filiais.map(F => F.nome) };
+  return { P, conf, outras, tot, temPdf, semP7: !!D.semP7, semConta, filiais: D.filiais.map(F => F.nome) };
 }
 
 // ===================== suporte para o Book =====================
@@ -654,10 +684,10 @@ function publicarSuportes(){
   Object.keys(sup).forEach(c => { if (sup[c] && sup[c].fonte === FONTE && sup[c].data === fim) delete sup[c]; });
   if (CALC){
     const D = dados.meses[mesAtual], dt = fim.slice(8, 10) + '/' + fim.slice(5, 7) + '/' + fim.slice(0, 4);
-    CALC.conf.forEach(c => { const x = CALC.P[c];
+    CALC.conf.forEach(c => { const x = CALC.P[c]; if (isNaN(x.ref) || x.falta) return;
       sup[c] = { fonte: FONTE, saldo: x.ref, data: fim, detalhe: CALC.temPdf
         ? 'Registro de inventário P7 em PDF (estoques em ' + dt + '): ' + CALC.filiais.filter(n => x.fil[n] && !isNaN(x.fil[n].pdf) && Math.abs(x.fil[n].pdf) >= 0.005).map(n => n + ' ' + fmt(x.fil[n].pdf)).join(' · ') +
-          ' · planilha ' + D.arquivo + (ok(x.pdf - x.p7) ? ' confere' : ' difere: ' + fmt(x.p7))
+          (CALC.semP7 ? ' · balancete das filiais ' + D.arquivo + (ok(x.dif) ? ' confere' : ' difere: ' + fmt(x.sf)) : ' · planilha ' + D.arquivo + (ok(x.pdf - x.p7) ? ' confere' : ' difere: ' + fmt(x.p7)))
         : 'Relatório P7 (estoques em ' + dt + '): ' + CALC.filiais.filter(n => x.fil[n] && x.fil[n].p7 !== null).map(n => n + ' ' + fmt(x.fil[n].p7)).join(' · ') + ' · planilha ' + D.arquivo }; });
   }
   lsSet(LS_SUP, sup);
@@ -669,6 +699,7 @@ async function render(){
   await carregarMeses();
   balMes = await getBal(mesAtual);
   CALC = calcular(mesAtual);
+  document.body.classList.toggle('sem-p7', !!(CALC && CALC.semP7)); $('thP7').textContent = CALC && CALC.semP7 ? 'Relatório P7 (PDF)' : 'Relatório P7 (planilha)';
   $('stTopo').textContent = (balMes ? 'Balancete de ' + mesLbl(mesAtual) + ' carregado do Book' : 'Sem balancete de ' + mesLbl(mesAtual) + ' no Book') + ' · ' + (CALC ? 'conferência importada' : 'sem conferência do mês') + '.';
   $('titConf').textContent = '· ' + mesLbl(mesAtual); $('titFil').textContent = '· ' + mesLbl(mesAtual);
   await lerItens(mesAtual);
@@ -688,37 +719,41 @@ function renderKpis(){
   const card = (t, v, s, cls) => `<div class="kpi ${cls || ''}"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
   if (!CALC){ $('kpis').innerHTML = card('Conferência do mês', '—', 'importe a planilha de ' + mesLbl(mesAtual)) + (dados.pdf[mesAtual] ? card('P7 em PDF', Object.keys(dados.pdf[mesAtual]).length + ' filial(is)', 'veja a etapa 4') : ''); return; }
   const T = CALC.tot, dP = r2(T.sf - T.p7), dB = T.temBook ? r2(T.book - T.ref) : NaN, nOk = CALC.conf.filter(c => ok(CALC.P[c].difBook)).length;
-  $('kpis').innerHTML = card('Saldo contábil (filiais)', fmt(T.sf), CALC.filiais.length + ' aba(s) da planilha') + card('Relatório P7', fmt(T.p7), CALC.conf.length + ' conta(s) conferidas') +
-    card('Diferença na planilha', fmt(dP), ok(dP) ? '✓ saldo = P7 em todas' : 'saldo contábil − P7', ok(dP) ? 'ok' : 'bad') +
-    (CALC.temPdf ? card('P7 em PDF × planilha', fmt(r2(T.pdf - T.p7)), ok(T.pdf - T.p7) ? '✓ PDF ' + fmt(T.pdf) + ' = planilha' : 'PDF ' + fmt(T.pdf) + ' − planilha', ok(T.pdf - T.p7) ? 'ok' : 'bad')
+  $('kpis').innerHTML = card('Saldo contábil (filiais)', fmt(T.sf), CALC.filiais.length + ' aba(s) da planilha') + card('Relatório P7', fmt(T.p7), CALC.semP7 ? (CALC.temPdf ? 'PDF de ' + Object.keys(dados.pdf[mesAtual]).length + ' filial(is)' : 'importe os PDFs do P7') : CALC.conf.length + ' conta(s) conferidas') +
+    card(CALC.semP7 ? 'Contábil × P7' : 'Diferença na planilha', fmt(dP), isNaN(dP) ? 'sem P7 do mês' : CALC.conf.every(c => ok(CALC.P[c].dif)) ? '✓ saldo = P7 em todas' : 'saldo contábil − P7', isNaN(dP) ? '' : CALC.conf.every(c => ok(CALC.P[c].dif)) ? 'ok' : 'bad') +
+    (CALC.semP7 ? '' : CALC.temPdf ? card('P7 em PDF × planilha', fmt(r2(T.pdf - T.p7)), ok(T.pdf - T.p7) ? '✓ PDF ' + fmt(T.pdf) + ' = planilha' : 'PDF ' + fmt(T.pdf) + ' − planilha', ok(T.pdf - T.p7) ? 'ok' : 'bad')
       : card('P7 em PDF', '—', 'importe os PDFs do registro de inventário')) +
-    card('Book × P7', fmt(dB), isNaN(dB) ? 'sem balancete do mês no Book' : nOk + ' de ' + CALC.conf.length + ' conciliada(s) no Book', isNaN(dB) ? '' : ok(dB) && nOk === CALC.conf.length ? 'ok' : 'bad');
+    card('Book × P7', fmt(dB), isNaN(dB) ? (T.temBook ? 'sem P7 do mês' : 'sem balancete do mês no Book') : nOk + ' de ' + CALC.conf.length + ' conciliada(s) no Book', isNaN(dB) ? '' : ok(dB) && nOk === CALC.conf.length ? 'ok' : 'bad');
 }
 function renderConf(){
-  if (!CALC){ $('confBody').innerHTML = '<tr><td colspan="10" class="empty">Importe a conferência de estoques de ' + mesLbl(mesAtual) + '.</td></tr>'; $('confFoot').innerHTML = ''; $('outBody').innerHTML = ''; return; }
+  if (!CALC){ $('confBody').innerHTML = '<tr><td colspan="10" class="empty">Importe a conferência de estoques de ' + mesLbl(mesAtual) + '.</td></tr>'; $('confFoot').innerHTML = ''; $('outBody').innerHTML = ''; $('notaBook').innerHTML = ''; return; }
   $('confBody').innerHTML = CALC.conf.map(c => { const x = CALC.P[c];
-    const sit = (isNaN(x.difBook) ? '<span class="pill cinza">sem saldo no Book</span>' : ok(x.difBook) ? '<span class="pill ok">✓ conciliada no Book</span>' : !ok(x.dif) ? '<span class="pill bad">diferença com o P7</span>' : '<span class="pill warn">Book difere do P7</span>') +
+    const sit = (x.falta ? '<span class="pill warn">falta o PDF: ' + esc(x.falta.join(', ')) + '</span>' : isNaN(x.book) ? '<span class="pill cinza">sem saldo no Book</span>' : ok(x.difBook) ? '<span class="pill ok">✓ conciliada no Book</span>' : !ok(x.dif) ? '<span class="pill bad">diferença com o P7</span>' : '<span class="pill warn">filiais = P7; Book com outro saldo</span>') +
       (CALC.temPdf && !ok(x.pdf - x.p7) ? ' <span class="pill bad">' + (x.temP7 ? 'PDF difere da planilha' : 'só no PDF: falta na planilha') + '</span>' : '');
-    return `<tr><td>${c}</td><td class="left">${esc(x.d)}</td><td>${fmt(x.sf)}</td><td>${fmt(x.p7)}</td><td>${chk(x.dif)}</td><td>${fmt(x.pdf)}</td><td>${chk(r2(x.pdf - x.p7))}</td><td>${fmt(x.book)}</td><td>${chk(x.difBook)}</td><td class="left">${sit}</td></tr>`; }).join('');
+    return `<tr><td>${c}</td><td class="left">${esc(x.d)}</td><td>${fmt(x.sf)}</td><td>${fmt(x.p7)}</td><td>${chk(x.dif)}</td><td class="cpl">${fmt(x.pdf)}</td><td class="cpl">${chk(r2(x.pdf - x.p7))}</td><td>${fmt(x.book)}</td><td>${chk(x.difBook)}</td><td class="left">${sit}</td></tr>`; }).join('');
   const T = CALC.tot;
-  $('confFoot').innerHTML = `<tr><td colspan="2" class="left">Total</td><td>${fmt(T.sf)}</td><td>${fmt(T.p7)}</td><td>${chk(r2(T.sf - T.p7))}</td><td>${fmt(T.pdf)}</td><td>${chk(r2(T.pdf - T.p7))}</td><td>${T.temBook ? fmt(T.book) : '—'}</td><td>${T.temBook ? chk(r2(T.book - T.ref)) : '—'}</td><td></td></tr>`;
+  $('confFoot').innerHTML = `<tr><td colspan="2" class="left">Total</td><td>${fmt(T.sf)}</td><td>${fmt(T.p7)}</td><td>${chk(r2(T.sf - T.p7))}</td><td class="cpl">${fmt(T.pdf)}</td><td class="cpl">${chk(r2(T.pdf - T.p7))}</td><td>${T.temBook ? fmt(T.book) : '—'}</td><td>${T.temBook ? chk(r2(T.book - T.ref)) : '—'}</td><td></td></tr>`;
+  // soma das filiais ≠ consolidado do Book: balancetes tirados em momentos diferentes (recálculo de custo no meio)
+  const dBk = CALC.conf.concat(CALC.outras).filter(c => { const b = saldoBook(c); return !isNaN(b) && !ok(b - CALC.P[c].sf); }), sBk = r2(dBk.reduce((a, c) => a + CALC.P[c].sf - saldoBook(c), 0));
+  $('notaBook').innerHTML = dBk.length ? `<p class="note">A soma das filiais não é igual ao balancete de ${mesLbl(mesAtual)} do Book em ${dBk.length} conta(s) de estoque (filiais − Book: <b>${fmt(sBk)}</b>): ${dBk.map(c => c + ' ' + fmt(r2(CALC.P[c].sf - saldoBook(c)))).join(' · ')}. ` +
+    (CALC.conf.every(c => ok(CALC.P[c].dif)) ? 'As filiais batem com o P7; provavelmente o balancete do Book foi tirado antes do último recálculo de custo. Tire o consolidado de novo e importe no Book.' : 'Confira se os dois balancetes foram tirados no mesmo momento.') + '</p>' : '';
   $('outBody').innerHTML = CALC.outras.map(c => { const x = CALC.P[c], b = saldoBook(c);
-    return `<tr><td>${c}</td><td class="left">${esc(x.d)}</td><td>${fmt(x.sf)}</td><td>${fmt(b)}</td><td>${isNaN(b) ? '—' : chk(r2(b - x.sf))}</td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">Nenhuma outra conta de estoque com saldo.</td></tr>';
+    return `<tr><td>${c}</td><td class="left">${esc(x.d)}</td><td>${fmt(x.sf)}</td><td>${fmt(x.blk)}</td><td>${chk(r2(x.sf - x.blk))}</td><td>${fmt(b)}</td><td>${isNaN(b) ? '—' : chk(r2(b - x.sf))}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Nenhuma outra conta de estoque com saldo.</td></tr>';
 }
 function renderFil(){
   if (!CALC){ $('filHead').innerHTML = ''; $('filBody').innerHTML = '<tr><td class="empty">Importe a conferência de estoques do mês.</td></tr>'; $('filFoot').innerHTML = ''; $('infoFil').textContent = ''; return; }
   const F = CALC.filiais, D = dados.meses[mesAtual];
   $('infoFil').textContent = 'Planilha ' + D.arquivo + ' · importada em ' + new Date(D.em).toLocaleString('pt-BR') + (D.info && D.info.length ? ' · ' + D.info.map(t => t.charAt(0) + t.slice(1).toLowerCase()).join(' · ') : '');
-  $('filHead').innerHTML = '<tr><th class="left" rowspan="2">Conta</th><th class="left" rowspan="2">Descrição</th>' + F.map(n => `<th colspan="4" style="text-align:center">${esc(n)}</th>`).join('') + '</tr><tr>' + F.map(() => '<th>Contábil</th><th>P7</th><th>PDF</th><th>Dif.</th>').join('') + '</tr>';
+  $('filHead').innerHTML = '<tr><th class="left" rowspan="2">Conta</th><th class="left" rowspan="2">Descrição</th>' + F.map(n => `<th colspan="${CALC.semP7 ? 3 : 4}" style="text-align:center">${esc(n)}</th>`).join('') + '</tr><tr>' + F.map(() => '<th>Contábil</th><th>P7</th><th class="cpl">PDF</th><th>Dif.</th>').join('') + '</tr>';
   const tot = {}; F.forEach(n => tot[n] = { sf: 0, p7: 0, pdf: NaN });
   $('filBody').innerHTML = CALC.conf.map(c => { const x = CALC.P[c];
-    return `<tr><td>${c}</td><td class="left">${esc(x.d)}</td>` + F.map(n => { const y = x.fil[n]; if (!y) return '<td>—</td><td>—</td><td>—</td><td>—</td>';
+    return `<tr><td>${c}</td><td class="left">${esc(x.d)}</td>` + F.map(n => { const y = x.fil[n]; if (!y) return '<td>—</td><td>—</td><td class="cpl">—</td><td>—</td>';
       tot[n].sf = r2(tot[n].sf + y.sf); if (y.p7 !== null) tot[n].p7 = r2(tot[n].p7 + y.p7); if (!isNaN(y.pdf)) tot[n].pdf = r2((isNaN(tot[n].pdf) ? 0 : tot[n].pdf) + y.pdf);
       return `<td>${fmt(y.sf)}</td><td>${y.p7 === null ? '—' : fmt(y.p7)}</td>${tdPdf(y.pdf, y.p7 === null ? 0 : y.p7)}<td>${y.p7 === null ? '—' : chk(r2(y.sf - y.p7))}</td>`; }).join('') + '</tr>'; }).join('');
   $('filFoot').innerHTML = '<tr><td colspan="2" class="left">Total</td>' + F.map(n => `<td>${fmt(tot[n].sf)}</td><td>${fmt(tot[n].p7)}</td>${tdPdf(tot[n].pdf, tot[n].p7)}<td>${chk(r2(tot[n].sf - tot[n].p7))}</td>`).join('') + '</tr>';
 }
 // célula do PDF: em vermelho quando não bate com o P7 da planilha
-const tdPdf = (v, p7) => isNaN(v) ? '<td class="muted">—</td>' : `<td class="${ok(v - p7) ? '' : 'pdfd'}" title="${ok(v - p7) ? 'PDF = planilha' : 'PDF − planilha: ' + fmt(r2(v - p7))}">${fmt(v)}</td>`;
+const tdPdf = (v, p7) => isNaN(v) ? '<td class="muted cpl">—</td>' : `<td class="cpl ${ok(v - p7) ? '' : 'pdfd'}" title="${ok(v - p7) ? 'PDF = planilha' : 'PDF − planilha: ' + fmt(r2(v - p7))}">${fmt(v)}</td>`;
 // etapa 4: resumo por filial / bloco / classe
 function linhaPlan(fk, conta){
   const D = dados.meses[mesAtual]; if (!D) return null;
@@ -738,9 +773,9 @@ function renderPdf(){
         const conta = b === 'EM ESTOQUE' ? CLASSE_CONTA[c] : '', l = conta ? linhaPlan(fk, conta) : null;
         const p7 = l && l.p7 !== null ? l.p7 : NaN, sf = l ? l.sf : NaN;
         h += `<tr><td class="left">&nbsp;&nbsp;${blocoLbl(b)} › ${esc(capt(c))}</td><td class="left">${conta || (b === 'EM ESTOQUE' ? '<span class="dbad">sem conta</span>' : '')}</td><td>${k.n}</td><td>${fmt(tot)}</td><td>${fmt(k.soma)}</td><td>${chkLeit(k)}</td>` +
-          `<td>${fmt(p7)}</td><td>${isNaN(p7) ? '—' : chk(r2(tot - p7))}</td><td>${fmt(sf)}</td><td>${isNaN(sf) ? '—' : chk(r2(tot - sf))}</td></tr>`; });
+          `<td class="cpl">${fmt(p7)}</td><td class="cpl">${isNaN(p7) ? '—' : chk(r2(tot - p7))}</td><td>${fmt(sf)}</td><td>${isNaN(sf) ? '—' : chk(r2(tot - sf))}</td></tr>`; });
       const tb = isNaN(Bk.total) ? soma : Bk.total, cref = BLOCO_CONTA[b], lr = cref ? linhaPlan(fk, cref) : null, sfr = lr ? lr.sf : NaN;
-      h += `<tr class="blk"><td class="left">Total ${blocoLbl(b).toLowerCase()}</td><td class="left">${cref || ''}</td><td>${nIt}</td><td>${fmt(tb)}</td><td>${fmt(soma)}</td><td>${chkLeit({ total: tb, soma, n: nIt })}</td><td></td><td></td><td>${cref ? fmt(sfr) : ''}</td><td>${cref && !isNaN(sfr) ? chk(r2(tb - sfr)) : ''}</td></tr>`; });
+      h += `<tr class="blk"><td class="left">Total ${blocoLbl(b).toLowerCase()}</td><td class="left">${cref || ''}</td><td>${nIt}</td><td>${fmt(tb)}</td><td>${fmt(soma)}</td><td>${chkLeit({ total: tb, soma, n: nIt })}</td><td class="cpl"></td><td class="cpl"></td><td>${cref ? fmt(sfr) : ''}</td><td>${cref && !isNaN(sfr) ? chk(r2(tb - sfr)) : ''}</td></tr>`; });
   });
   $('pdfBody').innerHTML = h;
 }
@@ -779,7 +814,10 @@ function baixarXlsx(){
   const F = CALC.filiais, rows = [['Conferência de estoques — ' + mesLbl(mesAtual)], [], ['Conta', 'Descrição'].concat(...F.map(n => [n + ' contábil', n + ' P7', n + ' dif.']), ['Total contábil', 'Total P7', 'Diferença', 'P7 em PDF', 'PDF × planilha', 'Saldo no Book', 'Book × P7'])];
   CALC.conf.forEach(c => { const x = CALC.P[c];
     rows.push([c, x.d].concat(...F.map(n => { const y = x.fil[n]; return y ? [y.sf, y.p7 === null ? '' : y.p7, y.p7 === null ? '' : r2(y.sf - y.p7)] : ['', '', '']; }), [x.sf, x.p7, x.dif, isNaN(x.pdf) ? '' : x.pdf, isNaN(x.pdf) ? '' : r2(x.pdf - x.p7), isNaN(x.book) ? '' : x.book, isNaN(x.difBook) ? '' : x.difBook])); });
-  const ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Inventário');
+  const vz = v => isNaN(v) ? '' : v, ws = XLSX.utils.aoa_to_sheet(rows.map(r => r.map(v => typeof v === 'number' ? vz(v) : v))), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Inventário');
+  const o = [['Outras contas de estoque — ' + mesLbl(mesAtual)], [], ['Conta', 'Descrição', 'Saldo contábil (filiais)', 'P7 em PDF', 'Contábil − P7', 'Saldo no Book', 'Book − filiais']];
+  CALC.outras.forEach(c => { const x = CALC.P[c], b = saldoBook(c); o.push([c, x.d, x.sf, vz(x.blk), vz(r2(x.sf - x.blk)), vz(b), vz(r2(b - x.sf))]); });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(o), 'Outras contas');
   XLSX.writeFile(wb, 'inventario-' + mesAtual + '.xlsx');
 }
 
