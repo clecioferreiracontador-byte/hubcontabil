@@ -497,6 +497,11 @@ const ehPatrimonial = c => /^[12]\./.test(c) || c === '1' || c === '2';
 const ehResultado = c => /^[3-9]/.test(c); // 3 resultado, 4 apuração: aparecem no Book só para consulta
 
 // ===================== importação =====================
+// mês no nome do arquivo: "112026", "11.2026", "11-2026", "2026-11" ou "202611" › "2026-11"
+function mesDoNome(n){
+  const s = String(n || ''), a = s.match(/(?:^|\D)(0[1-9]|1[0-2])[ ._-]?(20\d{2})(?!\d)/), b = s.match(/(?:^|\D)(20\d{2})[ ._-]?(0[1-9]|1[0-2])(?!\d)/);
+  return a ? a[2] + '-' + a[1] : b ? b[1] + '-' + b[2] : '';
+}
 async function importarBalancete(f){
   if (!f) return;
   try {
@@ -518,7 +523,15 @@ async function importarBalancete(f){
     }
     if (!res) res = lerBalanceteProtheus(wb);
     if (!res || !Object.keys(res.contas).length) throw new Error('não reconheci as contas (esperado aba “Book” ou colunas Conta | Descrição | Saldo anterior | Débito | Crédito | Saldo atual)');
-    if (!res.mes){ const m = prompt('Qual o mês deste balancete? (aaaa-mm)', mesAtual || new Date().toISOString().slice(0, 7)); if (!m || !/^\d{4}-\d{2}$/.test(m)) return; res.mes = m; }
+    if (!res.mes){
+      // o Protheus não traz o período: sugere o mês do nome do arquivo ("balancete 112026.xlsx"); sem ele, o mês aberto na tela
+      const m = (prompt('Qual o mês de “' + f.name + '”? (aaaa-mm)', mesDoNome(f.name) || mesAtual || new Date().toISOString().slice(0, 7)) || '').trim();
+      if (!m) return;
+      if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(m)) throw new Error('mês inválido (“' + m + '”): use aaaa-mm, por exemplo 2026-11');
+      const ja = await HubDB.getMeta('balancete:' + m);
+      if (ja && ja.origem !== f.name && !confirm('O Book já tem o balancete de ' + mesLbl(m) + ' (“' + (ja.origem || 'sem nome') + '”).\n\nOK = substituir por “' + f.name + '”.\nCancelar = não importar.')) return;
+      res.mes = m;
+    }
     res.origem = f.name;
     if (res.red && Object.keys(res.red).length) lsSet('aud-book-red', res.red);
     await HubDB.setMeta('balancete:' + res.mes, res);
